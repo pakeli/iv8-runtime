@@ -191,15 +191,16 @@ def test_valid_placeholder_argument_summaries_never_inspect_application_objects(
 
 
 def test_debug_prints_native_send_parameters_once_and_prod_is_silent(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_xhr(page)
         capsys.readouterr()
         assert page.eval("xhr.send('payload',{marker:1})") is iv8.JSUndefined
         assert capsys.readouterr().out.splitlines() == ['CALL XMLHttpRequest.send("payload", <Object>) -> undefined']
         assert read_debug_capture(page)["events"] == []
-        page.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as page:
+        page.load(HTML, BASE)
         bind_xhr(page)
         assert page.eval("xhr.send('payload',{marker:1})") is iv8.JSUndefined
         page.run_jobs()
@@ -210,8 +211,8 @@ def test_debug_prints_native_send_parameters_once_and_prod_is_silent(capsys):
 
 def test_debug_send_prints_full_long_values_all_arguments_and_no_object_side_effects(capsys):
     body = ("请求😀\n\t\\\0" * 700) + "..."
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         bind_xhr(page)
         capsys.readouterr()
         call = "xhr.send(" + json.dumps(body) + ",1,2,3,4,5,6,7,8,9,xhr_poison)"
@@ -223,7 +224,8 @@ def test_debug_send_prints_full_long_values_all_arguments_and_no_object_side_eff
         assert actual_body == body
         assert rendered_arguments[end:] == ", 1, 2, 3, 4, 5, 6, 7, 8, 9, <Object>) -> undefined"
         assert page.eval("xhr_effects.length") == 0
-        page.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as page:
+        page.load(HTML, BASE)
         bind_xhr(page)
         assert page.eval(call) is iv8.JSUndefined
         assert page.eval("xhr_effects.length") == 0

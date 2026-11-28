@@ -36,8 +36,8 @@ def retained_events(page, count):
 
 
 def test_debug_location_read_prints_exactly_the_three_user_gets(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         assert page.eval("window.location.href", name="origin-location.js") == BASE
         assert capsys.readouterr().out.splitlines() == [

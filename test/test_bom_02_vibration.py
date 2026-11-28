@@ -249,14 +249,15 @@ def test_reload_configuration_isolation_and_no_trusted_activation(page):
 
 
 def test_debug_outputs_native_return_and_original_conversion_failure_and_prod_is_quiet(capsys):
-    with iv8.Page() as value:
-        value.load(HTML, "https://vibration.test/", mode="debug")
+    with iv8.Page(mode="debug") as value:
+        value.load(HTML, "https://vibration.test/")
         assert capsys.readouterr().out == ""
         assert value.eval("navigator.vibrate([1,2,3])") is False
         assert capsys.readouterr().out.count("CALL navigator.vibrate(<Array>) -> false") == 1
         with pytest.raises(iv8.JSError):
             value.eval("navigator.vibrate(Symbol('bad'))")
         assert "CALL navigator.vibrate(<Symbol>) !! TypeError" in capsys.readouterr().out
-        value.load(HTML, "https://vibration.test/", mode="prod")
+    with iv8.Page(mode="prod") as value:
+        value.load(HTML, "https://vibration.test/")
         assert value.eval("navigator.vibrate(1)") is False
         assert capsys.readouterr().out == ""

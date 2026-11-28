@@ -2,6 +2,10 @@
 
 Date: `2026-11-28`
 
+This report preserves the original manual-API removal evidence. The subsequent
+constructor-only mode change removes the load keyword as well; its current
+contract and validation are in `docs/page_constructor_mode.md`.
+
 Status: **Implemented and locally validated on macOS arm64 / Python 3.13;
 cross-platform release verification pending for this breaking API change.**
 Base commit: `8fd1972`; exact pre-commit source/deletion hashes and native/wheel

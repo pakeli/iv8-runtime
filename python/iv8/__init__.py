@@ -1086,11 +1086,12 @@ iframes, workers, transferables, cross-window delivery, or ``MessagePort``, and
 no Python API or environment key changes. See
 ``docs/m11_52_window_messaging.md``.
 
-Browser API access logging is controlled only by ``Page.load(mode=...)``:
+Browser API access logging is configured only by ``Page(mode=...)``:
 ``mode="debug"`` enables automatic readable GET/SET/CALL/missing-access output
-before user scripts and prints completed batches after load, eval and event-loop
-pumps, including failed scripts. ``mode="prod"`` disables and clears that log;
-``None`` preserves the current mode, with a fresh Page starting quiet.
+after native setup and prints completed batches after load, eval and event-loop
+pumps, including failed scripts and eval/pump calls before the first load.
+``mode="prod"`` is the quiet default. Only these two strings are accepted; mode
+stays fixed across reloads. ``load()`` no longer accepts a mode argument.
 
 Mode logging uses the native host instrumentation without changing JavaScript
 results, exception identity or browser function shape. Internal setup is kept

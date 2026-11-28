@@ -10,10 +10,14 @@ change, not a change to M1 JSContext, browser API behavior or logging coverage.
 
 ## Selected contract
 
-`page.load(..., mode="debug")` enables automatic readable API logs before user
-scripts. Logs are printed at load/eval/pump completion boundaries, including
-when the script fails. `mode="prod"` stops and clears this logging. `mode=None`
-preserves the current mode; fresh Pages start quiet. Output delivery, original
+`iv8.Page(mode="debug")` enables automatic readable API logs after native setup,
+including eval/pump calls before the first load. Logs are printed at load/eval/pump
+completion boundaries, including when the script fails. Constructor `mode="prod"`
+is the quiet default. Mode is fixed for each Page and persists across loads.
+Only the two strings are accepted; `None` is not a constructor mode. The user
+explicitly removes `load(mode=...)`; passing that keyword raises `TypeError`
+before any load. There is no compatibility keyword or public mode setter.
+Output delivery, original
 exception propagation, per-Page guard, independent Pages and reload semantics
 remain those of `page_monitoring_modes.md`.
 
@@ -38,7 +42,7 @@ are outside this manual access-trace family and retain their existing contracts.
 
 ## Diagnostic tools and tests
 
-The offline scenario runner loads with debug mode and replaces the private
+The offline scenario runner constructs a debug Page and replaces the private
 output-emission hook inside the tool to consume/redact batches. Its report
 schema stays available as a **tool result**, not a restored Page report API.
 The tool aggregates at most 10,000 events across execution boundaries, records
@@ -58,8 +62,11 @@ do not authorize the removed interface at HEAD. Current usage is mode-only.
 ## Verification gate
 
 Check absence of all four methods on public/native surfaces in both build modes;
-debug/prod/None, load and every pump, errors, output failures, interrupts,
+constructor debug/prod and validation, rejected load mode, load and every pump,
+errors, output failures, interrupts,
 concurrency, missing access, long calls and independent Pages. Run offline-tool
 redaction/budget/timeout checks plus migrated native monitoring tests, then the
 full installed-wheel suite. Record actual counts and source/ABI evidence in
-`docs/mode_only_logging_report.md`; cross-platform release validation is separate.
+`docs/mode_only_logging_report.md`. The subsequent constructor-only change is
+recorded in `docs/page_constructor_mode.md`; cross-platform release validation
+is separate.

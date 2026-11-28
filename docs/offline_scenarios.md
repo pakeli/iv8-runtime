@@ -115,7 +115,7 @@ retain both channels. There is no shared cross-channel chronological ordering.
 Later handlers can remove buffered Promise rejections; the tool reports what it
 observed at each boundary, not a claim of permanently unhandled rejection.
 
-The runner loads with debug mode, intercepts its private emission batches and
+The runner constructs `Page(mode="debug")`, intercepts its private emission batches and
 immediately builds redacted diagnostic aggregates. No manual Page trace API is
 used or restored. Tool aggregation retains at most 10,000 events across
 boundaries; `native_dropped_events` and `aggregation_dropped_events` distinguish

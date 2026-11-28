@@ -7,6 +7,21 @@ between machines or chat sessions.
 
 ## Confirmed Decisions
 
+### Configure logging only at Page construction (`2026-11-28`)
+
+The user selects `with iv8.Page(mode="debug") as page:` and explicitly removes
+`load(mode=...)`. Use a keyword-only constructor mode with quiet `"prod"` default;
+accept only `"debug"` or `"prod"`, validating before native allocation. Mode stays
+fixed across loads. Debug covers load scripts, eval and all pumps, including
+before first load and failed scripts. Do not retain a load-mode compatibility
+keyword or add a setter. Clean up a failed native logging initialization while
+preserving its original exception. Migrate the offline runner and existing mode
+tests; keep the native monitoring engine and M1 JSContext contract unchanged.
+
+MacOS arm64 / Python 3.11 validation: 741 focused passed, 3646 passed / 2 skipped
+full, and V8-free smoke 47 passed / 1 skipped. Scope, source hashes and artifact
+evidence: `docs/page_constructor_mode.md`. Cross-platform release remains pending.
+
 ### Build the macOS Python 3.11 wheel first (`2026-11-28`)
 
 The user confirms macOS arm64 / Python 3.11 as the first wheel to build and

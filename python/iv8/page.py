@@ -501,7 +501,19 @@ class Page:
         """
         return deepcopy(_DEFAULT_ENVIRONMENT)
 
-    def __init__(self, environment=None) -> None:
+    def __init__(self, environment=None, *, mode: str = "prod") -> None:
+        """Create a Page with a fixed API logging mode.
+
+        ``mode="debug"`` records and prints API accesses after every load, eval
+        and event-loop pump, including calls before the first load and failed
+        scripts. ``mode="prod"`` (the default) keeps API logging disabled.
+        Reloads preserve the chosen mode; ``load()`` has no mode argument.
+        Independent console, Inspector and watch channels are unaffected.
+        """
+        if not isinstance(mode, str):
+            raise TypeError("mode must be a str")
+        if mode not in ("debug", "prod"):
+            raise ValueError("mode must be 'debug' or 'prod'")
         # M11-1: validate and resolve the environment BEFORE the V8-link check and
         # before any native object exists, so a bad environment raises TypeError
         # without creating a page or partially installing anything.
@@ -522,13 +534,25 @@ class Page:
         # M9-1 DevTools: lazily created by devtools_url() (None => never enabled,
         # so the Inspector + local server are never started; zero runtime impact).
         self._devtools = None
-        # API logs are controlled only by load(mode="debug" / "prod").
-        # A fresh Page starts with logging disabled.
-        self._debug_trace = False
-        # Keep native execution, mode changes and the subsequent trace drain in
+        # The constructor selects API logging for the Page lifetime.
+        self._debug_trace = mode == "debug"
+        # Keep native execution, reload and the subsequent trace drain in
         # one operation. Native execution alone releases its guard before the
         # Python emitter runs, allowing a second thread to start otherwise.
         self._execution_lock = threading.RLock()
+        if self._debug_trace:
+            try:
+                # Native setup has finished; even eval/pumps before the first
+                # load now use debug output without recording bootstrap noise.
+                self._native._set_debug_logging(True)
+            except BaseException:
+                # A construction traceback can retain self. Release the context
+                # now, while preserving the original initialization failure.
+                try:
+                    self._native.dispose()
+                except BaseException:
+                    pass
+                raise
 
     @contextmanager
     def _execution_scope(self):
@@ -761,17 +785,14 @@ class Page:
         """
         self._run_with_debug_trace(self._native.run_idle_callbacks)
 
-    def load(self, html: str, base_url: str, scripts=None, resources=None, *,
-             mode: str | None = None) -> None:
+    def load(self, html: str, base_url: str, scripts=None, resources=None) -> None:
         """Refresh the page state from static HTML and a base URL.
 
-        ``mode="debug"`` automatically records browser API accesses and prints
-        readable trace lines after load, eval and each event-loop pump, including
-        failed scripts. Output consumes the trace buffer. ``mode="prod"`` stops
-        and clears tracing and disables automatic output. ``mode=None`` (the
-        default) preserves the current mode, including debug across reloads.
-        A fresh page has logging disabled.
-        Debug starts after native setup and before any user script; it uses
+        API logging follows the mode selected at Page construction. A debug
+        Page prints readable trace lines after this load, including failed
+        scripts. This method does not accept a mode argument. Reloads preserve
+        debug/prod; native setup is excluded before any user script runs.
+        Debug uses
         ``sys.maxsize`` as the per-call capacity and drains between calls.
         Existing native monitoring coverage limits still apply.
 
@@ -839,11 +860,6 @@ class Page:
             raise TypeError("html must be a str")
         if not isinstance(base_url, str):
             raise TypeError("base_url must be a str")
-        if mode is not None:
-            if not isinstance(mode, str):
-                raise TypeError("mode must be None or a str")
-            if mode not in ("debug", "prod"):
-                raise ValueError("mode must be 'debug', 'prod', or None")
         # Validate scripts + resources before touching page state or the lifecycle
         # (bad input must neither reload the page nor enter "loading").
         normalized = _normalize_scripts(scripts)
@@ -855,13 +871,11 @@ class Page:
         with self._execution_scope():
             self._ready_state = "loading"
             self._native.load(html, base_url)
-            debug = mode == "debug" or (mode is None and self._debug_trace)
-            if mode is not None or debug:
-                # Configure only after a successful native load. This leaves
-                # old trace state intact on a busy/disposed rejection and
-                # excludes native installation accesses from the new log.
-                self._native._set_debug_logging(debug)
-                self._debug_trace = debug
+            if self._debug_trace:
+                # Reset only after a successful native load. Busy/disposed
+                # rejection leaves the previous batch intact; installation
+                # accesses never appear as user-script activity.
+                self._native._set_debug_logging(True)
             self._run_with_debug_trace(self._execute_loaded_scripts, base_url,
                                        normalized, resource_map)
 

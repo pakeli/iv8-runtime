@@ -262,15 +262,17 @@ def test_opaque_error_constructor_override_and_field_monitoring(page):
         ("DeprecatedStorageQuota", "requestQuota", "call"), ("DOMError", "name", "get"), ("DOMError", "message", "get")]
 
 
-def test_debug_and_prod_modes(page, capsys):
-    page.load("<html></html>", URLS["secure"], mode="debug")
-    assert capsys.readouterr().out == ""
-    page.eval("navigator.webkitTemporaryStorage.requestQuota(1,()=>{})")
-    assert "CALL DeprecatedStorageQuota.requestQuota(" in capsys.readouterr().out
-    assert page.tick()
-    assert capsys.readouterr().out == ""
-    page.load("<html></html>", URLS["secure"], mode="prod")
-    page.eval("navigator.webkitPersistentStorage.requestQuota(1,()=>{})")
-    assert page.tick()
-    assert capsys.readouterr().out == ""
-    assert read_debug_capture(page)["events"] == []
+def test_debug_and_prod_modes(capsys):
+    with iv8.Page(mode="debug") as page:
+        page.load("<html></html>", URLS["secure"])
+        assert capsys.readouterr().out == ""
+        page.eval("navigator.webkitTemporaryStorage.requestQuota(1,()=>{})")
+        assert "CALL DeprecatedStorageQuota.requestQuota(" in capsys.readouterr().out
+        assert page.tick()
+        assert capsys.readouterr().out == ""
+    with iv8.Page(mode="prod") as page:
+        page.load("<html></html>", URLS["secure"])
+        page.eval("navigator.webkitPersistentStorage.requestQuota(1,()=>{})")
+        assert page.tick()
+        assert capsys.readouterr().out == ""
+        assert read_debug_capture(page)["events"] == []

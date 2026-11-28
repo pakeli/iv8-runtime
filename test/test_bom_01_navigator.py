@@ -297,8 +297,8 @@ def test_nested_wrappers_reset_on_reload_and_are_separate_between_pages(page):
 
 
 def test_debug_prints_completed_calls_and_prod_preserves_quiet_behavior(capsys):
-    with iv8.Page() as value:
-        value.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as value:
+        value.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         value.eval("navigator.getGamepads();navigator.scheduling.isInputPending({includeContinuous:true});")
         output = capsys.readouterr().out
@@ -306,6 +306,7 @@ def test_debug_prints_completed_calls_and_prod_preserves_quiet_behavior(capsys):
         assert output.count("CALL navigator.scheduling.isInputPending(<Object>) -> false") == 1
         assert "GET navigator.scheduling -> <Scheduling>" in output
         assert read_debug_capture(value)["events"] == []
-        value.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as value:
+        value.load(HTML, BASE)
         assert value.eval("navigator.scheduling.isInputPending()===false&&navigator.getGamepads().length===8")
         assert capsys.readouterr().out == ""

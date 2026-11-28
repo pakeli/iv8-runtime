@@ -307,13 +307,15 @@ def test_handler_get_set_and_dispatch_callback_remain_monitored(page, interface,
 
 
 @pytest.mark.parametrize("interface,expression,object_type,kind", TARGETS)
-def test_debug_prints_selected_operations_and_prod_is_silent(page, capsys, interface, expression, object_type, kind):
-    page.load(HTML, BASE, mode="debug")
-    capsys.readouterr()
+def test_debug_prints_selected_operations_and_prod_is_silent(capsys, interface, expression, object_type, kind):
     script = expression + ".on" + kind + "=()=>{};" + expression + ".dispatchEvent(new Event(" + json.dumps(kind) + "))"
-    page.eval(script)
-    output = capsys.readouterr().out
-    assert "dispatchEvent" in output and "on" + kind in output
-    page.load(HTML, BASE, mode="prod")
-    page.eval(script)
-    assert capsys.readouterr().out == ""
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
+        capsys.readouterr()
+        page.eval(script)
+        output = capsys.readouterr().out
+        assert "dispatchEvent" in output and "on" + kind in output
+    with iv8.Page(mode="prod") as page:
+        page.load(HTML, BASE)
+        page.eval(script)
+        assert capsys.readouterr().out == ""

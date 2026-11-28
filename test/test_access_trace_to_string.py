@@ -255,8 +255,8 @@ def test_actual_extra_arguments_and_complete_source_are_captured_without_inspect
 def test_debug_outputs_one_intrinsic_call_and_prod_preserves_behavior_without_output(capsys, browser_reference, api):
     label = "ordinaryFunction" if api.startswith("Function") else "customTag"
     expected = browser_reference["result"]["receivers"][label][api]["outcome"]["returned"]
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_methods(page)
         sample(page, browser_reference, label)
@@ -266,7 +266,8 @@ def test_debug_outputs_one_intrinsic_call_and_prod_preserves_behavior_without_ou
         receiver = "<Function>" if api.startswith("Function") else "<Object>"
         assert capsys.readouterr().out.splitlines() == ["CALL " + api + ".call(" + receiver + ") -> " + json.dumps(expected)]
         assert read_debug_capture(page)["events"] == []
-        page.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as page:
+        page.load(HTML, BASE)
         bind_methods(page)
         sample(page, browser_reference, label)
         assert page.eval(expression) == expected
@@ -443,8 +444,8 @@ def test_proxy_wrapping_a_host_receiver_is_not_unwrapped_or_given_a_native_recei
 
 
 def test_debug_document_receiver_label_uses_native_metadata_and_prod_stays_silent(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_methods(page)
         setup = """globalThis.ts_document=document;globalThis.ts_label_reads=0;
@@ -458,7 +459,8 @@ def test_debug_document_receiver_label_uses_native_metadata_and_prod_stays_silen
             'CALL Object.prototype.toString.call(<HTMLDocument>) -> "[object HTMLDocument]"']
         assert page.eval("ts_label_reads") == 0
         assert capsys.readouterr().out == ""
-        page.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as page:
+        page.load(HTML, BASE)
         bind_methods(page)
         page.eval(setup)
         assert page.eval(expression) == "[object HTMLDocument]"

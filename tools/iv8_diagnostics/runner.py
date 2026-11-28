@@ -385,7 +385,7 @@ def _run_worker(manifest_path, save_progress=None):
                 debug_log.capture_failed()
 
     try:
-        with ScenarioPage(environment=manifest.get("environment")) as page:
+        with ScenarioPage(environment=manifest.get("environment"), mode="debug") as page:
             page.capture_async_errors(True)
 
             def checkpoint(phase, action, bounded=False):
@@ -416,7 +416,7 @@ def _run_worker(manifest_path, save_progress=None):
                 return execution["status"] == "passed"
 
             proceed = checkpoint("load", lambda: page.load(
-                html, manifest["base_url"], resources=sources, mode="debug"))
+                html, manifest["base_url"], resources=sources))
             for index, step in enumerate(manifest.get("steps", [])):
                 if not proceed:
                     break

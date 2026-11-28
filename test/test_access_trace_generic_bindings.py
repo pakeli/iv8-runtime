@@ -413,8 +413,8 @@ def test_prototype_generation_lifetime_and_page_isolation(page):
 
 
 def test_debug_remains_quiet_for_load_and_exact_for_direct_location_access(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         assert page.eval("window.location.href") == BASE
         assert capsys.readouterr().out.splitlines() == [

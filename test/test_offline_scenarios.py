@@ -566,8 +566,12 @@ def test_worker_uses_debug_mode_without_printing_raw_accesses(tmp_path, capsys, 
     modes = []
 
     class RecordingPage(original_page):
-        def load(self, *arguments, **keywords):
+        def __init__(self, *arguments, **keywords):
             modes.append(keywords.get("mode"))
+            super().__init__(*arguments, **keywords)
+
+        def load(self, *arguments, **keywords):
+            assert "mode" not in keywords
             return super().load(*arguments, **keywords)
 
     monkeypatch.setattr(runner.iv8, "Page", RecordingPage)

@@ -44,8 +44,8 @@ def test_argument_type_metadata_is_optional_and_position_preserving():
 
 @native
 def test_cookie_and_nested_host_output(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         capsys.readouterr()
         assert page.eval("document.cookie") == ""
         assert capsys.readouterr().out.splitlines() == [
@@ -61,8 +61,8 @@ def test_cookie_and_nested_host_output(capsys):
 
 @native
 def test_argument_return_setter_and_intrinsic_receiver_metadata(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         capsys.readouterr()
         page.eval("hostProbe.echo(document.body, 1, navigator);window.opener=document.body;Object.prototype.toString.call(document)")
         output = capsys.readouterr().out
@@ -73,8 +73,8 @@ def test_argument_return_setter_and_intrinsic_receiver_metadata(capsys):
 
 @native
 def test_type_labels_do_not_read_js_metadata_or_unwrap_proxies(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         page.eval("""
           globalThis.typeTouches=0;
           globalThis.realHost=document.querySelector('#item');
@@ -96,8 +96,8 @@ def test_type_labels_do_not_read_js_metadata_or_unwrap_proxies(capsys):
 
 @native
 def test_native_type_survives_prototype_changes_and_subclasses(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         page.eval("globalThis.markSubclass=class Renamed extends PerformanceMark{};globalThis.altered=document.createElement('div');Object.setPrototypeOf(altered,null)")
         capsys.readouterr()
         page.eval("hostProbe.echo(altered);hostProbe.echo(new markSubclass('x'))")
@@ -108,8 +108,8 @@ def test_native_type_survives_prototype_changes_and_subclasses(capsys):
 
 @native
 def test_captured_types_do_not_retain_ephemeral_hosts():
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         begin_debug_capture(page)
         page.eval("setTimeout(()=>hostProbe.echo(new PerformanceMark('async')),0)")
         page.run_until_idle()
@@ -125,11 +125,12 @@ def test_captured_types_do_not_retain_ephemeral_hosts():
 
 @native
 def test_prod_remains_silent_and_unknown_hosts_keep_fallback(capsys):
-    with iv8.Page() as page:
-        page.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as page:
+        page.load(HTML, BASE)
         capsys.readouterr()
         page.eval("hostProbe.echo(hostProbe)")
         assert "CALL hostProbe.echo(<HostObject>) -> <HostObject>" in capsys.readouterr().out
-        page.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as page:
+        page.load(HTML, BASE)
         page.eval("document.cookie;document.querySelector('#item')")
         assert capsys.readouterr().out == ""

@@ -2,8 +2,9 @@
 
 > Interface update (`2026-11-28`): manual Page trace control/read/report APIs
 > are removed at HEAD. This document preserves historical evidence and native
-> capture/format internals; use `Page.load(mode="debug" / "prod")` and
-> `docs/mode_only_logging.md` for the current public logging contract.
+> capture/format internals; use `Page(mode="debug" / "prod")` and
+> `docs/page_constructor_mode.md` for the current contract. `load(mode=...)`
+> is also removed.
 
 日期：2026-10-30
 

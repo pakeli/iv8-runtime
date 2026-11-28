@@ -356,15 +356,16 @@ def test_native_method_remains_writable_and_deletable_without_reinstallation(pag
 
 
 def test_debug_outputs_completed_call_and_prod_stays_quiet(capsys):
-    with iv8.Page() as value:
-        value.load(HTML, BASE, mode="debug")
+    with iv8.Page(mode="debug") as value:
+        value.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         value.eval("navigator.getInstalledRelatedApps()")
         output = capsys.readouterr().out
         assert output.count("CALL navigator.getInstalledRelatedApps() -> <Object>") == 1
         assert value.tick()
         assert capsys.readouterr().out == ""
-        value.load(HTML, BASE, mode="prod")
+    with iv8.Page(mode="prod") as value:
+        value.load(HTML, BASE)
         value.eval("navigator.getInstalledRelatedApps()")
         assert value.tick()
         assert capsys.readouterr().out == ""
