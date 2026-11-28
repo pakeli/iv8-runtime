@@ -7,6 +7,13 @@ between machines or chat sessions.
 
 ## Confirmed Decisions
 
+### Build the macOS Python 3.11 wheel first (`2026-11-28`)
+
+The user confirms macOS arm64 / Python 3.11 as the first wheel to build and
+validate. Use its own Python environment and build directory; additional ABI
+targets follow that artifact. For a full release matrix, complete local macOS
+lanes before dispatching Linux/Windows, preserving the existing platform order. The resulting Python 3.11.18 wheel from source `2a83885` passes 334 focused tests and 3608 passed, 2 skipped full; evidence is in `docs/mode_host_type_labels.md`.
+
 ### Show trusted native interface types in mode logs (`2026-11-28`)
 
 The user requests clearer output than `<HostObject>`. Capture optional native

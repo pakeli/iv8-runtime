@@ -69,3 +69,25 @@ The fixed source/deletion hashes, logs, test XML, installed package and wheel ar
 under `data/commit-v8-2026-11-28/`. Wheel SHA-256:
 `948640c790e6849a9028350a949fc3e617ebff8714f82287d82f61d0a0c6bfe1`.
 This is local build validation; cross-platform release validation remains pending.
+
+
+## Priority Python 3.11 build (`2026-11-28`)
+
+The user confirms that macOS arm64 / Python 3.11 must be built first. The earlier
+Python 3.13 build remains historical evidence; this Python 3.11 artifact is now
+the primary local deliverable. Source `2a8388530f84678f938874eaaaae7fd5325cd67c`,
+tree `6751eb17cb7862f1287296386dc7978cf66bcc0a`, contains the same runtime and
+523 verified source/deletion hashes as `c1bcf74`.
+
+A fresh Python 3.11.18 build links the existing pinned V8 15.0.245.19 monolith.
+The wheel is `iv8-0.0.1-cp311-cp311-macosx_11_0_arm64.whl`; its extension is
+`_core.cpython-311-darwin.so`. A separate installation passes **334 focused tests**
+and the full suite: **3608 passed, 2 skipped**. Actual JS execution and mode logs,
+wheel RECORD hashes, all eight Python facade files, bundled licenses, arm64
+architecture and the native macOS 11.0 minimum were verified.
+
+Artifacts, test XML, logs and the complete verification manifest are under
+`data/commit-v8-cp311-2026-11-28/`. Wheel SHA-256:
+`f40ec35ae8b3832f64fdf0af13aeda53422f91fed97fab8546674a16f3f88a60`.
+The shared SDK was not installed, and cross-platform release validation remains
+pending for this runtime change.

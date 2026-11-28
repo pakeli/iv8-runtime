@@ -61,16 +61,19 @@ python -m pytest test/test_watch_object_keys.py -v
 
 ### Local real-V8 loop (macOS arm64)
 
+Build and validate the Python 3.11 wheel first (user direction, `2026-11-28`).
+Use separate environments and build directories for later Python ABI targets.
+
 With the pinned monolith in `data/v8/` (`BUILD_INFO.txt` reports
 `PLATFORM=macos-arm64`, `V8_VERSION` matching `cmake/v8_pin.cmake`), CMake links
 V8 automatically. A rebuild after editing `src/` takes well under a minute:
 
 ```bash
-python3.13 -m venv .venv && . .venv/bin/activate
+python3.11 -m venv data/local-cp311/venv && . data/local-cp311/venv/bin/activate
 python -m pip install "pytest>=7" "scikit-build-core>=0.10,<2" "pybind11>=3.0,<4" cmake ninja
 MACOSX_DEPLOYMENT_TARGET=11.0 CMAKE_ARGS="-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0" \
   python -m pip wheel . --no-deps --no-build-isolation -w dist
-python -m pip install --force-reinstall --no-deps dist/iv8-*-cp313-*.whl
+python -m pip install --force-reinstall --no-deps dist/iv8-*-cp311-*.whl
 cd /tmp && python -c "import iv8; assert iv8._v8_linked" && python -m pytest "$OLDPWD/test" -q
 ```
 
