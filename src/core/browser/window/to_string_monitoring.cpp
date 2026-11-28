@@ -146,14 +146,17 @@ void capture_call_inputs(v8::Isolate* isolate, v8::Local<v8::Context> context,
     try {
         completion.argument_count = arguments->Length();
         completion.receiver_summary = access_value_summary(isolate, receiver);
+        completion.receiver_type = access_host_type(receiver);
         if (!receiver->IsProxy()) {
             if (auto* host = host_object_backing(receiver)) completion.receiver_label = host->trace_label();
         }
         completion.argument_summaries.reserve(arguments->Length());
+        completion.argument_types.reserve(arguments->Length());
         for (std::uint32_t index = 0; index < arguments->Length(); ++index) {
             v8::Local<v8::Value> argument;
             if (!arguments->Get(context, index).ToLocal(&argument)) break;
             completion.argument_summaries.push_back(access_value_summary(isolate, argument));
+            completion.argument_types.push_back(access_host_type(argument));
         }
     } catch (...) {
         // Metadata allocation must not replace a builtin result/exception.
@@ -226,6 +229,7 @@ void to_string_apply(const v8::FunctionCallbackInfo<v8::Value>& info) {
             else if (!result.IsEmpty()) {
                 completion.outcome = "returned";
                 completion.return_summary = access_value_summary(isolate, result);
+                completion.return_type = access_host_type(result);
             }
             trace->complete(sequence, std::move(completion));
         } catch (...) {

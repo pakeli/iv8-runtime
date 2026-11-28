@@ -1,5 +1,7 @@
 """Monitor direct DOMTokenList and live collection native entries."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -32,14 +34,14 @@ def page():
 
 
 def events(page, **matches):
-    return [event for event in page.read_access_trace(clear=False)["events"]
+    return [event for event in read_debug_capture(page, clear=False)["events"]
             if all(event.get(key) == value for key, value in matches.items())]
 
 
 def test_class_list_methods_and_value_access_have_the_binding_identity(page):
     names = ["add", "contains", "toggle", "replace", "remove", "item"]
     page.watch_apis(["DOMTokenList." + name for name in names])
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("""(()=>{
         const initial=tokens.length===2 && tokens.value==='group a';
         tokens.add('c');const contains=tokens.contains('c');
@@ -69,7 +71,7 @@ def test_class_list_methods_and_value_access_have_the_binding_identity(page):
 
 def test_class_list_call_and_boolean_setter_completions_preserve_errors(page):
     page.watch_apis(["DOMTokenList.add"])
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("""(()=>{
         let methodError=false,coercions=0;
         try{tokens.add('');}catch(error){methodError=error instanceof TypeError;}
@@ -89,7 +91,7 @@ def test_class_list_call_and_boolean_setter_completions_preserve_errors(page):
 
 def test_collection_length_item_index_name_and_probe_entries_are_distinct(page):
     page.watch_apis(["HTMLCollection.item", "HTMLCollection.namedItem"])
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("""collection.length===2 && collection.item(0)===firstNode &&
         collection[1]===secondNode && collection.alias===firstNode &&
         collection.namedItem('alias')===firstNode && collection[9]===undefined &&
@@ -111,7 +113,7 @@ def test_collection_length_item_index_name_and_probe_entries_are_distinct(page):
         assert not [event for event in recorded if event["member"] == member and event["operation"] == "get"]
     assert len({event["object_id"] for event in recorded}) == 1
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["HTMLCollection.item", "HTMLCollection.namedItem"]
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     assert page.eval("1 in collection")
     assert events(page, label="HTMLCollection", member="1", operation="has")
     assert json.loads(page.eval("JSON.stringify(Object.keys(collection))")) == ["0", "1"]
@@ -123,11 +125,11 @@ def test_collection_length_item_index_name_and_probe_entries_are_distinct(page):
     ("HTMLCollection", "collection.length;otherCollection.length"),
 ])
 def test_two_dom_helper_bindings_and_reload_never_share_trace_identity(page, label, expression):
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     page.eval(expression)
     before = events(page, label=label, member="length", operation="get")
     assert len(before) == 2 and before[0]["object_id"] != before[1]["object_id"]
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     page.load(HTML, BASE)
     prepare(page)
     page.eval(expression)
@@ -147,9 +149,9 @@ def test_shared_collection_method_data_keeps_shape_identity_and_receiver_assignm
     })())"""
     before = page.eval(snapshot)
     page.eval("globalThis.originalItem=collection.item")
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval(snapshot) == before
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     page.eval("Object.getPrototypeOf(collection).item")
     reference, = events(page, label="HTMLCollection.prototype", member="item", operation="get")
     assert reference["outcome"] == "returned" and reference["value_summary"] == "function"
@@ -162,7 +164,7 @@ def test_shared_collection_method_data_keeps_shape_identity_and_receiver_assignm
 
 def test_html_all_collection_callable_entry_uses_its_binding_label(page):
     page.watch_apis(["HTMLAllCollection.[[Call]]"])
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("allCollection('alias')===firstNode && allCollection.length>0",
                      name="all-collection-native.js")
     call, = events(page, label="HTMLAllCollection", member="[[Call]]", operation="call")

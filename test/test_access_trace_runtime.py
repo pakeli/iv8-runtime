@@ -1,5 +1,7 @@
 """First-slice HostObject get/set/call access-trace runtime tests."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,7 +18,7 @@ def _load(page):
 
 
 def _events(page, **matches):
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     events = report["events"]
     if not matches:
         return events
@@ -30,9 +32,9 @@ def _events(page, **matches):
 def test_native_property_gets_and_bracket_access():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("navigator.userAgent; navigator['language'];", name="probe.js")
-        events = page.read_access_trace()
+        events = read_debug_capture(page)
         assert [(event["object_type"], event["member"]) for event in events["events"]] == [
             ("window", "navigator"), ("navigator", "userAgent"),
             ("window", "navigator"), ("navigator", "language")]
@@ -53,13 +55,13 @@ def test_native_property_gets_and_bracket_access():
 def test_element_set_and_get_keep_behavior():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "const el = document.querySelector('#app');"
             "el.textContent = 'ready';"
             "el.textContent;",
             name="probe.js")
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [event["operation"] for event in events] == [
             "get", "call", "set", "get"]
         assert (events[0]["object_type"], events[0]["member"]) == ("window", "document")
@@ -76,18 +78,18 @@ def test_element_set_and_get_keep_behavior():
 def test_read_only_assignment_is_not_faked_as_a_set():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("navigator.userAgent = 'changed';", name="probe.js")
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert not [event for event in events if event["operation"] == "set"]
         assert page.eval("navigator.userAgent") == "Mozilla/5.0 (compatible; iv8)"
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("'use strict'; navigator.userAgent = 'changed';",
                       name="probe.js")
         assert not [
-            event for event in page.read_access_trace()["events"]
+            event for event in read_debug_capture(page)["events"]
             if event["operation"] == "set"]
 
 
@@ -95,7 +97,7 @@ def test_read_only_assignment_is_not_faked_as_a_set():
 def test_native_method_calls_and_throwing_call_enter():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "document.querySelector('#app');"
             "document.getElementById('app').getAttribute('id');"
@@ -103,7 +105,7 @@ def test_native_method_calls_and_throwing_call_enter():
             "location.toString();"
             "console.log('trace');",
             name="probe.js")
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         calls = [event for event in events if event["operation"] == "call"]
         assert [event["member"] for event in calls] == [
             "querySelector", "getElementById", "getAttribute", "hasFocus",
@@ -111,11 +113,11 @@ def test_native_method_calls_and_throwing_call_enter():
         assert [event["object_type"] for event in calls] == [
             "document", "document", "element", "document", "location", "console"]
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("document.body.appendChild(1);", name="probe.js")
         calls = [
-            event for event in page.read_access_trace()["events"]
+            event for event in read_debug_capture(page)["events"]
             if event["operation"] == "call"
         ]
         assert [event["member"] for event in calls] == ["appendChild"]
@@ -125,10 +127,10 @@ def test_native_method_calls_and_throwing_call_enter():
 def test_method_reference_read_is_not_a_call():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("const fn = document.querySelector; typeof fn;",
                   name="probe.js")
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["member"], event["operation"]) for event in events] == [
             ("document", "get"),
             ("querySelector", "get_method")]
@@ -138,14 +140,14 @@ def test_method_reference_read_is_not_a_call():
 def test_element_object_id_tracks_native_backing_not_js_wrapper():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "const a1 = document.querySelector('#app');"
             "const a2 = document.querySelector('#app');"
             "const b = document.querySelector('body');"
             "a1.id; a2.id; b.id;",
             name="probe.js")
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         element_gets = [
             event for event in events
             if event["object_type"] == "element" and event["operation"] == "get"
@@ -161,9 +163,8 @@ def test_element_object_id_tracks_native_backing_not_js_wrapper():
 def test_generation_and_load_lifecycle():
     with iv8.Page() as page:
         _load(page)
-        # Use normal capacity: this checks lifecycle across a generation rebuild;
-        # separate bounded-buffer tests exercise dropped-event behavior.
-        page.start_access_trace()
+        # The test collector retains emitted batches across mode reloads.
+        begin_debug_capture(page)
         page.eval("navigator.userAgent;", name="probe.js")
         first = _events(page, source_kind="eval", member="userAgent")[0]
 
@@ -174,19 +175,19 @@ def test_generation_and_load_lifecycle():
         assert events[0]["generation"] == 2
         assert events[1]["generation"] == 3
         assert events[0]["object_id"] != events[1]["object_id"]
-        assert events[0]["seq"] < events[1]["seq"]
+        assert (events[0]["generation"], events[0]["seq"]) < (events[1]["generation"], events[1]["seq"])
         assert first["generation"] == 2
-        assert page.read_access_trace(clear=False)["dropped_events"] == 0
+        assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 @on_only
 def test_source_attribution_excludes_runtime_and_keeps_html_eval_and_callbacks():
     with iv8.Page() as page:
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.load(
             "<html><body><script>navigator.userAgent;</script></body></html>",
             BASE)
-        report = page.read_access_trace(clear=False)
+        report = read_debug_capture(page, clear=False)
         internal = [
             event for event in report["events"]
             if event["source_kind"] == "internal"
@@ -217,30 +218,17 @@ def test_source_attribution_excludes_runtime_and_keeps_html_eval_and_callbacks()
 
 
 @on_only
-def test_capacity_filter_and_clear():
+def test_debug_emission_is_unfiltered_and_exceeds_the_old_manual_default():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(max_events=2, object_types=["navigator"])
-        page.eval(
-            "navigator.userAgent; navigator.language; navigator.platform;",
-            name="probe.js")
-        report = page.read_access_trace(clear=False)
-        assert len(report["events"]) == 2
-        assert report["dropped_events"] == 1
-        assert report["filter_object_types"] == ["navigator"]
-
-        page.start_access_trace(max_events=10, object_types=["document"])
-        page.eval("navigator.userAgent; document.hasFocus();",
-                  name="probe.js")
-        report = page.read_access_trace(clear=True)
-        assert [event["object_type"] for event in report["events"]] == ["document"]
+        begin_debug_capture(page)
+        page.eval("for(let index=0;index<6001;index++) navigator.userAgent;", name="probe.js")
+        report = read_debug_capture(page)
+        assert len(report["events"]) == 12002
+        assert {event["object_type"] for event in report["events"]} == {"window", "navigator"}
         assert report["dropped_events"] == 0
-
-        page.start_access_trace(max_events=10, object_types=[])
-        page.eval("navigator.userAgent;", name="probe.js")
-        report = page.read_access_trace(clear=False)
-        assert report["events"] == []
-        assert report["dropped_events"] == 0
+        assert "filter_object_types" not in report
+        assert read_debug_capture(page)["events"] == []
 
 
 @on_only
@@ -249,7 +237,7 @@ def test_old_channels_and_new_trace_coexist():
         _load(page)
         page.watch_apis(["document.querySelector"])
         page.watch_reflect_get(enabled=True)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "document.querySelector('#app');"
             "Reflect.get(navigator, 'userAgent');",
@@ -258,7 +246,7 @@ def test_old_channels_and_new_trace_coexist():
         reflect_hits = page.read_reflect_get_hits()
         assert [hit["path"] for hit in api_hits] == ["document.querySelector"]
         assert [hit["property"] for hit in reflect_hits] == ["userAgent"]
-        trace = page.read_access_trace()["events"]
+        trace = read_debug_capture(page)["events"]
         document_calls = [
             event for event in trace
             if event["object_type"] == "document"
@@ -274,12 +262,12 @@ def test_multiple_pages_and_read_does_not_execute_js():
     with iv8.Page() as first, iv8.Page() as second:
         _load(first)
         _load(second)
-        first.start_access_trace()
+        begin_debug_capture(first)
         first.eval("navigator.userAgent;", name="probe.js")
-        assert second.read_access_trace()["events"] == []
-        first_report = first.read_access_trace(clear=True)
+        assert read_debug_capture(second)["events"] == []
+        first_report = read_debug_capture(first, clear=True)
         assert [(event["object_type"], event["member"], event["operation"])
                 for event in first_report["events"]] == [
             ("window", "navigator", "get"), ("navigator", "userAgent", "get")]
-        assert first.read_access_trace()["events"] == []
-        assert second.read_access_trace()["events"] == []
+        assert read_debug_capture(first)["events"] == []
+        assert read_debug_capture(second)["events"] == []

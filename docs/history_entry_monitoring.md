@@ -1,5 +1,10 @@
 # History global-entry monitoring fix
 
+> Interface update (`2026-11-28`): manual Page trace control/read/report APIs
+> are removed at HEAD. This document preserves historical evidence and native
+> capture/format internals; use `Page.load(mode="debug" / "prod")` and
+> `docs/mode_only_logging.md` for the current public logging contract.
+
 Date: `2026-11-15`. The user reports that start_access_trace followed by
 eval("window.history"), stop and text output produces no event. Reproduced on
 the combined release implementation: the global get history callback returned

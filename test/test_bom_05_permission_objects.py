@@ -1,5 +1,7 @@
 """Native BOM-05 Navigator permission, lock, session, and media-capability objects pinned to Chrome."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -397,7 +399,7 @@ def test_bom05_access_tracing_watch_apis_and_reload_isolation(page):
         "navigator.mediaSession.setActionHandler",
         "navigator.mediaCapabilities.decodingInfo",
     ])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval(
         """
         navigator.geolocation.getCurrentPosition(() => {}, () => {});
@@ -427,7 +429,7 @@ def test_bom05_access_tracing_watch_apis_and_reload_isolation(page):
         "navigator.mediaCapabilities.decodingInfo",
     ):
         assert expected in hits, expected
-    trace_events = page.read_access_trace(clear=True)["events"]
+    trace_events = read_debug_capture(page, clear=True)["events"]
     gets = [(e["label"], e["member"]) for e in trace_events if e["operation"] == "get"]
     assert ("navigator", "geolocation") in gets
     assert ("navigator", "clipboard") in gets

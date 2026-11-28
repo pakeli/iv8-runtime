@@ -1,5 +1,7 @@
 """BOM-10 digest-only native execution and browser-shape conformance."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import gc
 import hashlib
 import json
@@ -108,9 +110,9 @@ def test_key_operations_reject_explicitly_without_fake_results():
 def test_static_supports_is_native_and_monitored_without_coercion_replay():
     with iv8.Page() as page:
         page.watch_apis(["SubtleCrypto.supports"])
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("(()=>{let reads=0;const supported=SubtleCrypto.supports('digest',{get name(){reads++;return 'SHA-384'}});return supported&&reads===1})()")
-        calls = [item for item in page.read_access_trace()["events"]
+        calls = [item for item in read_debug_capture(page)["events"]
                  if item["operation"] == "call" and item["member"] == "supports"]
         assert len(calls) == 1
         assert calls[0]["outcome"] == "returned"
@@ -122,19 +124,19 @@ def test_digest_monitoring_preserves_inputs_identity_and_call_results():
     with iv8.Page() as page:
         page.eval("globalThis.cachedSubtle=crypto.subtle;globalThis.cachedDigest=crypto.subtle.digest;globalThis.algorithmReads=0")
         page.watch_apis(["crypto.subtle.digest"])
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("cachedDigest.call(cachedSubtle,{get name(){algorithmReads++;return 'SHA-256'}},new Uint8Array([1])).then(v=>globalThis.traceDigest=v.byteLength)")
         page.run_jobs()
         assert page.eval("algorithmReads") == 1
         assert page.eval("traceDigest") == 32
-        records = page.read_access_trace()["events"]
+        records = read_debug_capture(page)["events"]
         calls = [item for item in records if item["member"] == "digest" and item["operation"] == "call"]
         assert len(calls) == 1
         assert calls[0]["label"] == "crypto.subtle"
         assert calls[0]["outcome"] == "returned"
         assert calls[0]["argument_count"] == 2
         assert [hit["path"] for hit in page.read_watch_api_hits()] == ["crypto.subtle.digest"]
-        page.stop_access_trace()
+        end_debug_capture(page)
         assert page.eval("cachedDigest===crypto.subtle.digest&&cachedSubtle===crypto.subtle")
 
 

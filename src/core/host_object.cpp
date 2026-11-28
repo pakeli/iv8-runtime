@@ -270,6 +270,7 @@ v8::Intercepted named_property_getter(
                 AccessCompletion completion;
                 completion.outcome = "returned";
                 completion.value_summary = access_value_summary(isolate, named_value);
+                completion.value_type = access_host_type(named_value);
                 trace->complete(sequence, std::move(completion));
             } catch (...) {
                 // Diagnostics must not change the named property's result.
@@ -359,6 +360,7 @@ v8::Intercepted named_property_setter(
         AccessCompletion completion;
         completion.outcome = "returned";
         completion.value_summary = access_value_summary(isolate, value);
+        completion.value_type = access_host_type(value);
         trace->complete(seq, std::move(completion));
     }
     return v8::Intercepted::kNo;
@@ -400,6 +402,7 @@ void property_getter(v8::Local<v8::Name> property,
             } else {
                 completion.outcome = "returned";
                 completion.value_summary = access_value_summary(isolate, result);
+                completion.value_type = access_host_type(result);
             }
             trace->complete(seq, std::move(completion));
         } catch (...) {
@@ -448,6 +451,7 @@ void property_setter(v8::Local<v8::Name> property, v8::Local<v8::Value> value,
             } else {
                 completion.outcome = "returned";
                 completion.value_summary = access_value_summary(isolate, value);
+                completion.value_type = access_host_type(value);
             }
             trace->complete(seq, std::move(completion));
         } catch (...) {
@@ -573,6 +577,7 @@ void idl_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 access_capture_exception(isolate, context, caught, completion);
             } else {
                 completion.value_summary = access_value_summary(isolate, result);
+                completion.value_type = access_host_type(result);
             }
             trace->complete(seq, std::move(completion));
         } catch (...) {}
@@ -622,6 +627,7 @@ void idl_setter(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 access_capture_exception(isolate, context, caught, completion);
             } else {
                 completion.value_summary = access_value_summary(isolate, value);
+                completion.value_type = access_host_type(value);
             }
             trace->complete(seq, std::move(completion));
         } catch (...) {}
@@ -806,6 +812,7 @@ void method_callback(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 static_cast<std::uint64_t>(info.Length());
             completion.argument_summaries =
                 access_argument_summaries(isolate, info);
+            completion.argument_types = access_argument_types(info);
         } catch (...) {
             // Keep the arguments if only the TryCatch allocation failed.
         }
@@ -823,6 +830,7 @@ void method_callback(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 completion.outcome = "returned";
                 completion.return_summary =
                     access_value_summary(isolate, result);
+                completion.return_type = access_host_type(result);
             }
             trace->complete(seq, std::move(completion));
         } catch (...) {
@@ -943,6 +951,7 @@ void method_setter(v8::Local<v8::Name> property, v8::Local<v8::Value> value,
             } else {
                 completion.outcome = "returned";
                 completion.value_summary = access_value_summary(isolate, value);
+                completion.value_type = access_host_type(value);
             }
             trace->complete(seq, std::move(completion));
         } catch (...) {

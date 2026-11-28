@@ -1,5 +1,7 @@
 """Secure native related-app inspection with bounded offline task delivery."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -39,7 +41,7 @@ def evaluate(page, body):
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @pytest.fixture(scope="module")
@@ -290,7 +292,7 @@ def test_pending_delivery_is_released_on_reload_and_disposal(page):
 def test_cached_valid_and_invalid_calls_trace_promise_return_with_watch_hits(page):
     page.eval("globalThis.relatedNavigator=navigator;globalThis.relatedCall=Navigator.prototype.getInstalledRelatedApps;")
     page.watch_apis([PATH])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("relatedCall.call(relatedNavigator);relatedCall.call({}).catch(()=>{});", name="related-calls.js")
     records = events(page)
     assert [(record["label"], record["member"], record["operation"], record.get("outcome"))
@@ -308,7 +310,7 @@ def test_cached_valid_and_invalid_calls_trace_promise_return_with_watch_hits(pag
 def test_method_reference_and_callback_reentry_have_exact_events_without_extra_reads(page):
     page.eval("globalThis.relatedNavigator=navigator;globalThis.relatedCall=Navigator.prototype.getInstalledRelatedApps;")
     install_array_then_probe(page)
-    page.start_access_trace()
+    begin_debug_capture(page)
     try:
         page.eval("relatedCall.call(relatedNavigator).then(()=>relatedNavigator.userAgent);")
         assert [(record["member"], record["operation"]) for record in events(page)] == [(METHOD, "call")]
@@ -318,25 +320,25 @@ def test_method_reference_and_callback_reentry_have_exact_events_without_extra_r
             (METHOD, "call"), ("onLine", "get"), ("userAgent", "get"),
         ]
         assert all(record["outcome"] == "returned" for record in records)
-        page.stop_access_trace()
+        end_debug_capture(page)
         assert page.eval("relatedThenReads") == 1
     finally:
         page.eval("relatedRestoreThen()")
 
 
-def test_capacity_filter_and_stop_do_not_disable_independent_watch_channel(page):
+def test_batch_selection_and_stop_do_not_disable_independent_watch_channel(page):
     page.eval("globalThis.relatedNavigator=navigator;globalThis.relatedCall=Navigator.prototype.getInstalledRelatedApps;")
     page.watch_apis([PATH])
-    page.start_access_trace(max_events=1, object_types=["navigator"])
+    begin_debug_capture(page, select_types=["navigator"])
     page.eval("relatedCall.call(relatedNavigator);relatedCall.call(relatedNavigator);")
-    report = page.read_access_trace(clear=False)
-    assert len(report["events"]) == 1 and report["events"][0]["return_summary"] == "object"
-    assert report["dropped_events"] == 1
+    report = read_debug_capture(page, clear=False)
+    assert len(report["events"]) == 2 and all(item["return_summary"] == "object" for item in report["events"])
+    assert report["dropped_events"] == 0
     assert len(page.read_watch_api_hits()) == 2
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.run_until_idle(max_steps=10)
     page.eval("relatedCall.call(relatedNavigator);")
-    assert page.read_access_trace(clear=False)["events"] == report["events"]
+    assert read_debug_capture(page, clear=False)["events"] == report["events"]
     assert len(page.read_watch_api_hits()) == 1
 
 
@@ -366,4 +368,4 @@ def test_debug_outputs_completed_call_and_prod_stays_quiet(capsys):
         value.eval("navigator.getInstalledRelatedApps()")
         assert value.tick()
         assert capsys.readouterr().out == ""
-        assert value.read_access_trace()["events"] == []
+        assert read_debug_capture(value)["events"] == []

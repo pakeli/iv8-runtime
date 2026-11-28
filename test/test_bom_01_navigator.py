@@ -1,5 +1,7 @@
 """BOM-01 native Navigator capabilities against the captured Chrome profile."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -40,7 +42,7 @@ def evaluate(page, body):
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def event_keys(records):
@@ -189,7 +191,7 @@ def test_cached_calls_record_safe_results_and_separate_watch_hits(page):
         globalThis.bomGamepads=Navigator.prototype.getGamepads;
         globalThis.bomPending=Scheduling.prototype.isInputPending;""")
     page.watch_apis(["navigator.getGamepads", "navigator.scheduling.isInputPending"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("bomGamepads.call(bomNavigator);bomPending.call(bomScheduling,{includeContinuous:true});",
               name="bom-capabilities.js")
     records = events(page)
@@ -208,7 +210,7 @@ def test_cached_calls_record_safe_results_and_separate_watch_hits(page):
 
 def test_parent_get_and_adjacent_method_calls_have_one_completed_entry_each(page):
     page.eval("globalThis.bomNavigator=navigator;")
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("bomNavigator.getGamepads();bomNavigator.scheduling.isInputPending();")
     records = events(page)
     assert event_keys(records) == [
@@ -224,7 +226,7 @@ def test_options_user_getter_reentry_is_visible_without_diagnostic_reads(page):
     page.eval("""globalThis.bomScheduling=navigator.scheduling;globalThis.bomNavigator=navigator;
         globalThis.bomPending=Scheduling.prototype.isInputPending;globalThis.bomReads=0;
         globalThis.bomOptions={get includeContinuous(){bomReads++;return bomNavigator.onLine;}};""")
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("bomPending.call(bomScheduling,bomOptions)") is False
     records = events(page)
     assert event_keys(records) == [
@@ -232,7 +234,7 @@ def test_options_user_getter_reentry_is_visible_without_diagnostic_reads(page):
         ("navigator", "navigator", "onLine", "get"),
     ]
     assert all(record["outcome"] == "returned" for record in records)
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("bomReads") == 1
 
 
@@ -243,7 +245,7 @@ def test_failed_native_entries_have_completed_exception_trace(page, operation):
         globalThis.bomGetter=Object.getOwnPropertyDescriptor(Navigator.prototype,'scheduling').get;""")
     expressions = {"dictionary": "bomPending.call(bomScheduling,17)",
                    "receiver": "bomPending.call({}, {})", "getter": "bomGetter.call({})"}
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as caught:
         page.eval(expressions[operation], name="bom-error.js")
     assert caught.value.name == "TypeError"
@@ -254,19 +256,19 @@ def test_failed_native_entries_have_completed_exception_trace(page, operation):
     assert record["operation"] == ("get" if operation == "getter" else "call")
     assert record["label"] == {"dictionary": "navigator.scheduling",
                                "receiver": "Scheduling.prototype", "getter": "Navigator.prototype"}[operation]
-    assert "return_summary" not in record and page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert "return_summary" not in record and read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
-def test_method_references_filters_capacity_and_stop_keep_watch_independent(page):
+def test_method_references_selected_emissions_batch_and_stop_keep_watch_independent(page):
     page.eval("globalThis.bomScheduling=navigator.scheduling;globalThis.bomNavigator=navigator;")
     page.watch_apis(["navigator.getGamepads", "navigator.scheduling.isInputPending"])
-    page.start_access_trace(max_events=1, object_types=["navigator"])
+    begin_debug_capture(page, select_types=["navigator"])
     page.eval("bomScheduling.isInputPending();bomNavigator.getGamepads();bomNavigator.getGamepads();")
-    report = page.read_access_trace(clear=False)
-    assert event_keys(report["events"]) == [("navigator", "navigator", "getGamepads", "call")]
-    assert report["dropped_events"] == 2  # Later method read and its call exceed capacity.
+    report = read_debug_capture(page, clear=False)
+    assert event_keys(report["events"]) == [("navigator", "navigator", "getGamepads", "call")] * 2
+    assert report["dropped_events"] == 0
     assert len(page.read_watch_api_hits()) == 3
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.eval("bomNavigator.getGamepads();bomScheduling.isInputPending();")
     assert events(page) == report["events"]
     assert len(page.read_watch_api_hits()) == 2
@@ -277,8 +279,8 @@ def test_nested_wrappers_reset_on_reload_and_are_separate_between_pages(page):
     page.eval("navigator.scheduling.localMarker=1;navigator.connection.localMarker=1;")
     assert page.eval("navigator.scheduling===navigator.scheduling&&navigator.connection===navigator.connection")
     page.watch_apis(["navigator.getGamepads", "navigator.scheduling.isInputPending"])
-    page.start_access_trace()
-    previous_generation = page.read_access_trace(clear=False)["generation"]
+    begin_debug_capture(page)
+    previous_generation = read_debug_capture(page, clear=False)["generation"]
     page.load(HTML, BASE)
     assert not saved.context_alive
     assert events(page) == []
@@ -286,12 +288,12 @@ def test_nested_wrappers_reset_on_reload_and_are_separate_between_pages(page):
     records = events(page)
     assert all(record["generation"] == previous_generation + 1 for record in records)
     assert len(page.read_watch_api_hits()) == 2
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("navigator.scheduling.localMarker===undefined&&navigator.connection.localMarker===undefined")
     page.eval("navigator.scheduling.localMarker=2;")
     with iv8.Page() as other:
         assert other.eval("navigator.scheduling.localMarker===undefined")
-        assert other.read_access_trace()["events"] == [] and other.read_watch_api_hits() == []
+        assert read_debug_capture(other)["events"] == [] and other.read_watch_api_hits() == []
 
 
 def test_debug_prints_completed_calls_and_prod_preserves_quiet_behavior(capsys):
@@ -302,8 +304,8 @@ def test_debug_prints_completed_calls_and_prod_preserves_quiet_behavior(capsys):
         output = capsys.readouterr().out
         assert output.count("CALL navigator.getGamepads() -> <Array>") == 1
         assert output.count("CALL navigator.scheduling.isInputPending(<Object>) -> false") == 1
-        assert "GET navigator.scheduling -> <HostObject>" in output
-        assert value.read_access_trace()["events"] == []
+        assert "GET navigator.scheduling -> <Scheduling>" in output
+        assert read_debug_capture(value)["events"] == []
         value.load(HTML, BASE, mode="prod")
         assert value.eval("navigator.scheduling.isInputPending()===false&&navigator.getGamepads().length===8")
         assert capsys.readouterr().out == ""

@@ -1,5 +1,7 @@
 """BOM-01 native event interfaces against the offline Chrome reference."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -31,7 +33,7 @@ def evaluate(page, body):
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def settled(page, expression):
@@ -88,7 +90,7 @@ def test_shared_interface_shape_and_eager_members_match_browser(page, interface,
 @pytest.mark.parametrize("interface,expression,object_type,kind", TARGETS)
 def test_cached_prototype_constructor_keeps_native_get_monitoring(page, interface, expression, object_type, kind):
     page.eval("globalThis.bom_prototype=" + interface + ".prototype;globalThis.bom_constructor=" + interface)
-    page.start_access_trace(max_events=1, object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("bom_prototype.constructor === bom_constructor", name="bom-constructor.js")
     record, = events(page)
     assert (record["label"], record["member"], record["operation"]) == (interface + ".prototype", "constructor", "get")
@@ -191,7 +193,7 @@ def test_dispatch_requires_own_native_event_brand_without_proxy_traps(page, inte
 def test_cached_dispatch_failure_has_one_completed_trace_and_watch_hit(page, interface, expression, object_type, kind):
     page.eval("globalThis.bom_target=" + expression + ";globalThis.bom_dispatch=bom_target.dispatchEvent")
     page.watch_apis([expression + ".dispatchEvent"])
-    page.start_access_trace(object_types=[object_type])
+    begin_debug_capture(page, select_types=[object_type])
     assert page.eval("""(() => {
         try {bom_dispatch.call(bom_target,{});} catch(error) {return error.name==='TypeError';}
         return false;
@@ -237,16 +239,16 @@ def test_unlock_keeps_configured_orientation_and_rejects_foreign_receivers_synch
 def test_lock_trace_captures_promise_return_without_settlement(page, expression, label, object_type):
     page.eval("globalThis.bom_orientation=screen.orientation;globalThis.bom_lock=bom_orientation.lock")
     page.watch_apis(["screen.orientation.lock"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("(() => {const result=" + expression + ";result.catch(()=>{});return result instanceof Promise;})()", name="bom-lock.js")
     record, = events(page)
     assert (record["object_type"], record["label"], record["member"], record["operation"]) == (object_type, label, "lock", "call")
     assert record["outcome"] == "returned" and record["return_summary"] == "object"
     assert "exception_name" not in record and record["argument_count"] == 1
     assert record["resource_name"] == "bom-lock.js"
-    snapshot = page.read_access_trace(clear=False)
+    snapshot = read_debug_capture(page, clear=False)
     page.run_jobs()
-    assert page.read_access_trace(clear=False) == snapshot
+    assert read_debug_capture(page, clear=False) == snapshot
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["screen.orientation.lock"]
 
 
@@ -254,7 +256,7 @@ def test_lock_conversion_preserves_thrown_identity_and_user_api_reentry(page):
     page.eval("""globalThis.bom_orientation=screen.orientation;globalThis.bom_lock=bom_orientation.lock;
         globalThis.bom_sentinel={message:'conversion'};globalThis.bom_reads=0;globalThis.bom_same=false;
         globalThis.bom_argument={toString(){bom_reads++;navigator.userAgent;throw bom_sentinel;}};""")
-    page.start_access_trace(object_types=["orientation", "navigator"])
+    begin_debug_capture(page, select_types=["orientation", "navigator"])
     assert page.eval("""(() => {
         const result=bom_lock.call(bom_orientation,bom_argument);
         result.catch(error=>{bom_same=error===bom_sentinel;});
@@ -292,7 +294,7 @@ def test_handler_get_set_and_dispatch_callback_remain_monitored(page, interface,
     page.eval("globalThis.bom_target=" + expression + ";globalThis.bom_event=new Event(" + json.dumps(kind) + ");"
               "globalThis.bom_handler=()=>{navigator.userAgent;}")
     page.watch_apis([expression + ".dispatchEvent"])
-    page.start_access_trace(object_types=[object_type, "navigator"])
+    begin_debug_capture(page, select_types=[object_type, "navigator"])
     assert page.eval("bom_target.on" + kind + "=bom_handler;"
                      "bom_target.on" + kind + "===bom_handler && bom_target.dispatchEvent(bom_event)", name="bom-handler.js")
     records = events(page)

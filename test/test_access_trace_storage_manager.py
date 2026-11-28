@@ -1,5 +1,7 @@
 """Native StorageManager shape and preserved Step-5e monitoring contracts."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -20,14 +22,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_storage_manager_reads_and_calls_are_traced():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             """
             globalThis.estimate = null;
@@ -94,7 +96,7 @@ def test_storage_manager_native_shape_identity_and_writable_methods():
 
         for tracing in (False, True):
             if tracing:
-                page.start_access_trace()
+                begin_debug_capture(page)
             assert page.eval("""(() => {
               const manager = navigator.storage;
               const original = manager.estimate;
@@ -115,7 +117,7 @@ def test_storage_manager_native_shape_identity_and_writable_methods():
 def test_storage_manager_descriptor_does_not_evaluate_the_parent_getter():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         descriptor = page.eval(
             """
             (() => {
@@ -141,10 +143,10 @@ def test_storage_manager_descriptor_does_not_evaluate_the_parent_getter():
 
 
 @on_only
-def test_storage_manager_filter_and_generation():
+def test_storage_manager_selection_and_generation():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(object_types=["storage_manager"])
+        begin_debug_capture(page, select_types=["storage_manager"])
         page.eval("navigator.storage.estimate();"
                   "navigator.storage.persisted();",
                   name="probe.js")

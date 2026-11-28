@@ -1,5 +1,7 @@
 """Step 5b: access trace for intrinsic window metadata accessors."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -28,7 +30,7 @@ def _load(page):
 def test_window_metadata_reads_are_traced():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             [innerWidth, window.innerHeight, outerWidth, devicePixelRatio,
@@ -39,7 +41,7 @@ def test_window_metadata_reads_are_traced():
             name="probe.js"
         ) == ("800|600|900|2|3|3|4|0|true|https://access-window.test|"
               "false|false|null")
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         names = [event["member"] for event in events]
         assert names == [
             "innerWidth", "window", "innerHeight", "outerWidth", "devicePixelRatio",
@@ -59,10 +61,10 @@ def test_window_metadata_reads_are_traced():
 def test_window_name_get_and_set_are_traced():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("window.name = 'hello'; window.name;",
                          name="probe.js") == "hello"
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["member"], event["operation"]) for event in events] == [
             ("window", "get"), ("name", "set"), ("window", "get"), ("name", "get")]
 
@@ -71,24 +73,24 @@ def test_window_name_get_and_set_are_traced():
 def test_window_read_only_assignment_keeps_behavior_and_has_no_set_event():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("innerWidth = 9; innerWidth", name="probe.js") == 800
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["member"], event["operation"]) for event in events] == [
             ("innerWidth", "get")]
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("'use strict'; innerWidth = 9;", name="probe.js")
-        assert page.read_access_trace()["events"] == []
+        assert read_debug_capture(page)["events"] == []
 
 
 @on_only
-def test_window_filter_and_generation():
+def test_window_selection_and_generation():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace(object_types=["window"])
+        begin_debug_capture(page, select_types=["window"])
         page.eval("innerWidth; navigator.userAgent;", name="probe.js")
-        events = page.read_access_trace(clear=False)["events"]
+        events = read_debug_capture(page, clear=False)["events"]
         assert [(event["object_type"], event["member"]) for event in events] == [
             ("window", "innerWidth"), ("window", "navigator")]
         first_id = events[0]["object_id"]
@@ -96,7 +98,7 @@ def test_window_filter_and_generation():
         page.load(HTML, BASE)
         page.eval("innerWidth;", name="probe.js")
         events = [
-            event for event in page.read_access_trace(clear=False)["events"]
+            event for event in read_debug_capture(page, clear=False)["events"]
             if event["object_type"] == "window"
             and event["member"] == "innerWidth"
             and event["source_kind"] == "eval"

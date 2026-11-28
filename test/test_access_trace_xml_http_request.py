@@ -1,5 +1,7 @@
 """XHR-01 records native placeholder use without transport or stdout in prod."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -36,7 +38,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def keys(records):
@@ -46,14 +48,14 @@ def keys(records):
 
 def test_cached_constructor_records_one_user_call_without_internal_upload_activity(page):
     page.watch_apis(["window.XMLHttpRequest"])
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     result = page.eval("new xhr_ctor()", name="xhr-constructor.js")
     assert isinstance(result, iv8.JSValue) and result.context_alive
     record, = events(page)
     assert keys([record]) == [("window", "window", "XMLHttpRequest", "call")]
     assert record["outcome"] == "returned" and record["return_summary"] == "host_object"
     assert record["argument_count"] == 0 and record["resource_name"] == "xhr-constructor.js"
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["window.XMLHttpRequest"]
 
 
@@ -61,19 +63,19 @@ def test_cached_constructor_records_one_user_call_without_internal_upload_activi
 def test_every_xhr_prototype_method_reference_has_a_completed_get_without_watch_hit(page, method):
     page.eval("globalThis.xhr_saved_method=xhr_proto[" + json.dumps(method) + "]")
     page.watch_apis(["XMLHttpRequest." + method])
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     assert page.eval("xhr_proto[" + json.dumps(method) + "]===xhr_saved_method", name="xhr-reference.js")
     record, = events(page)
     assert keys([record]) == [("host_object", "XMLHttpRequest.prototype", method, "get")]
     assert record["outcome"] == "returned" and record["value_summary"] == "function"
     assert record["resource_name"] == "xhr-reference.js" and record["source_kind"] == "eval"
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     assert page.read_watch_api_hits() == []
 
 
 def test_instance_reference_cached_calls_and_direct_calls_keep_folding_and_identity(page):
     page.watch_apis(["XMLHttpRequest.send"])
-    page.start_access_trace(max_events=4)
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const reference=xhr.send,initial=xhr.readyState;
         const cached=cached_send.call(xhr,'cached'),direct=xhr.send('direct');
@@ -91,12 +93,12 @@ def test_instance_reference_cached_calls_and_direct_calls_keep_folding_and_ident
     assert all(event["outcome"] == "returned" and event["return_summary"] == "undefined"
                for event in records[2:])
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["XMLHttpRequest.send"] * 2
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 def test_configuration_and_upload_handler_get_set_completions_have_distinct_identities(page):
     page.watch_apis(["XMLHttpRequest.timeout", "XMLHttpRequestUpload.onprogress"])
-    page.start_access_trace(max_events=8)
+    begin_debug_capture(page)
     assert page.eval("""xhr.timeout=12;xhr.withCredentials=true;xhr.responseType='json';upload.onprogress=xhr_handler;
         xhr.timeout===12 && xhr.withCredentials && xhr.responseType==='json' && upload.onprogress===xhr_handler;
     """, name="xhr-fields.js")
@@ -121,7 +123,7 @@ def test_configuration_and_upload_handler_get_set_completions_have_distinct_iden
 
 def test_response_getter_guard_records_its_original_synchronous_exception(page):
     page.eval("xhr.responseType='json'")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as caught:
         page.eval("xhr.responseText", name="xhr-guard.js")
     assert caught.value.name == "InvalidStateError"
@@ -133,7 +135,7 @@ def test_response_getter_guard_records_its_original_synchronous_exception(page):
     assert "InvalidStateError" in record["exception_message"]
     assert caught.value.message in record["exception_message"]
     assert record["resource_name"] == "xhr-guard.js" and "return_summary" not in record
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 @pytest.mark.parametrize("setup,expression,owner,member,operation,arguments", [
@@ -153,7 +155,7 @@ def test_response_getter_guard_records_its_original_synchronous_exception(page):
 def test_rejected_xhr_native_receivers_record_before_original_brand_errors_without_traps(
         page, setup, expression, owner, member, operation, arguments):
     page.eval(setup)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as caught:
         page.eval(expression, name="xhr-brand.js")
     assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
@@ -165,8 +167,8 @@ def test_rejected_xhr_native_receivers_record_before_original_brand_errors_witho
         assert record["argument_summaries"] == arguments and record["argument_count"] == len(arguments)
     if operation == "set":
         assert record["value_summary"] == "object"
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
-    page.stop_access_trace()
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    end_debug_capture(page)
     assert page.eval("xhr_effects.length") == 0
 
 
@@ -178,13 +180,13 @@ def test_valid_placeholder_argument_summaries_never_inspect_application_objects(
         page.eval("""globalThis.xhr_payload=Error('payload');
             for(const name of ['name','message','stack'])Object.defineProperty(xhr_payload,name,
                 {get:xhr_trap,configurable:true});""")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     assert page.eval("cached_send.call(xhr,xhr_payload)") is iv8.JSUndefined
     record, = events(page)
     assert keys([record]) == [("xml_http_request", "XMLHttpRequest", "send", "call")]
     assert record["argument_summaries"] == ["object"] and record["argument_count"] == 1
     assert record["outcome"] == "returned" and record["return_summary"] == "undefined"
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("xhr_effects.length") == 0
 
 
@@ -196,14 +198,14 @@ def test_debug_prints_native_send_parameters_once_and_prod_is_silent(capsys):
         capsys.readouterr()
         assert page.eval("xhr.send('payload',{marker:1})") is iv8.JSUndefined
         assert capsys.readouterr().out.splitlines() == ['CALL XMLHttpRequest.send("payload", <Object>) -> undefined']
-        assert page.read_access_trace()["events"] == []
+        assert read_debug_capture(page)["events"] == []
         page.load(HTML, BASE, mode="prod")
         bind_xhr(page)
         assert page.eval("xhr.send('payload',{marker:1})") is iv8.JSUndefined
         page.run_jobs()
         page.run_timers()
         assert capsys.readouterr().out == ""
-        assert not page.read_access_trace()["enabled"]
+        assert not read_debug_capture(page)["enabled"]
 
 
 def test_debug_send_prints_full_long_values_all_arguments_and_no_object_side_effects(capsys):
@@ -237,7 +239,7 @@ def test_manual_handler_user_access_is_traced_without_runtime_event_maintenance(
     page.eval("""globalThis.xhr_target=""" + target + """;
         globalThis.xhr_dispatch=xhr_target.dispatchEvent;globalThis.xhr_event=new Event('progress');
         globalThis.xhr_seen=[];xhr_target.onprogress=event=>xhr_seen.push(event.type,xhr.status);""")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     assert page.eval("xhr_dispatch.call(xhr_target,xhr_event)")
     records = events(page)
     assert keys(records) == [
@@ -246,13 +248,13 @@ def test_manual_handler_user_access_is_traced_without_runtime_event_maintenance(
         ("xml_http_request", "XMLHttpRequest", "status", "get"),
     ]
     assert all(event["outcome"] == "returned" for event in records)
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
-    page.stop_access_trace()
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    end_debug_capture(page)
     assert page.eval("xhr_seen", to_py=True) == ["progress", 0]
 
 
 def test_constant_reads_and_readonly_rejections_do_not_fabricate_set_events(page):
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const values=[xhr_ctor.OPENED,xhr.OPENED,xhr.readyState];xhr.status=77;let rejected=false;
         try{(function(){'use strict';xhr.status=77;})()}catch(error){rejected=error instanceof TypeError;}
@@ -263,23 +265,24 @@ def test_constant_reads_and_readonly_rejections_do_not_fabricate_set_events(page
         ("host_object", "XMLHttpRequest.prototype", "OPENED", "get"),
         ("xml_http_request", "XMLHttpRequest", "readyState", "get"),
     ]
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
-def test_xhr_and_upload_type_filters_capacity_and_stop_keep_channels_separate(page):
-    page.start_access_trace(max_events=2, object_types=["xml_http_request"])
+def test_xhr_and_upload_type_selected_emissions_batch_and_stop_keep_channels_separate(page):
+    begin_debug_capture(page, select_types=["xml_http_request"])
     page.eval("upload.onprogress;xhr.timeout;xhr.status;xhr.readyState")
-    before = page.read_access_trace(clear=False)
+    before = read_debug_capture(page, clear=False)
     assert keys(before["events"]) == [
         ("xml_http_request", "XMLHttpRequest", "timeout", "get"),
         ("xml_http_request", "XMLHttpRequest", "status", "get"),
+        ("xml_http_request", "XMLHttpRequest", "readyState", "get"),
     ]
-    assert before["dropped_events"] == 1
-    page.stop_access_trace()
+    assert before["dropped_events"] == 0
+    end_debug_capture(page)
     assert page.eval("xhr.send('stopped')") is iv8.JSUndefined
-    after = page.read_access_trace(clear=False)
-    assert after["events"] == before["events"] and after["dropped_events"] == 1
-    page.start_access_trace(object_types=["xml_http_request_upload"])
+    after = read_debug_capture(page, clear=False)
+    assert after["events"] == before["events"] and after["dropped_events"] == 0
+    begin_debug_capture(page, select_types=["xml_http_request_upload"])
     assert page.eval("xhr.status;upload.onprogress=xhr_handler;upload.onprogress===xhr_handler")
     assert keys(events(page)) == [
         ("xml_http_request_upload", "XMLHttpRequestUpload", "onprogress", "set"),
@@ -289,17 +292,17 @@ def test_xhr_and_upload_type_filters_capacity_and_stop_keep_channels_separate(pa
 
 def test_monitoring_generation_and_page_isolation_preserve_new_upload_identities(page):
     old_xhr, old_upload = page.eval("xhr"), page.eval("upload")
-    page.start_access_trace(object_types=["xml_http_request", "xml_http_request_upload"])
+    begin_debug_capture(page, select_types=["xml_http_request", "xml_http_request_upload"])
     page.eval("xhr.timeout;upload.onprogress")
     before = events(page)
     assert len(before) == 2 and before[0]["object_id"] != before[1]["object_id"]
     with iv8.Page() as other:
         other.load(HTML, BASE)
         bind_xhr(other)
-        assert other.read_access_trace()["events"] == []
+        assert read_debug_capture(other)["events"] == []
         page.load(HTML, BASE)
         bind_xhr(page)
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         page.eval("xhr.timeout;upload.onprogress")
         after = events(page)
         assert keys(after) == keys(before)

@@ -115,7 +115,15 @@ retain both channels. There is no shared cross-channel chronological ordering.
 Later handlers can remove buffered Promise rejections; the tool reports what it
 observed at each boundary, not a claim of permanently unhandled rejection.
 
-Trace recording begins before load, retains at most 10,000 events, and reports
+The runner loads with debug mode, intercepts its private emission batches and
+immediately builds redacted diagnostic aggregates. No manual Page trace API is
+used or restored. Tool aggregation retains at most 10,000 events across
+boundaries; `native_dropped_events` and `aggregation_dropped_events` distinguish
+native collection loss from tool truncation, and `dropped_events` is their sum.
+Optional `capture_failures` records diagnostic capture errors without logging
+private error text. The tool aggregate limit does not bound a single native
+debug batch; the worker wall timeout remains in force. Check-phase batches are
+drained without changing the already frozen execution diagnostics. It reports
 drops and coverage limits. Missing candidates are dynamic observations; at most
 100 groups are emitted, with explicit total/truncation fields. They are not a
 complete static API dependency inventory. No JS XHR shim is installed.

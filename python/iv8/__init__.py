@@ -1086,75 +1086,23 @@ iframes, workers, transferables, cross-window delivery, or ``MessagePort``, and
 no Python API or environment key changes. See
 ``docs/m11_52_window_messaging.md``.
 
-The post-M11 host access trace steps 1–4 plus the step-5 native BOM call,
-window metadata, nested metadata, static visualViewport, navigator.storage
-manager, navigator.permissions, matchMedia-result, legacy-navigator, and
-window-alias groups, plus the step-6a value/argument/return summaries,
-step-6b method-reference reads, step-6c delete/enumeration/define operations,
-step-6d explicit has/descriptor query wrappers, step-6f Reflect target metadata,
-step-6g native callback/getter summaries, and step-6h synchronous exception
-metadata, add
-``Page.start_access_trace(max_events=10000, object_types=None)`` /
-``Page.stop_access_trace()`` / ``Page.read_access_trace(clear=True)``. It records
-native ``HostObject`` property get/set and method-call entries,
-``get_probe``/``resolution: "missing"`` for absent HostObject string keys,
-performance/crypto/Storage native callback calls plus Storage ``length`` reads,
-window metadata accessor gets plus ``window.name`` get/set, nested
-connection/orientation/``performance.timeOrigin`` reads, static
-``visualViewport`` metadata, writable handler, no-op method, and missing-probe
-events, ``navigator.storage`` parent reads plus manager method calls,
-``navigator.permissions`` parent/query/status accesses, matchMedia result
-reads/method calls, legacy navigator metadata, window alias get/set events, and
-step-6a completion metadata (``outcome`` plus primitive value/argument/return
-summaries for generic/native get/set/call, query wrappers, and ``get_method``
-references with adjacent call folding), step-6c
-``delete``/``own_keys``/``define_property`` operation events (with member-less
-enumeration events), step-6d ``has``/``get_own_property_descriptor`` query
-events for HostObject targets, step-6f ``target_type``/``target_label`` on
-Reflect watch hits, step-6g native callback/getter summaries, and step-6h
-synchronous exception name/message/location/stack while leaving results and
-descriptors unchanged, with sequence, generation, stable native
-object ID, object type/label, member, operation, resource name, and source kind.
-Visual viewport and matchMedia results use the host-object template prototype
-and writable/configurable no-op methods; the storage/permissions managers and
-PermissionStatus objects keep their plain-object shapes. See the boundary
-document for exact descriptor changes. It is a separate,
-default-off monitoring channel; it does not change the five existing watch
-channels or add a JS-visible API. It does not cover the remaining plain BOM
-property reads/nested objects, user-created objects, the ``in`` operator,
-non-HostObject query targets, query wrappers cached before tracing,
-asynchronous exception metadata, numeric/Symbol probes, or general call-site
-location/timing yet. ``Page.access_trace_report(clear=False, progress=None)``
-provides a pure-Python aggregated report (access groups, missing candidates,
-coverage/capacity/filter warnings, and caller-supplied event-loop progress);
-see ``docs/host_access_trace_workflow.md`` and ``docs/host_access_trace.md``.
+Browser API access logging is controlled only by ``Page.load(mode=...)``:
+``mode="debug"`` enables automatic readable GET/SET/CALL/missing-access output
+before user scripts and prints completed batches after load, eval and event-loop
+pumps, including failed scripts. ``mode="prod"`` disables and clears that log;
+``None`` preserves the current mode, with a fresh Page starting quiet.
 
-``Page.read_access_trace(clear=True, format="text")`` adds an opt-in readable
-log, such as ``GET document.cookie -> ""``. The default ``format="raw"`` keeps
-the existing dictionary. New captures retain full strings and all arguments.
-Text explicitly marks legacy truncation, type-only objects and missing metadata;
-it never executes JS.
-See ``docs/access_trace_text.md`` for the presentation contract.
+Mode logging uses the native host instrumentation without changing JavaScript
+results, exception identity or browser function shape. Internal setup is kept
+out of the log, and diagnostic output errors do not replace script failures.
+Existing instrumentation boundaries still apply: this is not an engine-wide
+hook for all JavaScript object accesses, and unexecuted branches are unknown.
+Independent Inspector/watch and asynchronous-error facilities retain their own
+contracts. The offline scenario tool consumes mode output internally to produce
+its bounded, redacted diagnostics.
 
-``JSContext``, ``JSContextDisposedError``, ``JSContextBusyError``,
-``JSConversionError``, ``JSError``, ``JSUndefined``, ``JSValue``, and ``Page`` are
-exported in BOTH build modes so the public API shape is stable. In a V8-free
-skeleton build, ``JSContext()`` / ``JSValue()`` / ``Page()`` raise
-``RuntimeError``.
+See ``docs/page_monitoring_modes.md`` and ``docs/mode_only_logging.md``.
 
-Exposed module-level values (state only — there is no ``init``/``shutdown`` API):
-
-* ``__version__`` — semantic package version, from package metadata
-  (``pyproject.toml``).
-* ``_v8_version`` — the pinned V8 revision this build targets, from
-  ``cmake/v8_pin.cmake`` (build metadata).
-* ``_v8_commit`` — the pinned V8 commit.
-* ``_v8_linked`` — ``True`` if this build links and initialized the V8 monolith,
-  else ``False``.
-* ``_v8_runtime_version`` — ``v8::V8::GetVersion()`` when linked, else ``None``.
-
-When V8 is linked, initialization happens during import; if it fails, importing
-this package raises rather than leaving a half-initialized state.
 """
 
 from importlib import metadata

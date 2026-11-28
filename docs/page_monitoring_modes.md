@@ -1,6 +1,8 @@
 # Page load monitoring modes
 
-Authorized `2026-11-16`: simplify recording and reading browser API access logs
+Updated `2026-11-28`: mode is the only public browser API access-log interface.
+The user removes the former manual trace control/read/report family; see
+`mode_only_logging.md`. Originally authorized `2026-11-16` to simplify logs
 through a `Page.load()` mode. This is a Python `Page` convenience layer over the
 existing native access trace; it does not extend the M1 kernel.
 
@@ -18,24 +20,22 @@ page.load(html, base_url, scripts=None, resources=None, *, mode=None)
   It does not enable or disable separately configured watch channels, Inspector,
   console output, or asynchronous-error capture.
 - `mode=None` (the default) preserves the current behavior: a fresh Page has
-  tracing off; an existing debug session continues across reloads; existing
-  manually configured tracing remains manual. The existing positional arguments
-  and manual trace APIs remain supported.
+  tracing off; an existing debug session continues across reloads. The existing
+  positional load arguments remain supported.
 - Only `None`, `"debug"`, and `"prod"` are accepted. Other types raise `TypeError`;
   other strings raise `ValueError`. All load arguments are validated before
   replacing the document or changing monitoring state.
 
-Automatic output consumes the trace buffer at each Python execution boundary,
-so calling `read_access_trace()` afterwards normally returns no pending events.
-The existing manual workflow remains available when a debug mode is not active.
-Debug uses `sys.maxsize` as its per-call event ceiling rather than the manual
-10,000-event default, and drains between calls. Events are buffered while native
+Automatic output consumes the internal event buffer at each Python execution
+boundary. There is no public read/peek/report API or manual filtering/capacity
+configuration. Debug keeps a fixed `sys.maxsize` per-call ceiling and drains
+between calls. Events are buffered while native
 JavaScript is running; printing does not call Python from JavaScript or start a
 background thread. Very long individual calls can use substantial memory.
 
 Failed user scripts still emit their recorded accesses and propagate their
 original exceptions. A per-Page guard spans execution, automatic output and mode
-transitions; overlapping execution, trace controls/reads and disposal reject with
+transitions; overlapping execution, mode changes and disposal reject with
 `JSContextBusyError` rather than draining another thread's unfinished entries.
 Ordinary output/formatting errors do not replace a JavaScript result or exception;
 Python interrupts and process-exit signals retain their normal control behavior.
@@ -64,9 +64,13 @@ Their evidence is in `data/environment-monitoring-2026-11-16/audit/summary.json`
 
 Acceptance covers HTML/external/host scripts and lifecycle callbacks, subsequent
 evals, every event-loop pump, exception preservation, reload transitions,
-validation, manual-API compatibility, per-Page isolation and runs exceeding the
-manual default capacity. Local results and artifact identities belong in
+validation, removal of the old public APIs, per-Page isolation and long calls
+without the former manual capacity limit. Local results and artifact identities belong in
 `docs/page_monitoring_modes_report.md`. Cross-platform release verification and
 shared SDK deployment are separate from local implementation and acceptance.
 The subsequent user-requested PR #32 release matrix is verified on source
 `aa72e50` in all 12 lanes; see `docs/monitoring_release_report.md`.
+
+The historical release records above precede mode-only interface removal.
+Current removal validation is in `mode_only_logging_report.md`; those old
+records do not mark the breaking change cross-platform verified.

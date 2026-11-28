@@ -1575,33 +1575,26 @@ py::list PageState::read_object_keys_hits() {
     return out;
 }
 
-void PageState::start_access_trace(
-    std::size_t max_events,
-    std::optional<std::vector<std::string>> object_types) {
-    if (state_->disposed()) {
-        throw ContextDisposedError();
-    }
-    access_trace_.start(max_events, std::move(object_types));
-    // Step 6d: explicit has/descriptor queries need JS wrappers. Install them on
-    // the current generation now; install_page re-installs them after a load.
+void PageState::set_debug_logging(bool enabled) {
+    // Acquire the context operation guard before touching logging state. A busy
+    // or disposed rejection must not clear another operation's partial batch.
     state_->with_scope(
-        [this](v8::Isolate* isolate, v8::Local<v8::Context> context) {
-            install_access_trace_query_hooks(isolate, context);
+        [this, enabled](v8::Isolate* isolate, v8::Local<v8::Context> context) {
+            if (enabled) {
+                access_trace_.enable_debug();
+                install_access_trace_query_hooks(isolate, context);
+            } else {
+                access_trace_.disable_debug();
+            }
         });
 }
 
-void PageState::stop_access_trace() {
-    if (state_->disposed()) {
-        throw ContextDisposedError();
-    }
-    access_trace_.stop();
-}
-
-py::dict PageState::read_access_trace(bool clear) {
-    if (state_->disposed()) {
-        throw ContextDisposedError();
-    }
-    const AccessSnapshot snapshot = access_trace_.snapshot(clear);
+py::dict PageState::drain_debug_log() {
+    AccessSnapshot snapshot;
+    state_->with_scope(
+        [this, &snapshot](v8::Isolate*, v8::Local<v8::Context>) {
+            snapshot = access_trace_.drain();
+        });
 
     py::dict report;
     py::list events;
@@ -1636,6 +1629,9 @@ py::dict PageState::read_access_trace(bool clear) {
         if (!event.receiver_label.empty()) {
             record["receiver_label"] = event.receiver_label;
         }
+        if (!event.value_type.empty()) record["value_type"] = event.value_type;
+        if (!event.return_type.empty()) record["return_type"] = event.return_type;
+        if (!event.receiver_type.empty()) record["receiver_type"] = event.receiver_type;
         if (!event.exception_name.empty()) {
             record["exception_name"] = event.exception_name;
         }
@@ -1655,6 +1651,13 @@ py::dict PageState::read_access_trace(bool clear) {
                 argument_summaries.append(summary);
             }
             record["argument_summaries"] = argument_summaries;
+            if (event.argument_types.size() == event.argument_summaries.size() &&
+                std::any_of(event.argument_types.begin(), event.argument_types.end(),
+                    [](const auto& type) { return !type.empty(); })) {
+                py::list argument_types;
+                for (const auto& type : event.argument_types) argument_types.append(type);
+                record["argument_types"] = argument_types;
+            }
         }
         events.append(record);
     }
@@ -1663,45 +1666,10 @@ py::dict PageState::read_access_trace(bool clear) {
     report["generation"] = py::cast(snapshot.generation);
     report["max_events"] = py::cast(snapshot.max_events);
     report["dropped_events"] = py::cast(snapshot.dropped_events);
-    if (snapshot.filter_object_types.has_value()) {
-        py::list filter;
-        for (const std::string& type : *snapshot.filter_object_types) {
-            filter.append(type);
-        }
-        report["filter_object_types"] = filter;
-    } else {
-        report["filter_object_types"] = py::none();
-    }
-
+    // Metadata describes the current mode batch and its diagnostic limits;
+    // there is no manual filtering/configuration or aggregate report API.
     py::dict coverage;
-    coverage["scope"] =
-        "installed HostObject callbacks, explicit query wrappers, and traced "
-        "native BOM callbacks";
-    py::list object_types;
-    for (const std::string& type : AccessTrace::supported_object_types()) {
-        object_types.append(type);
-    }
-    coverage["object_types"] = object_types;
-    py::list operations;
-    operations.append("get");
-    operations.append("set");
-    operations.append("get_method");
-    operations.append("call");
-    operations.append("get_probe");
-    operations.append("has");
-    operations.append("delete");
-    operations.append("own_keys");
-    operations.append("get_own_property_descriptor");
-    operations.append("define_property");
-    coverage["operations"] = operations;
-    coverage["phase"] = "enter";
     coverage["string_capture"] = "full";
-    coverage["summaries"] =
-        "generic HostObject and traced native get/set/call plus has/descriptor "
-        "queries: returned/threw outcome, primitive value/argument/return "
-        "summaries, all arguments and full string content with original byte "
-        "length; safe exception name/message/location/stack with exception "
-        "text capped at 4096 bytes";
     py::list not_covered;
     for (const std::string& gap : AccessTrace::not_covered()) {
         not_covered.append(gap);

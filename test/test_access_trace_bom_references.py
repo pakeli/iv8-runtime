@@ -1,5 +1,7 @@
 """Remaining independent BOM references, data fields, and rejected receivers."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -45,16 +47,16 @@ def page():
 
 
 def events(page, **matches):
-    return [event for event in page.read_access_trace(clear=False)["events"]
+    return [event for event in read_debug_capture(page, clear=False)["events"]
             if all(event.get(key) == value for key, value in matches.items())]
 
 
 def test_all_22_bom_method_references_record_get_with_declared_data_flags(page):
     assert len(REFERENCES) == 22
     page.watch_apis([entry[4] for entry in REFERENCES])
-    page.start_access_trace()
+    begin_debug_capture(page)
     for owner, object_type, label, member, _, mutable in REFERENCES:
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         result = page.eval(owner + "[" + json.dumps(member) + "]", name="bom-reference.js")
         assert isinstance(result, iv8.JSValue) and result.context_alive, (label, member)
         record, = events(page, object_type=object_type, label=label, member=member, operation="get")
@@ -76,7 +78,7 @@ def test_all_22_bom_method_references_record_get_with_declared_data_flags(page):
 ])
 def test_crypto_instance_reference_and_folded_call_keep_native_identity(page, member, arguments, count):
     page.watch_apis(["crypto." + member])
-    page.start_access_trace(object_types=["crypto"])
+    begin_debug_capture(page, select_types=["crypto"])
     page.eval("cryptoOwner." + member + "; cryptoOwner." + member + "(" + arguments + ");",
               name="crypto-reference.js")
     recorded = events(page)
@@ -94,7 +96,7 @@ def test_crypto_instance_reference_and_folded_call_keep_native_identity(page, me
 @pytest.mark.parametrize("member", ["estimate", "persisted", "persist", "getDirectory"])
 def test_storage_manager_instance_reference_and_folded_call_keep_native_identity(page, member):
     page.watch_apis(["navigator.storage." + member])
-    page.start_access_trace(object_types=["storage_manager"])
+    begin_debug_capture(page, select_types=["storage_manager"])
     page.eval("managerOwner." + member + "; managerOwner." + member + "();",
               name="manager-reference.js")
     recorded = events(page)
@@ -114,7 +116,7 @@ def test_storage_manager_user_override_is_not_recorded_as_a_native_call(page):
     page.eval("""globalThis.replacementCalls=0;
         managerOwner.estimate=()=>{replacementCalls++;return Promise.resolve({usage:3,quota:5});};""")
     page.watch_apis(["navigator.storage.estimate"])
-    page.start_access_trace(object_types=["storage_manager"])
+    begin_debug_capture(page, select_types=["storage_manager"])
     page.eval("""managerOwner.estimate().then(value=>globalThis.replacementEstimate=value);
         StorageManager.prototype.estimate.call(managerOwner).then(value=>globalThis.nativeEstimate=value);""")
     page.run_jobs()
@@ -134,7 +136,7 @@ def test_new_bom_watch_paths_do_not_duplicate_existing_structured_calls(page):
              "permissionStatus.removeEventListener", "permissionStatus.dispatchEvent",
              "Storage.setItem", "Storage.getItem", "Storage.removeItem", "Storage.key", "Storage.clear"]
     page.watch_apis(paths)
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(()=>{
         managerOwner.estimate();managerOwner.persisted();managerOwner.persist();
         permissionsOwner.query({name:'geolocation'});
@@ -158,7 +160,7 @@ def test_new_bom_watch_paths_do_not_duplicate_existing_structured_calls(page):
 
 
 def test_status_and_media_query_onchange_keep_per_wrapper_data_and_log_reads_writes(page):
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(()=>{
         const callback=()=>{};
         const initial=statusOwner.onchange===null && queryOne.onchange===null;
@@ -185,7 +187,7 @@ def test_performance_entry_fields_have_separate_stable_identity_and_stay_readonl
         globalThis.secondEntry=performanceOwner.getEntries()[1];
         globalThis.sameFirstEntry=performanceOwner.getEntries()[0];""")
     assert page.eval("firstEntry === sameFirstEntry && firstEntry instanceof PerformanceMark")
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert json.loads(page.eval("""JSON.stringify([
         [firstEntry.name,firstEntry.entryType,firstEntry.startTime,firstEntry.duration],
         [secondEntry.name,secondEntry.entryType,secondEntry.startTime,secondEntry.duration]])""")) == [
@@ -217,7 +219,7 @@ def test_invalid_storage_receiver_is_logged_without_changing_valid_identity(page
     else:
         page.eval("globalThis.storageOperation=storagePrototype[" + json.dumps(member) + "]")
         page.watch_apis(["Storage." + member])
-    page.start_access_trace()
+    begin_debug_capture(page)
     operation = "get" if arguments is None else "call"
     valid_call = "storageOperation.call(localOwner" + ("," + arguments if arguments else "") + ")"
     invalid_call = "storageOperation.call({}" + ("," + arguments if arguments else "") + ")"

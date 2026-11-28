@@ -1,5 +1,7 @@
 """Readable access logs: pure metadata formatting plus real-V8 integration."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import copy
 import json
 
@@ -27,7 +29,7 @@ def _report(*events, dropped=0):
     return {
         "events": list(events), "enabled": True, "generation": 1,
         "max_events": 10, "dropped_events": dropped,
-        "filter_object_types": None, "coverage": {"not_covered": ["in"]},
+        "coverage": {"not_covered": ["in"]},
     }
 
 
@@ -179,7 +181,7 @@ def test_missing_probe_is_distinct_from_captured_undefined():
         "GET document.cookie -> undefined"
 
 
-def test_empty_trace_and_capacity_warning():
+def test_empty_trace_and_batch_warning():
     assert format_access_trace(_report()) == ""
     assert format_access_trace(_report(dropped=3)) == \
         "WARNING: 3 trace event(s) dropped (capacity 10)."
@@ -311,78 +313,36 @@ def test_receiver_rendering_does_not_modify_the_captured_event_or_report():
     assert report == before
 
 
-class _NativeTrace:
-    def __init__(self):
-        self.report = _report(_event())
-        self.calls = []
-
-    def read_access_trace(self, clear):
-        self.calls.append(clear)
-        snapshot = copy.deepcopy(self.report)
-        if clear:
-            self.report["events"].clear()
-        return snapshot
-
-
-def _stub_page():
-    page = object.__new__(iv8.Page)
-    page._native = _NativeTrace()
-    return page
-
-
-def test_page_default_raw_aggregate_and_text_keep_read_clear_contract():
-    page = _stub_page()
-    assert page.read_access_trace(clear=False) == page._native.report
-    assert page.access_trace_report()["events"]["count"] == 1
-    assert page.read_access_trace(clear=False, format="text") == 'GET document.cookie -> ""'
-    assert page.read_access_trace(format="text") == 'GET document.cookie -> ""'
-    assert page.read_access_trace()["events"] == []
-    assert page._native.calls == [False, False, False, True, True]
-
-
-@pytest.mark.parametrize("kwargs,error", [
-    ({"format": None}, TypeError), ({"format": True}, TypeError),
-    ({"format": 1}, TypeError), ({"format": "json"}, ValueError),
-    ({"clear": "yes", "format": "text"}, TypeError),
-])
-def test_validation_happens_before_native_read_or_clear(kwargs, error):
-    page = _stub_page()
-    with pytest.raises(error):
-        page.read_access_trace(**kwargs)
-    assert page._native.calls == []
-    assert len(page._native.report["events"]) == 1
-
-
 @on_only
 def test_native_cookie_user_workflow_and_raw_compatibility():
     with iv8.Page() as page:
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("document.cookie; document.cookie = 'a=1'; document.cookie")
         expected = '\n'.join([
-            'GET window.document -> <HostObject>',
+            'GET window.document -> <HTMLDocument>',
             'GET document.cookie -> ""',
-            'GET window.document -> <HostObject>',
+            'GET window.document -> <HTMLDocument>',
             'SET document.cookie = "a=1"',
-            'GET window.document -> <HostObject>',
+            'GET window.document -> <HTMLDocument>',
             'GET document.cookie -> "a=1"',
         ])
-        assert page.read_access_trace(clear=False, format="text") == expected
-        assert page.access_trace_report()["events"]["count"] == 6
-        raw = page.read_access_trace(clear=False)
+        assert read_debug_capture(page, clear=False, format="text") == expected
+        assert len(read_debug_capture(page, clear=False)["events"]) == 6
+        raw = read_debug_capture(page, clear=False)
         assert raw["events"][0]["value_summary"] == "host_object"
         assert raw["events"][1]["value_summary"] == "string:0:"
-        assert page.read_access_trace(format="text") == expected
-        assert page.read_access_trace()["events"] == []
+        assert read_debug_capture(page, format="text") == expected
+        assert read_debug_capture(page)["events"] == []
 
 
 @on_only
 def test_native_calls_missing_and_method_reference():
     with iv8.Page() as page:
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("hostProbe.add(2, 3); hostProbe.echo(null); document.notThere; hostProbe.echo;")
-        assert page.read_access_trace(format="text").splitlines() == [
+        assert read_debug_capture(page, format="text").splitlines() == [
             "CALL hostProbe.add(2, 3) -> 5", "CALL hostProbe.echo(null) -> null",
-            "GET window.document -> <HostObject>",
+            "GET window.document -> <HTMLDocument>",
             "GET document.notThere -> <missing>", "METHOD hostProbe.echo",
         ]
 
@@ -390,12 +350,12 @@ def test_native_calls_missing_and_method_reference():
 @on_only
 def test_native_complete_strings_unicode_escapes_and_real_ellipsis():
     with iv8.Page() as page:
-        page.start_access_trace()
+        begin_debug_capture(page)
         values = ["a" * 67, "a" * 64 + "...", "值" * 21 + "😀", "x" * 5000,
                   ("汉🙂\n\t\\\0" * 600) + "..."]
         page.eval(json.dumps(values) + ".forEach(value=>hostProbe.echo(value))")
-        assert page.read_access_trace(clear=False)["coverage"]["string_capture"] == "full"
-        lines = page.read_access_trace(format="text").splitlines()
+        assert read_debug_capture(page, clear=False)["coverage"]["string_capture"] == "full"
+        lines = read_debug_capture(page, format="text").splitlines()
         assert len(lines) == len(values)
         for line, value in zip(lines, values):
             argument, returned = line[len("CALL hostProbe.echo("):].split(") -> ", 1)
@@ -407,31 +367,33 @@ def test_native_complete_strings_unicode_escapes_and_real_ellipsis():
 def test_native_throw_is_readable_and_formatting_does_not_execute_getters():
     with iv8.Page() as page:
         page.eval("globalThis.reads = 0; globalThis.payload = {get danger() { reads++; return 1; }}")
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("hostProbe.echo(payload)")
-        assert page.read_access_trace(clear=False, format="text") == \
+        assert read_debug_capture(page, clear=False, format="text") == \
             "CALL hostProbe.echo(<Object>) -> <Object>"
         assert page.eval("reads") == 0
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("hostProbe.add({valueOf() {throw new RangeError('log\\nboom')}}, 2)")
-        output = page.read_access_trace(format="text")
+        output = read_debug_capture(page, format="text")
         assert "CALL hostProbe.add(<Object>, 2) !! RangeError:" in output
         assert "log\\nboom" in output
         assert len(output.splitlines()) == 1
 
 
 @on_only
-def test_native_capacity_and_dispose():
+def test_native_batch_and_dispose():
     page = iv8.Page()
     try:
-        page.start_access_trace(max_events=1)
+        begin_debug_capture(page)
         page.eval("document.cookie; document.cookie;")
-        assert page.read_access_trace(format="text").splitlines() == [
-            'GET window.document -> <HostObject>',
-            'WARNING: 3 trace event(s) dropped (capacity 1).',
+        assert read_debug_capture(page, format="text").splitlines() == [
+            'GET window.document -> <HTMLDocument>',
+            'GET document.cookie -> ""',
+            'GET window.document -> <HTMLDocument>',
+            'GET document.cookie -> ""',
         ]
     finally:
         page.dispose()
     with pytest.raises(iv8.JSContextDisposedError):
-        page.read_access_trace(format="text")
+        read_debug_capture(page, format="text")

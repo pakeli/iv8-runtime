@@ -1,5 +1,7 @@
 """Native BOM-08 Observable, Subscriber, AbortController/AbortSignal, and EventTarget.prototype.when."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -385,7 +387,7 @@ def test_bom08_monitoring_and_generation_teardown(page):
         "AbortController.abort",
         "AbortSignal.abort",
     ])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval(
         """
         const ac = new AbortController();
@@ -411,7 +413,7 @@ def test_bom08_monitoring_and_generation_teardown(page):
         "AbortSignal.abort",
     ):
         assert expected in hits, expected
-    events = page.read_access_trace(clear=True)["events"]
+    events = read_debug_capture(page, clear=True)["events"]
     assert all(e.get("source_kind") in {"eval", "timer"} for e in events)
 
     old_obs = page.eval("navigator.connection.when('change')")

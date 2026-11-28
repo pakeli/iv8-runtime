@@ -1,5 +1,7 @@
 """Step 5i: access trace for window.parent/top/frames/opener."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,14 +18,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_window_alias_defaults_are_traced():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             [window.parent === window, window.top === window,
@@ -55,7 +57,7 @@ def test_window_alias_defaults_are_traced():
 def test_window_aliases_keep_replaceable_and_read_only_behavior():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             var child = {};
@@ -80,7 +82,7 @@ def test_window_aliases_keep_replaceable_and_read_only_behavior():
             ("window", "get"), ("top", "get"), ("window", "get"),
         ]
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("'use strict'; window.top = {};", name="probe.js")
         assert [(event["member"], event["operation"]) for event in _events(page)] == [("window", "get")]
@@ -90,7 +92,7 @@ def test_window_aliases_keep_replaceable_and_read_only_behavior():
 def test_window_alias_descriptor_shape():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {
@@ -113,10 +115,10 @@ def test_window_alias_descriptor_shape():
 
 
 @on_only
-def test_window_alias_filter_and_generation():
+def test_window_alias_selection_and_generation():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(object_types=["window"])
+        begin_debug_capture(page, select_types=["window"])
         page.eval("window.parent = null; window.parent;", name="probe.js")
         events = _events(page)
         assert [(event["member"], event["operation"]) for event in events] == [

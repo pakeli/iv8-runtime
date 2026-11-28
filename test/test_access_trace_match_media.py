@@ -1,5 +1,7 @@
 """Step 5g: access trace for matchMedia result objects."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -17,14 +19,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_match_media_result_reads_and_method_calls_are_traced():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             globalThis.m = matchMedia('(min-width: 700px)');
@@ -64,7 +66,7 @@ def test_match_media_result_reads_and_method_calls_are_traced():
 def test_match_media_identity_cache_independence_and_missing_probe():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             globalThis.a = matchMedia('screen');
@@ -102,7 +104,7 @@ def test_match_media_identity_cache_independence_and_missing_probe():
 
 
 @on_only
-def test_match_media_shape_and_filter_generation():
+def test_match_media_shape_and_selection_generation():
     with iv8.Page(environment=ENV) as page:
         _load(page)
         assert page.eval(
@@ -135,7 +137,7 @@ def test_match_media_shape_and_filter_generation():
         ) == ("screen|true|function|screen|false|true|false|true|null|true|"
               "true|true|function|true|true|true|false|true")
 
-        page.start_access_trace(object_types=["media_query_list"])
+        begin_debug_capture(page, select_types=["media_query_list"])
         page.eval("matchMedia('screen').media; navigator.userAgent;",
                   name="probe.js")
         events = _events(page)

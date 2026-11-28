@@ -1,5 +1,7 @@
 """Step 6c: delete, enumeration, and define operation events."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,7 +18,7 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def _ops(page):
@@ -28,7 +30,7 @@ def _ops(page):
 def test_delete_define_and_enumeration_on_existing_properties():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {
@@ -56,7 +58,7 @@ def test_delete_define_and_enumeration_on_existing_properties():
 def test_missing_property_delete_and_define():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {
@@ -76,10 +78,10 @@ def test_missing_property_delete_and_define():
 
 
 @on_only
-def test_operation_identity_and_object_type_filter():
+def test_operation_identity_and_object_type_selection():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "delete navigator.sameMissing;"
             "delete screen.sameMissing;",
@@ -95,7 +97,7 @@ def test_operation_identity_and_object_type_filter():
             ("navigator", "navigator"), ("screen", "screen")]
         assert deletes[0]["object_id"] != deletes[1]["object_id"]
 
-        page.start_access_trace(object_types=["screen"])
+        begin_debug_capture(page, select_types=["screen"])
         page.eval(
             "delete navigator.sameMissing;"
             "delete screen.sameMissing;",
@@ -114,7 +116,7 @@ def test_enumeration_result_order_and_identity_are_unchanged():
         _load(page)
         before = page.eval("Object.keys(navigator).join(',')")
         assert before == ""
-        page.start_access_trace()
+        begin_debug_capture(page)
         after = page.eval(
             "for (const k in navigator) {}"
             "Object.keys(navigator).join(',');",
@@ -134,7 +136,7 @@ def test_enumeration_result_order_and_identity_are_unchanged():
 def test_method_delete_and_redefine_events():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {

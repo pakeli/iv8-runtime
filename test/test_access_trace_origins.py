@@ -1,5 +1,7 @@
 """Trace user browser API entries across native work and callback reentry."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -26,7 +28,7 @@ def event_keys(events):
 
 
 def retained_events(page, count):
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     assert len(report["events"]) == count
     assert report["dropped_events"] == 0
     assert [event["seq"] for event in report["events"]] == list(range(1, count + 1))
@@ -40,19 +42,19 @@ def test_debug_location_read_prints_exactly_the_three_user_gets(capsys):
         assert page.eval("window.location.href", name="origin-location.js") == BASE
         assert capsys.readouterr().out.splitlines() == [
             "GET window.window -> <Object>",
-            "GET window.location -> <HostObject>",
+            "GET window.location -> <Location>",
             'GET location.href -> "' + BASE + '"',
         ]
-        assert page.read_access_trace()["events"] == []
+        assert read_debug_capture(page)["events"] == []
 
 
-def test_raw_reload_installation_and_lifecycle_do_not_consume_capacity(page):
-    page.start_access_trace(max_events=3)
-    previous_generation = page.read_access_trace()["generation"]
+def test_raw_reload_installation_and_lifecycle_do_not_consume_batch(page):
+    begin_debug_capture(page)
+    previous_generation = read_debug_capture(page)["generation"]
     page.load(HTML, BASE)
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     assert report["generation"] == previous_generation + 1
-    assert report["enabled"] and report["max_events"] == 3
+    assert report["enabled"] and report["max_events"] > 10000
     assert report["events"] == [] and report["dropped_events"] == 0
     assert page.eval("window.location.href", name="origin-after-load.js") == BASE
     events = retained_events(page, 3)
@@ -66,7 +68,7 @@ def test_raw_reload_installation_and_lifecycle_do_not_consume_capacity(page):
 
 def test_user_event_constructor_records_call_and_read_without_native_field_writes(page):
     page.eval("globalThis.originCtor=Event;globalThis.originEvent=null")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     assert page.eval("originEvent=new originCtor('probe');originEvent.type",
                      name="origin-constructor.js") == "probe"
     events = retained_events(page, 2)
@@ -78,7 +80,7 @@ def test_user_event_constructor_records_call_and_read_without_native_field_write
 def test_inline_external_and_host_scripts_keep_user_accesses_and_source_order(page):
     html = """<html><head><script>navigator.hardwareConcurrency;</script>
         <script src="external.js"></script></head><body></body></html>"""
-    page.start_access_trace(max_events=6)
+    begin_debug_capture(page)
     page.load(html, BASE, resources={BASE + "external.js": "screen.width;"},
               scripts=[{"name": "origin-host.js", "code": "history.length;"}])
     events = retained_events(page, 6)
@@ -103,10 +105,10 @@ def test_lifecycle_user_handlers_are_observed_without_synthetic_event_entries(pa
             originSeen.push(event.type,navigator.hardwareConcurrency);
         });
         </script>"""
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.load(html, BASE)
-    page.stop_access_trace()
-    events = page.read_access_trace()["events"]
+    end_debug_capture(page)
+    events = read_debug_capture(page)["events"]
     assert [event["value_summary"] for event in events
             if event["label"] == "Event" and event["member"] == "type"] == [
                 "string:16:DOMContentLoaded", "string:4:load"]
@@ -130,7 +132,7 @@ def test_nested_dispatch_keeps_user_reads_and_hides_event_bookkeeping(page):
         addEventListener('outer', event=>{
             originSeen.push(event.type);originDeliver(originInner);originNavigator.language;
         });""")
-    page.start_access_trace(max_events=6)
+    begin_debug_capture(page)
     assert page.eval("originDeliver(originOuter)", name="origin-nested-dispatch.js")
     events = retained_events(page, 6)
     assert event_keys(events) == [
@@ -138,7 +140,7 @@ def test_nested_dispatch_keeps_user_reads_and_hides_event_bookkeeping(page):
         ("window", "dispatchEvent", "call"), ("Event", "type", "get"),
         ("navigator", "hardwareConcurrency", "get"), ("navigator", "language", "get"),
     ]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert json.loads(page.eval("JSON.stringify(originSeen)")) == ["outer", "inner"]
 
 
@@ -148,16 +150,16 @@ def test_nested_dispatch_keeps_user_reads_and_hides_event_bookkeeping(page):
     ("run_animation_frame", "requestAnimationFrame(originCallback)"),
     ("run_idle_callbacks", "requestIdleCallback(originCallback)"),
 ], ids=["timer", "promise", "animation-frame", "idle"])
-def test_user_callback_reentry_is_observed_with_one_event_capacity(page, pump, schedule):
+def test_user_callback_reentry_is_observed_with_one_event_batch(page, pump, schedule):
     page.eval("""globalThis.originNavigator=navigator;globalThis.originSeen=[];
         globalThis.originCallback=()=>originSeen.push(originNavigator.hardwareConcurrency);"""
               + schedule, name="origin-callback-setup.js")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     getattr(page, pump)()
     events = retained_events(page, 1)
     assert event_keys(events) == [("navigator", "hardwareConcurrency", "get")]
     assert events[0]["outcome"] == "returned" and events[0]["value_summary"] == "number:8"
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("originSeen.join(',')") == "8"
 
 
@@ -169,10 +171,10 @@ def test_mutation_delivery_preserves_user_callback_origin(page):
         });
         originObserver.observe(originElement,{attributes:true});
         originElement.setAttribute('data-origin','one');""", name="origin-observer.js")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     page.run_jobs()
     assert event_keys(retained_events(page, 1)) == [("navigator", "hardwareConcurrency", "get")]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("originSeen.join(',')") == "1,8"
 
 
@@ -181,11 +183,11 @@ def test_message_delivery_observes_user_fields_without_dispatch_maintenance(page
         addEventListener('message', event=>{
             originSeen.push(event.type,originNavigator.hardwareConcurrency);
         });postMessage('payload','*');""", name="origin-message.js")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     page.run_timers()
     assert event_keys(retained_events(page, 2)) == [
         ("Event", "type", "get"), ("navigator", "hardwareConcurrency", "get")]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("originSeen.join(',')") == "message,8"
 
 
@@ -195,12 +197,12 @@ def test_file_reader_delivery_hides_native_state_updates_but_observes_callback_r
         originReader.addEventListener('load', event=>{
             originSeen.push(event.type,originReader.result,originNavigator.hardwareConcurrency);
         });originReader.readAsText(originBlob);""", name="origin-file-reader.js")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     page.run_jobs()
     assert event_keys(retained_events(page, 3)) == [
         ("Event", "type", "get"), ("FileReader", "result", "get"),
         ("navigator", "hardwareConcurrency", "get")]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("originSeen.join(',')") == "load,payload,8"
 
 
@@ -221,7 +223,7 @@ def test_throwing_user_reentry_preserves_exception_and_restores_origin(page, kin
         };""")
         operation = "new originCtor('probe')"
         expected_call = ("window", "Event", "call")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     assert page.eval("try{" + operation + ";}catch(error){originCaught=error===originError;}"
                      "originNavigator.hardwareConcurrency", name="origin-throw.js") == 8
     events = retained_events(page, 3)
@@ -229,7 +231,7 @@ def test_throwing_user_reentry_preserves_exception_and_restores_origin(page, kin
                                   ("navigator", "hardwareConcurrency", "get")]
     assert events[0]["outcome"] == "threw" and "return_summary" not in events[0]
     assert all(event["outcome"] == "returned" for event in events[1:])
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("originCaught")
 
 
@@ -240,7 +242,7 @@ def test_throwing_user_reentry_preserves_exception_and_restores_origin(page, kin
 def test_native_api_implementation_does_not_add_internal_calls_or_reads(
         page, setup, arguments, label, member):
     page.eval("globalThis.originTarget=" + setup + ";globalThis.originMethod=originTarget." + member)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     result = page.eval("originMethod.call(originTarget" + ("," + arguments if arguments else "") + ")",
                        name="origin-native-body.js")
     events = retained_events(page, 1)
@@ -261,7 +263,7 @@ def test_native_api_implementation_does_not_add_internal_calls_or_reads(
 ], ids=["timer", "microtask", "promise", "frame", "idle"])
 def test_bound_native_callbacks_remain_user_entries_without_a_js_frame(page, pump, schedule):
     page.eval("globalThis.originBound=navigator.javaEnabled.bind(navigator);" + schedule)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     getattr(page, pump)()
     events = retained_events(page, 1)
     assert event_keys(events) == [("navigator", "javaEnabled", "call")]
@@ -269,10 +271,10 @@ def test_bound_native_callbacks_remain_user_entries_without_a_js_frame(page, pum
 
 
 def test_bound_native_lifecycle_callback_remains_visible(page):
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.load("""<script>document.addEventListener('DOMContentLoaded',
         navigator.javaEnabled.bind(navigator));</script>""", BASE)
-    events = page.read_access_trace()["events"]
+    events = read_debug_capture(page)["events"]
     assert len([event for event in events if event["label"] == "navigator" and
                 event["member"] == "javaEnabled" and event["operation"] == "call"]) == 1
     assert not [event for event in events if event["label"] == "Event" and
@@ -282,7 +284,7 @@ def test_bound_native_lifecycle_callback_remains_visible(page):
 @pytest.mark.parametrize("api", ["btoa", "matchMedia"])
 def test_bound_native_coercion_remains_user_code_in_native_or_script_api(page, api):
     page.eval("globalThis.originCall=" + api + ";globalThis.originInput={toString:location.toString.bind(location)}")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     page.eval("originCall(originInput)")
     events = retained_events(page, 2)
     assert event_keys(events) == [("window", api, "call"), ("location", "toString", "call")]
@@ -292,7 +294,7 @@ def test_bound_native_coercion_remains_user_code_in_native_or_script_api(page, a
 def test_bound_native_event_option_getter_remains_visible(page):
     page.eval("""globalThis.originCtor=Event;globalThis.originOptions={};
         Object.defineProperty(originOptions,'bubbles',{get:navigator.javaEnabled.bind(navigator)});""")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     page.eval("new originCtor('probe',originOptions)")
     assert event_keys(retained_events(page, 2)) == [
         ("window", "Event", "call"), ("navigator", "javaEnabled", "call")]
@@ -303,7 +305,7 @@ def test_bound_native_inherited_field_setter_remains_visible(page, constructor, 
     page.eval("""globalThis.originCtor=class extends """ + constructor + """ {};
         Object.defineProperty(originCtor.prototype,""" + json.dumps(field) + """,
             {set:navigator.javaEnabled.bind(navigator),configurable:true});""")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     page.eval("new originCtor(" + ("'probe'" if constructor == "Event" else "") + ")")
     assert event_keys(retained_events(page, 2)) == [
         ("window", constructor, "call"), ("navigator", "javaEnabled", "call")]
@@ -312,26 +314,29 @@ def test_bound_native_inherited_field_setter_remains_visible(page, constructor, 
 def test_bound_native_scheduler_option_getter_preserves_original_read_count(page):
     page.eval("""globalThis.originCall=scheduler.postTask.bind(scheduler);globalThis.originOptions={};
         Object.defineProperty(originOptions,'delay',{get:performance.now.bind(performance)});""")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     page.eval("originCall(()=>7,originOptions)")
     assert event_keys(retained_events(page, 2)) == [
         ("scheduler", "postTask", "call"), ("performance", "now", "call")]
 
 
-def test_filtered_script_bridge_restores_user_origin_after_throw(page):
+def test_script_bridge_restores_user_origin_after_throw(page):
     page.eval("globalThis.originCall=postMessage;globalThis.originNavigator=navigator")
-    page.start_access_trace(max_events=1, object_types=["navigator"])
+    begin_debug_capture(page)
     assert page.eval("try{originCall()}catch(error){} originNavigator.hardwareConcurrency") == 8
-    events = retained_events(page, 1)
-    assert event_keys(events) == [("navigator", "hardwareConcurrency", "get")]
-    assert events[0]["outcome"] == "returned"
+    events = retained_events(page, 2)
+    assert event_keys(events) == [
+        ("window", "postMessage", "call"),
+        ("navigator", "hardwareConcurrency", "get"),
+    ]
+    assert [event["outcome"] for event in events] == ["threw", "returned"]
 
 
 def test_bound_native_clone_getter_is_user_code_even_with_internal_resource_name(page):
     page.eval("""globalThis.originCall=structuredClone;globalThis.originInput={};
         Object.defineProperty(originInput,'value',{
             get:navigator.javaEnabled.bind(navigator),enumerable:true});""")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     assert page.eval("originCall(originInput)", to_py=True, name="internal") == {"value": False}
     events = retained_events(page, 2)
     assert event_keys(events) == [
@@ -347,7 +352,7 @@ def test_css_custom_bound_accessor_is_user_code_and_keeps_proxy_receiver(page, w
         const descriptor={configurable:true};
         descriptor[""" + ("'set'" if writing else "'get'") + """]=navigator.javaEnabled.bind(navigator);
         Object.defineProperty(originStyle,'userProperty',descriptor);""")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     operation = "originStyle.userProperty=7" if writing else "originStyle.userProperty"
     assert page.eval(operation + ";originNavigator.hardwareConcurrency") == 8
     events = retained_events(page, 3)
@@ -355,7 +360,7 @@ def test_css_custom_bound_accessor_is_user_code_and_keeps_proxy_receiver(page, w
         ("CSSStyleDeclaration", "userProperty", "set" if writing else "get"),
         ("navigator", "javaEnabled", "call"), ("navigator", "hardwareConcurrency", "get")]
     assert all(event["outcome"] == "returned" for event in events)
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("""(() => {
         Object.defineProperty(originStyle,'receiverCheck',{get(){return this===originStyle;}});
         return originStyle.receiverCheck;
@@ -369,7 +374,7 @@ def test_css_backend_bound_native_override_is_not_hidden(page, accessor):
     page.eval("""globalThis.originNavigator=navigator;
         globalThis.originNode=document.getElementById('origin');globalThis.originStyle=originNode.style;
         Object.defineProperty(originNode,'getAttribute',""" + descriptor + ");")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     assert page.eval("try{originStyle.length}catch(error){} originNavigator.hardwareConcurrency") == 8
     events = retained_events(page, 3)
     assert event_keys(events) == [
@@ -384,10 +389,10 @@ def test_css_backend_bound_native_override_is_not_hidden(page, accessor):
     ("originStyle.cssText", "cssText", "get", ""),
     ("originStyle.cssText='color: red;'", "cssText", "set", "color: red;"),
 ], ids=["length", "css-text-get", "css-text-set"])
-def test_css_default_backend_is_internal_and_does_not_consume_capacity(
+def test_css_default_backend_is_internal_and_does_not_consume_batch(
         page, expression, member, operation, expected):
     page.eval("globalThis.originStyle=document.getElementById('origin').style")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     assert page.eval(expression) == expected
     events = retained_events(page, 1)
     assert event_keys(events) == [("CSSStyleDeclaration", member, operation)]
@@ -396,7 +401,7 @@ def test_css_default_backend_is_internal_and_does_not_consume_capacity(
 
 def test_bound_native_global_string_keeps_both_original_match_media_conversions(page):
     page.eval("globalThis.originCall=matchMedia;globalThis.String=location.toString.bind(location)")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     page.eval("originCall('ignored')")
     events = retained_events(page, 3)
     assert event_keys(events) == [

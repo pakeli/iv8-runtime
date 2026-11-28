@@ -1,5 +1,7 @@
 """BOM-09 related BOM coverage: performance (22/22), console (25/25), scheduler (2/2)."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 import logging
@@ -241,7 +243,7 @@ def test_console_context_create_task_and_monitoring(caplog):
                 "TaskSignal.any",
             ]
         )
-        page.start_access_trace()
+        begin_debug_capture(page)
         with caplog.at_level(logging.INFO, logger="iv8.console"):
             check = json.loads(
                 page.eval(
@@ -270,7 +272,7 @@ def test_console_context_create_task_and_monitoring(caplog):
             )
         page.run_until_idle(max_steps=10)
         hits = [h["path"] for h in page.read_watch_api_hits()]
-        events = page.read_access_trace(clear=True)["events"]
+        events = read_debug_capture(page, clear=True)["events"]
 
         assert check == {
             "val": 99,

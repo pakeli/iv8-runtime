@@ -1,5 +1,7 @@
 """Native BOM-07 remaining Navigator APIs and DOMRect geometry types pinned to Chrome."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -521,7 +523,7 @@ def test_bom07_access_trace_and_watch_apis_monitoring(page):
         "navigator.windowControlsOverlay.getTitlebarAreaRect",
         "DOMRect.fromRect",
     ])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval(
         """
         let fired = 0;
@@ -557,7 +559,7 @@ def test_bom07_access_trace_and_watch_apis_monitoring(page):
         "DOMRect.fromRect",
     ):
         assert expected in hits, expected
-    access_events = page.read_access_trace(clear=True)["events"]
+    access_events = read_debug_capture(page, clear=True)["events"]
     gets = [(e["label"], e["member"]) for e in access_events if e["operation"] == "get"]
     assert ("navigator", "cpuPerformance") in gets
     assert ("navigator", "mediaDevices") in gets

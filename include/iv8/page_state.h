@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -331,16 +330,11 @@ public:
     // "Object.keys"}) and clear the log (read-and-clear).
     pybind11::list read_object_keys_hits();
 
-    // First host-access-trace slice: start/stop a native HostObject get/set/call
-    // trace and read its events/report. Validation (max_events, object_types,
-    // clear) is done in the Python facade. Configuration and events are
-    // Page-level; load() keeps them, increments generation, and resets the
-    // object-ID bindings. Disposed pages raise JSContextDisposedError.
-    void start_access_trace(
-        std::size_t max_events,
-        std::optional<std::vector<std::string>> object_types);
-    void stop_access_trace();
-    pybind11::dict read_access_trace(bool clear);
+    // Internal transport for Page.load(mode="debug" / "prod"). Debug always
+    // records an unfiltered batch; draining consumes it after execution. These
+    // are not public manual tracing controls or report APIs.
+    void set_debug_logging(bool enabled);
+    pybind11::dict drain_debug_log();
 
 private:
     // Build a fresh ContextState for `base_url` (location source) and install the

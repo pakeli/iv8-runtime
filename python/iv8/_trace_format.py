@@ -49,11 +49,15 @@ def _unescape_preview(text):
     return "".join(output)
 
 
-def _summary(value, missing, complete_strings=False):
+def _summary(value, missing, complete_strings=False, native_type=None):
     if value is None:
         return missing
     if value in ("undefined", "null"):
         return value
+    if value == "host_object" and isinstance(native_type, str) and native_type:
+        if _IDENTIFIER.fullmatch(native_type):
+            return "<" + native_type + ">"
+        return "<HostObject: " + _quoted(native_type) + ">"
     if value in _TYPES:
         return _TYPES[value]
     if value.startswith("boolean:") and value[8:] in ("true", "false"):
@@ -98,7 +102,14 @@ def _arguments(event, complete_strings=False):
     summaries = event.get("argument_summaries")
     if summaries is None:
         return "<arguments not recorded>"
-    rendered = [_summary(value, "<value not recorded>", complete_strings) for value in summaries]
+    native_types = event.get("argument_types", [])
+    if not isinstance(native_types, (list, tuple)):
+        native_types = []
+    rendered = [
+        _summary(value, "<value not recorded>", complete_strings,
+                 native_types[index] if index < len(native_types) else None)
+        for index, value in enumerate(summaries)
+    ]
     count = event.get("argument_count", len(summaries))
     if count > len(summaries):
         rendered.append(f"… <{count - len(summaries)} more arguments>")
@@ -108,6 +119,9 @@ def _arguments(event, complete_strings=False):
 def _receiver(event, complete_strings=False):
     value = event.get("receiver_summary")
     label = event.get("receiver_label")
+    if value == "host_object" and event.get("receiver_type"):
+        return _summary(value, "<receiver not recorded>", complete_strings,
+                        event["receiver_type"])
     if value == "host_object" and label:
         rendered_label = label if _IDENTIFIER.fullmatch(label) else _quoted(label)
         return "<HostObject: " + rendered_label + ">"
@@ -125,7 +139,8 @@ def _event_line(event, complete_strings=False):
             path += ".call"
         line = f"CALL {path}({arguments})"
     elif operation == "set":
-        value = _summary(event.get("value_summary"), "<value not recorded>", complete_strings)
+        value = _summary(event.get("value_summary"), "<value not recorded>", complete_strings,
+                         event.get("value_type"))
         line = f"SET {path} = {value}"
     else:
         verb = {"get": "GET", "get_probe": "GET", "get_method": "METHOD",
@@ -151,9 +166,11 @@ def _event_line(event, complete_strings=False):
         return line + ("" if event.get("outcome") == "returned"
                        else " [completion not recorded]")
     if operation == "get":
-        result = _summary(event.get("value_summary"), "<value not recorded>", complete_strings)
+        result = _summary(event.get("value_summary"), "<value not recorded>", complete_strings,
+                          event.get("value_type"))
     else:
-        result = _summary(event.get("return_summary"), "<return value not recorded>", complete_strings)
+        result = _summary(event.get("return_summary"), "<return value not recorded>", complete_strings,
+                          event.get("return_type"))
     return line + " -> " + result
 
 

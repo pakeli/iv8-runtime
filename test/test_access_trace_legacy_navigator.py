@@ -1,5 +1,7 @@
 """Step 5h: access trace for legacy navigator plugins/mimeTypes/javaEnabled."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,14 +18,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_legacy_navigator_reads_and_java_enabled_call_are_traced():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             [navigator.plugins.length, navigator.mimeTypes.length,
@@ -92,7 +94,7 @@ def test_legacy_navigator_keeps_identity_shape_and_read_only_behavior():
         page.eval("delete navigator.javaEnabled")
         with pytest.raises(iv8.JSError, match="Illegal invocation"):
             page.eval("const detached = navigator.javaEnabled; detached();")
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             "const f = navigator.javaEnabled; f.call(navigator);", name="probe.js"
         ) is False
@@ -105,17 +107,17 @@ def test_legacy_navigator_keeps_identity_shape_and_read_only_behavior():
 
 
 @on_only
-def test_legacy_navigator_filter_and_generation():
+def test_legacy_navigator_selection_and_generation():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(object_types=["window"])
+        begin_debug_capture(page, select_types=["window"])
         page.eval("navigator.plugins; navigator.javaEnabled();",
                   name="probe.js")
         assert [(event["object_type"], event["member"], event["operation"])
                 for event in _events(page)] == [
             ("window", "navigator", "get"), ("window", "navigator", "get")]
 
-        page.start_access_trace(object_types=["navigator"])
+        begin_debug_capture(page, select_types=["navigator"])
         page.eval("navigator.plugins; navigator.javaEnabled();",
                   name="probe.js")
         events = _events(page)

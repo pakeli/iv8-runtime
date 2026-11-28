@@ -16,6 +16,11 @@ namespace iv8 {
 // must never execute user JavaScript.
 std::string access_value_summary(v8::Isolate* isolate,
                                  v8::Local<v8::Value> value);
+// Only direct native backing metadata is inspected. Proxies, inherited or
+// user-defined constructor/tag metadata are deliberately never inspected.
+std::string access_host_type(v8::Local<v8::Value> value) noexcept;
+std::vector<std::string> access_argument_types(
+    const v8::FunctionCallbackInfo<v8::Value>& info) noexcept;
 std::vector<std::string> access_argument_summaries(
     v8::Isolate* isolate, const v8::FunctionCallbackInfo<v8::Value>& info);
 

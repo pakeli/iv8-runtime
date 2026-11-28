@@ -1,5 +1,7 @@
 """Step 6d/6f: explicit has/descriptor queries and Reflect target association."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,7 +18,7 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def _query_events(page):
@@ -28,7 +30,7 @@ def _query_events(page):
 def test_has_and_descriptor_wrappers_record_host_object_queries():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         result = page.eval(
             """
             (() => {
@@ -74,10 +76,10 @@ def test_has_and_descriptor_wrappers_record_host_object_queries():
 
 
 @on_only
-def test_has_and_descriptor_targets_filter_and_same_member_identity():
+def test_has_and_descriptor_targets_selection_and_same_member_identity():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "Object.prototype.hasOwnProperty.call(navigator, 'same');"
             "Object.prototype.hasOwnProperty.call(screen, 'same');"
@@ -102,7 +104,7 @@ def test_has_and_descriptor_targets_filter_and_same_member_identity():
         assert has[0]["object_id"] != has[1]["object_id"]
         assert descriptors[0]["object_id"] != descriptors[1]["object_id"]
 
-        page.start_access_trace(object_types=["screen"])
+        begin_debug_capture(page, select_types=["screen"])
         page.eval(
             "Object.prototype.hasOwnProperty.call(navigator, 'same');"
             "Object.prototype.hasOwnProperty.call(screen, 'same');"
@@ -127,7 +129,7 @@ def test_query_wrappers_preserve_behavior_and_document_blind_spots():
             "globalThis.cachedDesc = Object.getOwnPropertyDescriptor;"
             "globalThis.cachedHas = Object.prototype.hasOwnProperty;"
         )
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "cachedDesc(navigator, 'userAgent');"
             "cachedHas.call(navigator, 'userAgent');"
@@ -136,7 +138,7 @@ def test_query_wrappers_preserve_behavior_and_document_blind_spots():
         )
         assert _query_events(page) == []
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "Object.getOwnPropertyDescriptor(navigator, 'userAgent');"
             "navigator.hasOwnProperty('userAgent');",
@@ -153,7 +155,7 @@ def test_query_wrappers_preserve_behavior_and_document_blind_spots():
 def test_query_wrappers_skip_plain_object_targets():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "Object.getOwnPropertyDescriptor({x: 1}, 'x');"
             "Object.hasOwn({x: 1}, 'x');"
@@ -168,7 +170,7 @@ def test_query_wrappers_skip_plain_object_targets():
 def test_query_wrappers_are_reinstalled_after_load():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.load(HTML, BASE)
         page.eval(
             "Object.getOwnPropertyDescriptor(navigator, 'userAgent');"

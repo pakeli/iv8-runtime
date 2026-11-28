@@ -7,6 +7,40 @@ between machines or chat sessions.
 
 ## Confirmed Decisions
 
+### Show trusted native interface types in mode logs (`2026-11-28`)
+
+The user requests clearer output than `<HostObject>`. Capture optional native
+interface names from direct non-Proxy HostObject backings, preserving existing
+summary-kind strings. The formatter renders values, arguments, results and
+intrinsic receivers as `<HTMLDocument>`, `<Navigator>`, etc., and preserves
+generic fallback for unknown objects. No user metadata getter, constructor/tag
+lookup, Proxy unwrapping or property traversal is used. Type metadata holds no
+JS handles and cannot keep collected objects alive.
+
+Fresh local wheel: 210 focused passed; full 3608 passed, 2 skipped. This is
+combined with the pending mode-only API removal and is not yet release-verified
+across platforms. Scope/results: `docs/mode_host_type_labels.md`.
+
+### Prioritize API observation and remove manual trace controls (`2026-11-28`)
+
+The user defines the project focus as executing webpage JS to learn which APIs
+it uses and which are missing. Mode is the intended simple logging entry point,
+and the user explicitly requests deleting the start_access_trace-related manual
+interface family. Remove the public start/stop/read/report methods and native
+bindings, manual type/capacity controls and Page report aggregation without
+compatibility aliases. Retain only the internal capture/format engine needed by
+load(mode=debug/prod/None), with exception/guard/reload behavior unchanged.
+
+Keep the offline scenario tool working through mode, consuming/redacting its
+private batches with a tool aggregate limit distinct from native capacity.
+Migrate native monitoring tests to test-only observers; preserve true behavior
+checks rather than restoring removed methods through monkeypatches.
+Local full suite: 3594 passed, 2 skipped; V8-free smoke: 11 passed, 1 skipped.
+Cross-platform release validation for this removal is pending. Next improve
+observation/diagnosis accuracy; broader API execution follows demonstrated
+script blockers. Contracts/results: `docs/mode_only_logging.md` and
+`docs/mode_only_logging_report.md`.
+
 ### Restore ordinary hosted macOS CI without weakening platform gates (`2026-11-28`)
 
 The user directs continuing the next queued step after release validation.

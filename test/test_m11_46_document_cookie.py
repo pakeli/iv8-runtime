@@ -1,5 +1,7 @@
 """M11-46: deterministic Page-level document.cookie jar."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -124,12 +126,12 @@ def test_cookie_is_a_writable_traced_document_property():
             })();
             """
         ) == "a=1|function|true|true"
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "document.cookie = 'a=1'; document.cookie;",
             name="cookie.js"
         )
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["object_type"], event["member"], event["operation"])
                 for event in events] == [
             ("window", "document", "get"),
@@ -181,13 +183,13 @@ def test_cookie_coercion_failure_preserves_jar_and_trace_exception():
     with iv8.Page() as page:
         _load(page)
         page.eval("document.cookie = 'session=kept'")
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError) as info:
             page.eval("document.cookie = {toString() {"
                       " throw new RangeError('cookie coercion'); }}")
         assert info.value.name == "RangeError"
         assert info.value.message == "cookie coercion"
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["member"], event["operation"], event["outcome"])
                 for event in events] == [("document", "get", "returned"),
                                          ("cookie", "set", "threw")]

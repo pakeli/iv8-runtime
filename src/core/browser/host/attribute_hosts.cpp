@@ -536,6 +536,7 @@ void attribute_returned(v8::Isolate* isolate, std::uint64_t sequence,
         AccessCompletion completion;
         completion.outcome = "returned";
         completion.return_summary = access_value_summary(isolate, value);
+        completion.return_type = access_host_type(value);
         if (auto* trace = access_trace_from_isolate(isolate)) trace->complete(sequence, std::move(completion));
     } catch (...) {
         // Completion metadata must not change the underlying DOM operation.

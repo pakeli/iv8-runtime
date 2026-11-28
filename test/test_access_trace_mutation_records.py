@@ -1,5 +1,7 @@
 """Observe MutationRecord snapshot fields without changing their plain data shape."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -60,7 +62,7 @@ def cache_attribute(page, old_value=True):
 
 
 def record_events(page):
-    return [event for event in page.read_access_trace(clear=False)["events"]
+    return [event for event in read_debug_capture(page, clear=False)["events"]
             if event["label"] == "MutationRecord"]
 
 
@@ -69,14 +71,14 @@ def assert_field_gets(page, expected_fields=FIELDS):
     assert [(event["object_type"], event["member"], event["operation"])
             for event in records] == [("host_object", field, "get") for field in expected_fields]
     assert all(event["outcome"] == "returned" for event in records)
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     return records
 
 
 def test_cached_take_records_fields_have_completed_gets_and_one_record_identity(page):
     cache_attribute(page)
     page.watch_apis(["MutationRecord." + field for field in FIELDS])
-    page.start_access_trace(max_events=9)
+    begin_debug_capture(page)
     assert page.eval("mutation_snapshot(mutation_record)", to_py=True,
                      name="mutation-fields.js") == ATTRIBUTE_VALUES
     records = assert_field_gets(page)
@@ -95,7 +97,7 @@ def test_all_writable_fields_keep_exact_assigned_values_without_coercion(page):
     page.eval("""globalThis.mutation_replacements=['user-type',mutation_sink,[mutation_left],
         [mutation_right],mutation_left,mutation_right,'manual','urn:manual',{marker:1}];""")
     page.watch_apis(["MutationRecord." + field for field in FIELDS])
-    page.start_access_trace(max_events=18)
+    begin_debug_capture(page)
     assert page.eval("""mutation_fields.forEach((field,index)=>{
         mutation_record[field]=mutation_replacements[index];});
         mutation_fields.every((field,index)=>mutation_record[field]===mutation_replacements[index]);
@@ -109,9 +111,9 @@ def test_all_writable_fields_keep_exact_assigned_values_without_coercion(page):
     assert all(event["object_type"] == "host_object" and event["outcome"] == "returned"
                for event in records)
     assert len({event["object_id"] for event in records}) == 1
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     assert page.read_watch_api_hits() == []
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("mutation_target.getAttribute('data-seed')") == "after"
 
 
@@ -144,7 +146,7 @@ def test_all_writable_fields_keep_exact_assigned_values_without_coercion(page):
 ])
 def test_record_kind_values_nulls_namespaces_and_old_values_are_preserved(page, kind, setup, expected):
     page.eval(setup + "mutation_record=mutation_observer.takeRecords()[0]")
-    page.start_access_trace(max_events=9)
+    begin_debug_capture(page)
     assert page.eval("mutation_snapshot(mutation_record)", to_py=True) == expected
     records = assert_field_gets(page)
     assert len({event["object_id"] for event in records}) == 1
@@ -152,7 +154,7 @@ def test_record_kind_values_nulls_namespaces_and_old_values_are_preserved(page, 
 
 def test_old_value_stays_null_when_capture_is_not_requested(page):
     cache_attribute(page, old_value=False)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     assert page.eval("mutation_record.oldValue") is None
     record, = assert_field_gets(page, ["oldValue"])
     assert record["value_summary"] == "null"
@@ -163,47 +165,47 @@ def test_async_observer_field_reads_reenter_user_origin_without_setup_noise(page
         mutation_seen=mutation_snapshot(records[0]);
         mutation_seen.push(mutation_navigator.hardwareConcurrency);
     }""")
-    page.start_access_trace(max_events=10)
+    begin_debug_capture(page)
     page.run_jobs()
     records = assert_field_gets(page)
     assert len({event["object_id"] for event in records}) == 1
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     assert len(report["events"]) == 10
     assert [(event["label"], event["member"], event["operation"])
             for event in report["events"][-1:]] == [("navigator", "hardwareConcurrency", "get")]
     assert not [event for event in records if event["operation"] == "set"]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("mutation_seen", to_py=True) == ATTRIBUTE_VALUES + [8]
 
 
-def test_delivery_without_record_field_use_is_quiet_and_does_not_spend_capacity(page):
+def test_delivery_without_record_field_use_is_quiet_and_does_not_spend_batch(page):
     queue_attribute(page, callback="records=>{mutation_record=records[0];mutation_delivery_count++;}")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     page.run_jobs()
-    before = page.read_access_trace(clear=False)
+    before = read_debug_capture(page, clear=False)
     assert before["events"] == [] and before["dropped_events"] == 0
     assert page.eval("mutation_record.type") == "attributes"
     record, = assert_field_gets(page, ["type"])
     assert record["seq"] == 1
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("mutation_delivery_count") == 1
 
 
 def test_take_records_call_keeps_materialization_internal_and_arrays_ordinary(page):
     queue_attribute(page)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     value = page.eval("mutation_record=mutation_take.call(mutation_observer)[0]",
                       name="mutation-take.js")
     assert isinstance(value, iv8.JSValue) and value.context_alive
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     call, = report["events"]
     assert (call["object_type"], call["label"], call["member"], call["operation"]) == (
         "host_object", "MutationObserver", "takeRecords", "call")
     assert call["outcome"] == "returned" and call["return_summary"] == "array"
     assert call["argument_count"] == 0 and report["dropped_events"] == 0
     page.run_jobs()
-    assert page.read_access_trace(clear=False)["events"] == report["events"]
-    page.stop_access_trace()
+    assert read_debug_capture(page, clear=False)["events"] == report["events"]
+    end_debug_capture(page)
     assert page.eval("Array.isArray(mutation_record.addedNodes) && Array.isArray(mutation_record.removedNodes)")
 
 
@@ -213,13 +215,13 @@ def test_record_identities_are_distinct_while_target_node_wrappers_stay_canonica
         mutation_target.setAttribute('data-one','1');mutation_target.setAttribute('data-two','2');
         globalThis.mutation_records=mutation_observer.takeRecords();
         globalThis.mutation_first=mutation_records[0];globalThis.mutation_second=mutation_records[1];""")
-    page.start_access_trace(max_events=4)
+    begin_debug_capture(page)
     assert page.eval("mutation_first.type;mutation_first.target===mutation_target && "
                      "mutation_second.type==='attributes' && mutation_second.target===mutation_target")
     records = assert_field_gets(page, ["type", "target", "type", "target"])
     assert records[0]["object_id"] == records[1]["object_id"]
     assert records[2]["object_id"] == records[3]["object_id"] != records[0]["object_id"]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("mutation_first!==mutation_second && mutation_first.target===mutation_second.target && "
                      "mutation_first.addedNodes!==mutation_second.addedNodes")
 
@@ -238,23 +240,23 @@ def test_plain_object_json_prototype_descriptors_and_extensibility_are_unchanged
                 "extensible": True, "frozen": False, "global": "undefined",
                 "descriptors": [[True, False, True, True, True]] * 9}
     assert json.loads(page.eval(shape)) == expected
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(shape)) == expected
     assert page.eval("JSON.stringify(mutation_record)") == serialized
     gets = [event for event in record_events(page) if event["operation"] == "get"]
     assert {event["member"] for event in gets} == set(FIELDS)
     assert all(event["outcome"] == "returned" for event in gets)
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert json.loads(page.eval(shape)) == expected
 
 
 def test_delete_and_user_redefinition_preserve_current_data_property_behavior(page):
     cache_attribute(page)
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("mutation_record.type='custom';mutation_record.type") == "custom"
     assert [(event["member"], event["operation"]) for event in record_events(page)] == [
         ("type", "set"), ("type", "get")]
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     assert page.eval("""(() => {
         const deleted=delete mutation_record.type;
         Object.defineProperty(mutation_record,'type',{value:'manual',writable:true,
@@ -265,12 +267,12 @@ def test_delete_and_user_redefinition_preserve_current_data_property_behavior(pa
     })()""")
     assert not [event for event in record_events(page) if event["member"] == "type"]
     page.eval("globalThis.mutation_getter_reads=0")
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     page.eval("""Object.defineProperty(mutation_record,'oldValue',{
         get(){mutation_getter_reads++;return 'accessor';},configurable:true});""")
     # Reflection can materialize the previous native data value. Isolate the
     # later user accessor read, whose replacement ends this native field path.
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     assert page.eval("mutation_record.oldValue==='accessor' && mutation_getter_reads===1")
     assert not [event for event in record_events(page) if event["member"] == "oldValue"]
 
@@ -278,7 +280,7 @@ def test_delete_and_user_redefinition_preserve_current_data_property_behavior(pa
 def test_explicit_freeze_keeps_reads_and_rejects_writes_with_original_data_semantics(page):
     cache_attribute(page)
     assert page.eval("Object.freeze(mutation_record);Object.isFrozen(mutation_record)")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const before=mutation_record.type;mutation_record.type='ignored';let rejected=false;
         try{(()=>{'use strict';mutation_record.type='ignored';})()}catch(error){rejected=error instanceof TypeError;}
@@ -300,54 +302,54 @@ def test_value_summaries_do_not_coerce_or_read_proxy_and_error_getters(page, pay
         page.eval("""globalThis.mutation_payload=Error('payload');
             for(const name of ['name','message','stack'])Object.defineProperty(mutation_payload,name,
                 {get:mutation_trap,configurable:true});""")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     assert page.eval("mutation_record.oldValue=mutation_payload;mutation_record.oldValue===mutation_payload")
     records = record_events(page)
     assert [(event["member"], event["operation"], event["value_summary"])
             for event in records] == [("oldValue", "set", "object"), ("oldValue", "get", "object")]
     assert all(event["outcome"] == "returned" for event in records)
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
-    page.stop_access_trace()
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    end_debug_capture(page)
     assert page.eval("mutation_effects.length") == 0
 
 
-def test_filters_stopping_and_capacity_keep_record_and_node_channels_distinct(page):
+def test_selected_emissions_stopping_and_batch_keep_record_and_node_channels_distinct(page):
     cache_attribute(page)
-    page.start_access_trace(max_events=2, object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     page.eval("mutation_record.type;mutation_record.attributeName;mutation_record.oldValue")
-    before = page.read_access_trace(clear=False)
+    before = read_debug_capture(page, clear=False)
     assert [(event["member"], event["operation"]) for event in before["events"]] == [
-        ("type", "get"), ("attributeName", "get")]
-    assert before["dropped_events"] == 1
-    page.stop_access_trace()
+        ("type", "get"), ("attributeName", "get"), ("oldValue", "get")]
+    assert before["dropped_events"] == 0
+    end_debug_capture(page)
     page.eval("mutation_record.type='stopped';mutation_record.oldValue")
-    after = page.read_access_trace(clear=False)
-    assert after["events"] == before["events"] and after["dropped_events"] == 1
-    page.start_access_trace(object_types=["element"])
+    after = read_debug_capture(page, clear=False)
+    assert after["events"] == before["events"] and after["dropped_events"] == 0
+    begin_debug_capture(page, select_types=["element"])
     assert page.eval("mutation_record.type;mutation_record.target.id") == "target"
     assert [(event["object_type"], event["label"], event["member"], event["operation"])
-            for event in page.read_access_trace()["events"]] == [("element", "div", "id", "get")]
+            for event in read_debug_capture(page)["events"]] == [("element", "div", "id", "get")]
 
 
 def test_record_generations_and_pages_keep_buffers_values_and_lifetimes_isolated(page):
     cache_attribute(page)
     old_record = page.eval("mutation_record")
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("mutation_record.type") == "attributes"
     first, = record_events(page)
     with iv8.Page() as other:
         other.load(HTML, BASE)
         bind_nodes(other)
         cache_attribute(other)
-        other.start_access_trace(object_types=["host_object"])
+        begin_debug_capture(other, select_types=["host_object"])
         page.eval("mutation_record.type='first page'")
-        assert other.read_access_trace()["events"] == []
+        assert read_debug_capture(other)["events"] == []
         assert other.eval("mutation_record.type") == "attributes"
         assert len(record_events(other)) == 1
         page.load(HTML, BASE)
         bind_nodes(page)
         cache_attribute(page)
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         assert page.eval("mutation_record.type") == "attributes"
         second, = record_events(page)
         assert second["generation"] == first["generation"] + 1
@@ -359,7 +361,7 @@ def test_record_generations_and_pages_keep_buffers_values_and_lifetimes_isolated
 def test_inherited_setter_preserves_actual_own_data_value_and_flags(page, configurable):
     queue_attribute(page)
     page.eval("globalThis.mutation_setter_values=[]")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const original=Object.getOwnPropertyDescriptor(Object.prototype,'type');
         Object.defineProperty(Object.prototype,'type',{configurable:true,set(value){
@@ -379,9 +381,9 @@ def test_inherited_setter_preserves_actual_own_data_value_and_flags(page, config
                 for event in records] == [("type", "get", "string:17:hooked:attributes")]
     else:
         assert records == []
-    calls = [event for event in page.read_access_trace(clear=False)["events"] if event["operation"] == "call"]
+    calls = [event for event in read_debug_capture(page, clear=False)["events"] if event["operation"] == "call"]
     assert [(event["label"], event["member"]) for event in calls] == [("MutationObserver", "takeRecords")]
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 def test_inherited_bound_native_setter_is_user_work_without_diagnostic_getter_reads(page):
@@ -389,7 +391,7 @@ def test_inherited_bound_native_setter_is_user_work_without_diagnostic_getter_re
     page.eval("""globalThis.mutation_diagnostic_reads=0;
         globalThis.mutation_sentinel=Error('inherited getter must not run');
         globalThis.mutation_bound_set=Object.getOwnPropertyDescriptor(Element.prototype,'id').set.bind(mutation_sink);""")
-    page.start_access_trace(max_events=2)
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const original=Object.getOwnPropertyDescriptor(Object.prototype,'type');
         Object.defineProperty(Object.prototype,'type',{configurable:true,
@@ -398,7 +400,7 @@ def test_inherited_bound_native_setter_is_user_work_without_diagnostic_getter_re
         finally{if(original)Object.defineProperty(Object.prototype,'type',original);else delete Object.prototype.type;}
         return mutation_diagnostic_reads===0 && !Object.hasOwn(mutation_record,'type');
     })()""", name="mutation-bound-setter.js")
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     assert [(event["object_type"], event["label"], event["member"], event["operation"])
             for event in report["events"]] == [
         ("host_object", "MutationObserver", "takeRecords", "call"),
@@ -407,7 +409,7 @@ def test_inherited_bound_native_setter_is_user_work_without_diagnostic_getter_re
     assert report["events"][1]["value_summary"] == "string:10:attributes"
     assert all(event["outcome"] == "returned" for event in report["events"])
     assert report["dropped_events"] == 0
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("mutation_sink.id") == "attributes"
 
 
@@ -420,7 +422,7 @@ def test_inherited_throwing_setter_preserves_baseline_error_and_later_field_beha
             page.eval("""globalThis.mutation_throw_count=0;globalThis.mutation_late_count=0;
                 globalThis.mutation_sentinel=Error('inherited field sentinel');""")
             if enabled:
-                page.start_access_trace()
+                begin_debug_capture(page)
             observed = json.loads(page.eval("""JSON.stringify((() => {
                 const oldType=Object.getOwnPropertyDescriptor(Object.prototype,'type');
                 const oldTarget=Object.getOwnPropertyDescriptor(Object.prototype,'target');
@@ -449,7 +451,7 @@ def test_inherited_throwing_setter_preserves_baseline_error_and_later_field_beha
                                 "sameTarget": None if enabled else True,
                                 "keys": None if enabled else FIELDS[1:]}
             if enabled:
-                call, = page.read_access_trace()["events"]
+                call, = read_debug_capture(page)["events"]
                 assert (call["label"], call["member"], call["operation"]) == (
                     "MutationObserver", "takeRecords", "call")
                 assert call["outcome"] == "threw" and call["exception_name"] == "Error"

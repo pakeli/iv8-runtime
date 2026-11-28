@@ -1,5 +1,7 @@
 """Observe the two toString intrinsics while preserving strict receivers and native shape."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -52,7 +54,7 @@ def observe(page, browser_reference, expression, name="to-string-call.js"):
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def entries(page):
@@ -96,13 +98,13 @@ def test_intrinsic_native_shape_descriptors_identity_and_self_inspection_match_c
     })()"""
     expected = browser_reference["result"]["shapes"][api]
     assert json.loads(page.eval(expression)) == expected
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(expression)) == expected
     records = entries(page)
     assert len(records) == 2
     assert all(record["label"] == "Function.prototype" and record["outcome"] == "returned" for record in records)
     assert all(record["receiver_summary"] == "function" and "receiver_label" not in record for record in records)
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert json.loads(page.eval(expression)) == expected
     assert not hasattr(iv8.Page, "watch_function_to_string")
 
@@ -117,14 +119,14 @@ def test_cached_before_start_intrinsic_and_bound_invocations_record_once(page, b
     expressions = {"call": method + ".call(ts_sample.receiver)",
                    "apply": method + ".apply(ts_sample.receiver,[])",
                    "bind": "ts_bound()", "reflectApply": "Reflect.apply(" + method + ",ts_sample.receiver,[])"}
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     actual = observe(page, browser_reference, expressions[form])
     expected = browser_reference["result"]["forms"][api][label][form]
     assert actual == expected
     record, = events(page)
     assert_entry(record, api, expected["outcome"], receiver_summary="function" if api.startswith("Function") else "object")
     assert record["source_kind"] == "eval" and record["resource_name"] == "to-string-call.js"
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 @pytest.mark.parametrize("api", APIS)
@@ -139,7 +141,7 @@ def test_detached_prototype_member_and_natural_member_calls_preserve_receivers(p
     page.eval("globalThis.ts_detached=ts_methods[" + json.dumps(api) + "]")
     for expression, key in expressions:
         sample(page, browser_reference, label)
-        page.start_access_trace(max_events=1)
+        begin_debug_capture(page)
         actual = observe(page, browser_reference, expression)
         assert actual == reference[key]
         record, = events(page)
@@ -152,7 +154,7 @@ def test_strict_null_undefined_and_primitive_receivers_match_both_chrome_intrins
     records = []
     for api in APIS:
         sample(page, browser_reference, label)
-        page.start_access_trace(max_events=1)
+        begin_debug_capture(page)
         actual = observe(page, browser_reference, "Reflect.apply(ts_methods[" + json.dumps(api) + "],ts_sample.receiver,[])")
         assert actual == expected[api]
         record, = events(page)
@@ -168,21 +170,21 @@ def test_strict_null_undefined_and_primitive_receivers_match_both_chrome_intrins
 def test_proxy_and_revoked_proxy_results_errors_and_traps_match_chrome(page, browser_reference, label):
     for api in APIS:
         sample(page, browser_reference, label)
-        page.start_access_trace(max_events=1)
+        begin_debug_capture(page)
         actual = observe(page, browser_reference, "Reflect.apply(ts_methods[" + json.dumps(api) + "],ts_sample.receiver,[])")
         expected = browser_reference["result"]["receivers"][label][api]
         assert actual == expected
         record, = events(page)
         assert_entry(record, api, expected["outcome"],
                      receiver_summary="function" if "Callable" in label or label == "callableProxy" else "object")
-        assert page.read_access_trace(clear=False)["dropped_events"] == 0
+        assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 def test_tag_getters_are_called_once_and_nonstring_tags_are_not_coerced(page, browser_reference):
     for label in ("customTag", "emptyTag", "numericTag", "boxedTag", "callableCustomTag"):
         for api in APIS:
             sample(page, browser_reference, label)
-            page.start_access_trace(max_events=1)
+            begin_debug_capture(page)
             actual = observe(page, browser_reference, "Reflect.apply(ts_methods[" + json.dumps(api) + "],ts_sample.receiver,[])")
             expected = browser_reference["result"]["receivers"][label][api]
             assert actual == expected
@@ -195,11 +197,11 @@ def test_throwing_tag_getters_preserve_object_string_and_undefined_sentinel_iden
         for api in APIS:
             expected = browser_reference["result"]["receivers"][label][api]
             for enabled in (False, True):
-                page.stop_access_trace()
+                end_debug_capture(page)
                 sample(page, browser_reference, label)
-                page.read_access_trace(clear=True)
+                read_debug_capture(page, clear=True)
                 if enabled:
-                    page.start_access_trace(max_events=1)
+                    begin_debug_capture(page)
                 actual = observe(page, browser_reference, "Reflect.apply(ts_methods[" + json.dumps(api) + "],ts_sample.receiver,[])")
                 assert actual == expected
                 if enabled:
@@ -213,7 +215,7 @@ def test_observation_never_reads_function_name_or_ordinary_conversion_properties
     for label in ("poisonedFunctionName", "poisonedOrdinaryProperties"):
         for api in APIS:
             sample(page, browser_reference, label)
-            page.start_access_trace(max_events=1)
+            begin_debug_capture(page)
             actual = observe(page, browser_reference, "Reflect.apply(ts_methods[" + json.dumps(api) + "],ts_sample.receiver,[])")
             expected = browser_reference["result"]["receivers"][label][api]
             assert actual == expected
@@ -232,7 +234,7 @@ def test_actual_extra_arguments_and_complete_source_are_captured_without_inspect
     receiver = "(" + source + ")" if api.startswith("Function") else "({})"
     page.eval("globalThis.ts_receiver=" + receiver)
     page.eval("globalThis.ts_bound_extra=ts_methods[" + json.dumps(api) + "].bind(ts_receiver,0)")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     expected = source if api.startswith("Function") else "[object Object]"
     assert page.eval("ts_bound_extra(...ts_arguments.slice(1))", name="to-string-args.js") == expected
     record, = events(page)
@@ -240,7 +242,7 @@ def test_actual_extra_arguments_and_complete_source_are_captured_without_inspect
                  [*["number:" + str(index) for index in range(10)], "object", "object"],
                  receiver_summary="function" if api.startswith("Function") else "object")
     assert page.eval("ts_effects") == 0
-    rendered = page.read_access_trace(clear=False, format="text")
+    rendered = read_debug_capture(page, clear=False, format="text")
     assert len(rendered.splitlines()) == 1
     rendered_receiver = "<Function>" if api.startswith("Function") else "<Object>"
     assert rendered.startswith("CALL " + api + ".call(" + rendered_receiver +
@@ -263,13 +265,13 @@ def test_debug_outputs_one_intrinsic_call_and_prod_preserves_behavior_without_ou
         assert page.eval(expression) == expected
         receiver = "<Function>" if api.startswith("Function") else "<Object>"
         assert capsys.readouterr().out.splitlines() == ["CALL " + api + ".call(" + receiver + ") -> " + json.dumps(expected)]
-        assert page.read_access_trace()["events"] == []
+        assert read_debug_capture(page)["events"] == []
         page.load(HTML, BASE, mode="prod")
         bind_methods(page)
         sample(page, browser_reference, label)
         assert page.eval(expression) == expected
         assert capsys.readouterr().out == ""
-        assert not page.read_access_trace()["enabled"]
+        assert not read_debug_capture(page)["enabled"]
 
 
 def test_nested_tag_getter_reenters_user_origin_and_keeps_outer_inner_completions(page):
@@ -278,7 +280,7 @@ def test_nested_tag_getter_reenters_user_origin_and_keeps_outer_inner_completion
             ts_tag_reads++;ts_navigator.hardwareConcurrency;
             return ts_methods['Function.prototype.toString'].call(ts_subject);
         }};""")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     expected_source = "function Subject(){return 7;}"
     assert page.eval("ts_methods['Object.prototype.toString'].call(ts_tagged)") == "[object " + expected_source + "]"
     records = events(page)
@@ -290,67 +292,67 @@ def test_nested_tag_getter_reenters_user_origin_and_keeps_outer_inner_completion
     ]
     assert all(event["outcome"] == "returned" for event in records)
     assert records[0]["object_id"] != records[2]["object_id"]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("ts_tag_reads") == 1
 
 
 def test_runtime_load_stays_quiet_and_user_load_scripts_and_callbacks_remain_observable(page):
-    page.start_access_trace(max_events=2, object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     page.load(HTML, BASE)
-    assert page.read_access_trace(clear=False)["events"] == []
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["events"] == []
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     page.load("<script>Object.prototype.toString.call(null)</script>", BASE,
               scripts=[{"name": "to-string-host.js", "code": "Function.prototype.toString.call(function Host(){})"}])
     records = entries(page)
     assert [event["label"] for event in records] == ["Object.prototype", "Function.prototype"]
     assert [event["resource_name"] for event in records] == [BASE + "#inline-script-1", "to-string-host.js"]
     assert [event["source_kind"] for event in records] == ["html_script", "eval"]
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
-    page.stop_access_trace()
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    end_debug_capture(page)
     bind_methods(page)
     page.eval("""setTimeout(()=>ts_methods['Function.prototype.toString'].call(function Timer(){}),0);
         Promise.resolve().then(()=>ts_methods['Object.prototype.toString'].call(undefined));""")
-    page.start_access_trace(max_events=2, object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     page.run_timers()
     page.run_jobs()
     assert sorted(event["label"] for event in entries(page)) == ["Function.prototype", "Object.prototype"]
     assert all(event["outcome"] == "returned" for event in entries(page))
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
-def test_filters_capacity_stopping_and_clear_apply_to_fixed_entrypoint_tokens(page):
-    page.start_access_trace(max_events=2, object_types=["host_object"])
+def test_selected_emissions_batch_stopping_and_clear_apply_to_fixed_entrypoint_tokens(page):
+    begin_debug_capture(page, select_types=["host_object"])
     page.eval("ts_methods['Function.prototype.toString'].call(function A(){});"
               "ts_methods['Object.prototype.toString'].call({});"
               "ts_methods['Function.prototype.toString'].call(function B(){})")
-    before = page.read_access_trace(clear=False)
-    assert [event["label"] for event in before["events"]] == ["Function.prototype", "Object.prototype"]
+    before = read_debug_capture(page, clear=False)
+    assert [event["label"] for event in before["events"]] == ["Function.prototype", "Object.prototype", "Function.prototype"]
     assert len({event["object_id"] for event in before["events"]}) == 2
-    assert before["dropped_events"] == 1
-    page.stop_access_trace()
+    assert before["dropped_events"] == 0
+    end_debug_capture(page)
     page.eval("ts_methods['Object.prototype.toString'].call({})")
-    assert page.read_access_trace(clear=False)["events"] == before["events"]
-    assert page.read_access_trace(clear=False)["dropped_events"] == 1
-    page.read_access_trace(clear=True)
-    assert page.read_access_trace(clear=False)["events"] == []
-    page.start_access_trace(object_types=["navigator"])
+    assert read_debug_capture(page, clear=False)["events"] == before["events"]
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    read_debug_capture(page, clear=True)
+    assert read_debug_capture(page, clear=False)["events"] == []
+    begin_debug_capture(page, select_types=["navigator"])
     page.eval("ts_methods['Object.prototype.toString'].call({});ts_navigator.userAgent")
     assert [(event["object_type"], event["member"]) for event in events(page)] == [("navigator", "userAgent")]
 
 
 def test_reload_and_page_isolation_keep_generation_owned_intrinsic_identities(page):
     old_method = page.eval("ts_methods['Object.prototype.toString']")
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     page.eval("ts_methods['Function.prototype.toString'].call(function A(){});ts_methods['Object.prototype.toString'].call({})")
     before = entries(page)
     with iv8.Page() as other:
         other.load(HTML, BASE)
         bind_methods(other)
         other.eval("ts_methods['Object.prototype.toString'].call({})")
-        assert other.read_access_trace()["events"] == []
+        assert read_debug_capture(other)["events"] == []
         page.load(HTML, BASE)
         bind_methods(page)
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         page.eval("ts_methods['Function.prototype.toString'].call(function B(){});ts_methods['Object.prototype.toString'].call({})")
         after = entries(page)
         assert len(before) == len(after) == 2
@@ -363,7 +365,7 @@ def test_reload_and_page_isolation_keep_generation_owned_intrinsic_identities(pa
 
 
 def test_user_overrides_delete_and_redefinition_do_not_fake_native_calls_but_caches_still_work(page):
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("""(() => {
         const fn=function User(){return 1;},object={};
         const fp=Object.getOwnPropertyDescriptor(Function.prototype,'toString');
@@ -385,7 +387,7 @@ def test_user_overrides_delete_and_redefinition_do_not_fake_native_calls_but_cac
     records = entries(page)
     assert [event["label"] for event in records] == ["Function.prototype", "Object.prototype"]
     assert all(event["outcome"] == "returned" for event in records)
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("Function.prototype.toString===ts_methods['Function.prototype.toString'] && "
                      "Object.prototype.toString===ts_methods['Object.prototype.toString']")
 
@@ -407,13 +409,13 @@ def test_receiver_fields_distinguish_prototypes_native_methods_documents_and_obs
          "function toString() { [native code] }"),
     ]
     for api, receiver, summary, label, expected in samples:
-        page.start_access_trace(max_events=1)
+        begin_debug_capture(page)
         assert page.eval("ts_methods[" + json.dumps(api) + "].call(" + receiver + ")") == expected
         record, = events(page)
         assert_entry(record, api, {"returned": expected}, receiver_summary=summary, receiver_label=label)
         assert record["argument_count"] == 0 and record["argument_summaries"] == []
-        assert page.read_access_trace(clear=False)["dropped_events"] == 0
-    page.stop_access_trace()
+        assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    end_debug_capture(page)
     assert page.eval("ts_name_reads") == 0
 
 
@@ -423,12 +425,20 @@ def test_proxy_wrapping_a_host_receiver_is_not_unwrapped_or_given_a_native_recei
         getPrototypeOf(){throw Error('must not inspect receiver prototype');},
         getOwnPropertyDescriptor(){throw Error('must not inspect receiver descriptor');}
     });""")
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     expected = "[object HTMLDocument]"
     assert page.eval("ts_methods['Object.prototype.toString'].call(ts_host_proxy)") == expected
-    record, = events(page)
+    captured = events(page)
+    assert [(event["label"], event["member"], event["operation"])
+            for event in captured] == [
+        ("Object.prototype", "toString", "call"),
+        ("HTMLDocument.prototype", "Symbol.toStringTag", "get"),
+    ]
+    # The user Proxy's real tag read is recorded as well as the intrinsic call;
+    # the former one-event limit used to drop that second event.
+    record, = entries(page)
     assert_entry(record, "Object.prototype.toString", {"returned": expected}, receiver_summary="object")
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("ts_host_gets", to_py=True) == ["Symbol(Symbol.toStringTag)"]
 
 
@@ -445,7 +455,7 @@ def test_debug_document_receiver_label_uses_native_metadata_and_prod_stays_silen
         expression = "ts_methods['Object.prototype.toString'].call(ts_document)"
         assert page.eval(expression) == "[object HTMLDocument]"
         assert capsys.readouterr().out.splitlines() == [
-            'CALL Object.prototype.toString.call(<HostObject: document>) -> "[object HTMLDocument]"']
+            'CALL Object.prototype.toString.call(<HTMLDocument>) -> "[object HTMLDocument]"']
         assert page.eval("ts_label_reads") == 0
         assert capsys.readouterr().out == ""
         page.load(HTML, BASE, mode="prod")

@@ -1,5 +1,7 @@
 """Step 5a: access trace for independent native BOM callbacks."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,14 +18,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_performance_crypto_storage_calls_are_traced():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             """
             performance.now();
@@ -90,10 +92,10 @@ def test_performance_crypto_storage_calls_are_traced():
 
 
 @on_only
-def test_object_type_filter_applies_to_native_bom_calls():
+def test_object_type_selection_applies_to_native_bom_calls():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(object_types=["performance"])
+        begin_debug_capture(page, select_types=["performance"])
         page.eval("performance.now(); crypto.randomUUID(); localStorage.clear();",
                   name="probe.js")
         events = _events(page)
@@ -105,7 +107,7 @@ def test_object_type_filter_applies_to_native_bom_calls():
 def test_native_bom_calls_across_generation_keep_configuration():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(object_types=["performance"])
+        begin_debug_capture(page, select_types=["performance"])
         page.eval("performance.now();", name="probe.js")
         first = _events(page)[0]
         page.load(HTML, BASE)
@@ -124,7 +126,7 @@ def test_native_bom_calls_across_generation_keep_configuration():
 def test_time_origin_and_storage_length_reads():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("performance.timeOrigin; localStorage.length;",
                   name="probe.js")
         events = _events(page)

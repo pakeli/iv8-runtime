@@ -1,5 +1,7 @@
 """JS-hosted APIs record real entries without inspecting application objects."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -21,7 +23,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def records(page, label, member, operation="call"):
@@ -31,7 +33,7 @@ def records(page, label, member, operation="call"):
 
 def begin(page, *paths):
     page.watch_apis(list(paths))
-    page.start_access_trace()
+    begin_debug_capture(page)
 
 
 def watch_paths(page):
@@ -252,9 +254,9 @@ def test_thrown_value_metadata_does_not_inspect_application_values(page, kind):
     for tracing in [False, True]:
         page.watch_apis(["window.matchMedia", "scheduler.postTask"])
         if tracing:
-            page.start_access_trace()
+            begin_debug_capture(page)
         else:
-            page.stop_access_trace()
+            end_debug_capture(page)
         assert page.eval("""(() => {
             let touched=0;const kind=""" + json.dumps(kind) + """;
             const saved=Error.prepareStackTrace;
@@ -312,7 +314,7 @@ def test_script_api_shapes_identities_and_conversion_behavior_do_not_change_on_t
     assert page.eval("""(()=>{let converted=0;const query={toString(){converted++;return 'screen';}};
         mediaAlias(query);navigator.sendBeacon({toString(){converted++;return '/never-sent';}});
         return converted===2;})()""")
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.watch_apis([])
     assert json.loads(page.eval(snapshot)) == before
     assert page.eval("typeof __iv8HostCallBegin==='undefined' && typeof __iv8HostCallEnd==='undefined'")

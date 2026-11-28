@@ -1,5 +1,7 @@
 """M11-48: text/comment/DocumentFragment node foundation and live textContent."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -443,7 +445,7 @@ def test_title_textarea_and_option_text_are_live():
 def test_node_hosts_are_access_traced():
     with iv8.Page() as page:
         _load(page, "<html><body></body></html>")
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {
@@ -458,7 +460,7 @@ def test_node_hosts_are_access_traced():
             """,
             name="nodes.js",
         ) == "3x#document-fragment"
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         node_events = [event for event in events
                        if event["object_type"] in ("text", "comment",
                                                    "document_fragment")]
@@ -471,9 +473,9 @@ def test_node_hosts_are_access_traced():
         ]
         assert node_events[2]["value_summary"] == "string:1:y"
 
-        # The new node kinds are valid object-type filters and appear in the
-        # coverage list.
-        page.start_access_trace(object_types=["text"])
+        # Prove emitted node categories from actual operations, rather than a
+        # removed manual-filter or advertised coverage whitelist.
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {
@@ -484,9 +486,11 @@ def test_node_hosts_are_access_traced():
             })();
             """
         ) == "z"
-        filtered = page.read_access_trace()
-        assert [event["object_type"] for event in filtered["events"]] == [
+        captured = read_debug_capture(page)["events"]
+        text_events = [event for event in captured if event["object_type"] == "text"]
+        assert [event["object_type"] for event in text_events] == [
             "text", "text"]
-        assert [event["member"] for event in filtered["events"]] == [
+        assert [event["member"] for event in text_events] == [
             "nodeType", "data"]
-        assert "text" in filtered["coverage"]["object_types"]
+        assert any(event["object_type"] == "element" and event["member"] == "nodeType"
+                   and event["operation"] == "get" for event in captured)

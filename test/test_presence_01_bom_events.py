@@ -5,6 +5,8 @@ and Promise-channel expectations were captured from isolated Chrome 157 on
 2026-11-15; synthetic events do not imply trusted input or device events.
 """
 
+from debug_log_capture import begin_debug_capture
+
 import json
 import logging
 from pathlib import Path
@@ -38,7 +40,7 @@ def test_native_invalid_event_has_active_path_and_dispatch_guard(tracing):
     with iv8.Page() as page:
         page.load('<html><body><input required></body></html>', BASE)
         if tracing:
-            page.start_access_trace()
+            begin_debug_capture(page)
         result = evaluate(page, """
             const input = document.querySelector('input');
             let event, activePath = false, unchangedType = false, nestedError;

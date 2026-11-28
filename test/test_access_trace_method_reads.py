@@ -1,5 +1,7 @@
 """Step 6b: method-reference reads and call folding."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,14 +18,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_method_reference_reads_are_get_method_and_calls_are_folded():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             "const fn = hostProbe.add; typeof fn;", name="probe.js"
         ) == "function"
@@ -35,7 +37,7 @@ def test_method_reference_reads_are_get_method_and_calls_are_folded():
 
         # A fresh session: an ordinary call is one call event, not a
         # get_method followed by a call.
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("hostProbe.add(2, 3);", name="probe.js") == 5
         events = _events(page)
         assert [(event["member"], event["operation"]) for event in events] == [
@@ -49,7 +51,7 @@ def test_method_reference_reads_are_get_method_and_calls_are_folded():
 def test_intervening_access_keeps_reference_and_call_separate():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             const fn = hostProbe.echo;
@@ -75,7 +77,7 @@ def test_method_descriptor_identity_override_and_non_function_read():
     with iv8.Page() as page:
         _load(page)
         assert page.eval("hostProbe.echo === hostProbe.echo") is True
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {

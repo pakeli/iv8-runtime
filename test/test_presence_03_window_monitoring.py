@@ -1,5 +1,7 @@
 """Actual watch/structured-trace coverage of the PRES-03 Window slice."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -62,7 +64,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def invoke(page, expression, source="monitored-operation.js"):
@@ -104,9 +106,9 @@ def assert_call_record(record, count, outcome, error_name=None):
 def test_direct_global_reads_cover_all_49_without_inventing_watch_calls(page):
     names = list(REFERENCE["members"])
     page.watch_apis(["window." + name for name in names])
-    page.start_access_trace()
+    begin_debug_capture(page)
     for name in names:
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         page.eval("void window[" + json.dumps(name) + "]", name="read-global.js")
         expected_owner = (
             ("host_object", "EventTarget.prototype")
@@ -129,7 +131,7 @@ def test_direct_global_reads_cover_all_49_without_inventing_watch_calls(page):
 def test_each_global_call_has_watch_hit_and_completed_trace(page, name, expression, count, outcome, error_name):
     page.eval("addEventListener('error', event => event.preventDefault())")
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     result = invoke(page, expression)
     assert result["kind"] == outcome
     if error_name:
@@ -146,7 +148,7 @@ def test_each_global_call_has_watch_hit_and_completed_trace(page, name, expressi
 def test_namespace_and_instance_methods_record_real_calls(page, owner, member, expression, count, outcome):
     page.eval("globalThis.shell=window[" + json.dumps(owner) + "]")
     page.watch_apis([owner + "." + member])
-    page.start_access_trace()
+    begin_debug_capture(page)
     result = invoke(page, expression)
     assert result["kind"] == outcome
     if outcome == "threw":
@@ -171,7 +173,7 @@ def test_namespace_and_instance_methods_record_real_calls(page, owner, member, e
 def test_namespace_property_getters_have_completed_structured_records(page, owner, member, expected):
     page.eval("globalThis.shell=window[" + json.dumps(owner) + "]")
     page.watch_apis([owner + "." + member])
-    page.start_access_trace()
+    begin_debug_capture(page)
     invoke(page, "shell[" + json.dumps(member) + "]")
     gets = [record for record in events(page)
             if record["object_type"] == "window_shell" and record["label"] == owner
@@ -190,7 +192,7 @@ def test_namespace_property_getters_have_completed_structured_records(page, owne
 def test_plain_nested_data_reads_remain_outside_native_trace_scope(page):
     page.eval("globalThis.rawNamespaceApp=chrome.app")
     page.watch_apis(["chrome.app"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("rawNamespaceApp.monitoringValue=7;rawNamespaceApp.monitoringValue") == 7
     assert events(page) == []
     assert page.read_watch_api_hits() == []
@@ -198,7 +200,7 @@ def test_plain_nested_data_reads_remain_outside_native_trace_scope(page):
 
 def test_initial_replaceable_and_shell_handler_writes_are_recorded(page):
     page.watch_apis(["window.event", "window.offscreenBuffering", "window.viewport", "cookieStore.onchange"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const marker={toString(){throw Error('metadata must not coerce');}};
         const callback=()=>{};
@@ -221,7 +223,7 @@ def test_initial_replaceable_and_shell_handler_writes_are_recorded(page):
 
 def test_promises_are_recorded_as_returned_values_not_settlement(page):
     page.watch_apis(["window.getScreenDetails", "caches.keys"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("""globalThis.rejections=[];
         getScreenDetails().catch(error => rejections.push(error.name));
         caches.keys().catch(error => rejections.push(error.name));""", name="promise-calls.js")
@@ -242,7 +244,7 @@ def test_promises_are_recorded_as_returned_values_not_settlement(page):
 def test_metadata_does_not_repeat_coercion_or_swallow_original_exception(page, tracing):
     page.watch_apis(["CSS.escape", "window.webkitCancelAnimationFrame"])
     if tracing:
-        page.start_access_trace()
+        begin_debug_capture(page)
     assert page.eval("""(() => {
         let coercions=0;
         const escaped=CSS.escape({toString(){coercions++;return 'a b';}});
@@ -281,27 +283,27 @@ def test_monitors_preserve_global_shapes_descriptors_and_identities(page):
     page.eval("globalThis.originalWindowMembers=" + names + ".map(name=>window[name])")
     baseline = json.loads(page.eval(shape))
     page.watch_apis(["window.close", "CSS.escape"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(shape)) == baseline
     assert page.eval(names + ".every((name,index)=>window[name]===originalWindowMembers[index])")
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.watch_apis([])
     assert json.loads(page.eval(shape)) == baseline
     assert page.eval(names + ".every((name,index)=>window[name]===originalWindowMembers[index])")
 
 
-def test_filters_capacity_and_stopped_trace_keep_watch_channel_independent(page):
+def test_selected_emissions_batch_and_stopped_trace_keep_watch_channel_independent(page):
     page.eval("globalThis.cachedCss=CSS")
     page.watch_apis(["CSS.escape", "window.close"])
-    page.start_access_trace(max_events=2, object_types=["window"])
+    begin_debug_capture(page, select_types=["window"])
     page.eval("credentialless;credentialless;credentialless;credentialless;credentialless;cachedCss.escape('a')")
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     assert [(record["member"], record["operation"]) for record in report["events"]] == [
-        ("credentialless", "get"), ("credentialless", "get"),
-    ]
-    assert report["dropped_events"] == 3
+        ("credentialless", "get"),
+    ] * 5
+    assert report["dropped_events"] == 0
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["CSS.escape"]
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.eval("close();cachedCss.escape('b')")
     assert events(page) == report["events"]
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["window.close", "CSS.escape"]
@@ -312,13 +314,13 @@ def test_filters_capacity_and_stopped_trace_keep_watch_channel_independent(page)
 
 def test_monitoring_configuration_survives_load_and_is_isolated_by_page(page):
     page.watch_apis(["window.close", "CSS.escape"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("close();CSS.escape('a')", name="first-generation.js")
     first = [record for record in events(page) if record["operation"] == "call" and record["member"] in {"close", "escape"}]
     assert len(first) == 2
     with iv8.Page() as other:
         other.eval("close();CSS.escape('other')")
-        assert other.read_watch_api_hits() == [] and other.read_access_trace()["events"] == []
+        assert other.read_watch_api_hits() == [] and read_debug_capture(other)["events"] == []
     page.load(HTML, BASE)
     page.eval("close();CSS.escape('b')", name="second-generation.js")
     later = [record for record in events(page) if record["operation"] == "call"
@@ -335,7 +337,7 @@ def test_monitoring_configuration_survives_load_and_is_isolated_by_page(page):
 
 def test_break_on_hit_without_inspector_connection_records_without_pause(page):
     page.watch_apis(["window.close", "CSS.escape"], break_on_hit=True)
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("close();CSS.escape('a')")
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["window.close", "CSS.escape"]
     assert page._native.devtools_pause_count() == 0

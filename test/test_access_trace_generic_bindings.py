@@ -1,5 +1,7 @@
 """Generic defining-prototype references and rejected Web IDL receivers."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -62,7 +64,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def event_keys(records):
@@ -79,7 +81,7 @@ def cache_method(page, interface, member):
 
 
 def failed_entry(page, interface, member, operation):
-    report = page.read_access_trace(clear=False)
+    report = read_debug_capture(page, clear=False)
     assert report["dropped_events"] == 0
     record, = report["events"]
     assert event_keys([record]) == [("host_object", interface + ".prototype", member, operation)]
@@ -99,7 +101,7 @@ def test_defining_prototype_method_reference_is_completed_without_calling(
     cache_method(page, interface, member)
     page.watch_apis(["div.getAttribute", "document.createElement", "navigator.javaEnabled",
                      "NavigatorUAData.toJSON", "EventTarget.addEventListener"])
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     assert page.eval(prototype_expression(interface) + "[" + json.dumps(member) + "]===generic_method",
                      name="generic-reference.js")
     record, = events(page)
@@ -107,9 +109,9 @@ def test_defining_prototype_method_reference_is_completed_without_calling(
     assert record["outcome"] == "returned" and record["value_summary"] == "function"
     assert record["resource_name"] == "generic-reference.js" and record["source_kind"] == "eval"
     assert "argument_count" not in record and "return_summary" not in record
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     assert page.read_watch_api_hits() == []
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("generic_method.name") == member
     assert page.eval("generic_method.length") == length
 
@@ -118,7 +120,7 @@ def test_defining_prototype_method_reference_is_completed_without_calling(
 def test_cached_native_method_rejection_is_recorded_before_argument_coercion(
         page, interface, member, arguments, summaries):
     cache_method(page, interface, member)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     expression = "generic_method.call(generic_bad_receiver" + ("," + arguments if arguments else "") + ")"
     with pytest.raises(iv8.JSError) as caught:
         page.eval(expression, name="generic-brand.js")
@@ -126,7 +128,7 @@ def test_cached_native_method_rejection_is_recorded_before_argument_coercion(
     record = failed_entry(page, interface, member, "call")
     assert record["argument_count"] == len(summaries)
     assert record["argument_summaries"] == summaries
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("generic_coercions") == 0
 
 
@@ -135,7 +137,7 @@ def test_invalid_idl_accessor_records_operation_before_the_original_brand_error(
         page, interface, member, operation):
     page.eval("globalThis.generic_accessor=Object.getOwnPropertyDescriptor(" +
               prototype_expression(interface) + "," + json.dumps(member) + ")." + operation)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     arguments = ",generic_argument" if operation == "set" else ""
     with pytest.raises(iv8.JSError) as caught:
         page.eval("generic_accessor.call(generic_bad_receiver" + arguments + ")", name="generic-brand.js")
@@ -143,7 +145,7 @@ def test_invalid_idl_accessor_records_operation_before_the_original_brand_error(
     record = failed_entry(page, interface, member, operation)
     if operation == "set":
         assert record["value_summary"] == "object"
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("generic_coercions") == 0
 
 
@@ -151,20 +153,20 @@ def test_invalid_idl_accessor_records_operation_before_the_original_brand_error(
 def test_primitive_and_forged_receivers_keep_prototype_rejection_identity(page, receiver):
     cache_method(page, "Element", "getAttribute")
     page.eval("globalThis.generic_receiver=" + receiver)
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as caught:
         page.eval("generic_method.call(generic_receiver,generic_argument)", name="generic-brand.js")
     assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
     record = failed_entry(page, "Element", "getAttribute", "call")
     assert record["argument_summaries"] == ["object"]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("generic_coercions") == 0
 
 
 def test_wrong_native_brands_use_defining_prototype_identities(page):
     cache_method(page, "Element", "getAttribute")
     page.eval("globalThis.generic_get_ua=Object.getOwnPropertyDescriptor(generic_prototypes.Navigator,'userAgent').get")
-    page.start_access_trace(max_events=4)
+    begin_debug_capture(page)
     page.eval("generic_prototypes.Element.getAttribute;generic_prototypes.Navigator.javaEnabled")
     for expression in ("generic_method.call(generic_document,generic_argument)",
                        "generic_get_ua.call(generic_element)"):
@@ -182,8 +184,8 @@ def test_wrong_native_brands_use_defining_prototype_identities(page):
     assert records[1]["object_id"] == records[3]["object_id"] != records[0]["object_id"]
     assert all(record["outcome"] == "threw" for record in records[2:])
     assert records[2]["argument_summaries"] == ["object"]
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
-    page.stop_access_trace()
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
+    end_debug_capture(page)
     assert page.eval("generic_coercions") == 0
 
 
@@ -197,7 +199,7 @@ def test_rejection_diagnostics_do_not_run_proxy_or_error_prototype_getters(page)
             getOwnPropertyDescriptor:trap,has:trap,ownKeys:trap});
         globalThis.generic_payload=new Proxy({},{get:trap,getPrototypeOf:trap,
             getOwnPropertyDescriptor:trap,has:trap,ownKeys:trap});""")
-    page.start_access_trace(max_events=3)
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const original=Object.getOwnPropertyDescriptor(TypeError.prototype,'name');
         Object.defineProperty(TypeError.prototype,'name',{configurable:true,
@@ -223,13 +225,13 @@ def test_rejection_diagnostics_do_not_run_proxy_or_error_prototype_getters(page)
     assert records[0]["argument_summaries"] == ["object"]
     assert records[2]["value_summary"] == "object"
     assert len({record["object_id"] for record in records}) == 1
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 
 
 def test_valid_instance_references_keep_shared_identity_and_adjacent_call_folding(page):
     cache_method(page, "Element", "getAttribute")
     page.watch_apis(["div.getAttribute"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const first=generic_element.getAttribute,second=generic_other.getAttribute;
         return first===second && first===generic_method && generic_element.getAttribute('id')==='target';
@@ -254,7 +256,7 @@ def test_cached_borrowed_and_base_interface_methods_use_actual_native_receivers(
         globalThis.generic_event=new Event('generic');globalThis.generic_count=0;
         globalThis.generic_derived=new(class extends EventTarget {})();
         globalThis.generic_count_listener=()=>generic_count++;""")
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const id=generic_get_attribute.call(generic_other,'id');
         const contains=generic_contains.call(generic_document,generic_element);
@@ -277,7 +279,7 @@ def test_cached_borrowed_and_base_interface_methods_use_actual_native_receivers(
 def test_valid_borrowed_idl_accessors_keep_receiver_state_and_native_shape(page):
     page.eval("""globalThis.generic_id_descriptor=Object.getOwnPropertyDescriptor(generic_prototypes.Element,'id');
         globalThis.generic_node_type=Object.getOwnPropertyDescriptor(generic_prototypes.Node,'nodeType').get;""")
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const before=generic_id_descriptor.get.call(generic_other);
         generic_id_descriptor.set.call(generic_other,'renamed');
@@ -291,7 +293,7 @@ def test_valid_borrowed_idl_accessors_keep_receiver_state_and_native_shape(page)
     ]
     assert len({record["object_id"] for record in records}) == 1
     assert records[1]["value_summary"] == "string:7:renamed"
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("""(() => {
         const getter=generic_id_descriptor.get,setter=generic_id_descriptor.set;
         return getter.name==='get id' && getter.length===0 && setter.name==='set id' && setter.length===1 &&
@@ -318,7 +320,7 @@ def test_prototype_method_monitoring_preserves_native_function_and_data_descript
                  "same": True, "writable": True, "enumerable": True, "configurable": True,
                  "rejected": True} for _, member, length in METHODS]
     assert json.loads(page.eval(snapshot)) == expected
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(snapshot)) == expected
     records = events(page)
     assert event_keys(records) == [entry for interface, member, _ in METHODS for entry in (
@@ -332,14 +334,14 @@ def test_prototype_method_monitoring_preserves_native_function_and_data_descript
         assert record["outcome"] == "returned"
         assert record["argument_count"] == 0 and record["argument_summaries"] == []
         assert record["return_summary"] == "string:" + str(len(source)) + ":" + source
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert json.loads(page.eval(snapshot)) == expected
 
 
 def test_writable_delete_and_redefinition_keep_cached_native_calls_and_js_replacements(page):
     cache_method(page, "Element", "getAttribute")
     page.watch_apis(["div.getAttribute"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const prototype=generic_prototypes.Element,replacement=()=> 'replacement';
         prototype.getAttribute=replacement;
@@ -363,21 +365,21 @@ def test_writable_delete_and_redefinition_keep_cached_native_calls_and_js_replac
     assert [hit["path"] for hit in page.read_watch_api_hits()] == ["div.getAttribute"] * 2
 
 
-def test_prototype_reference_filters_capacity_and_stop_preserve_instance_channel(page):
+def test_prototype_reference_selected_emissions_batch_and_stop_preserve_instance_channel(page):
     cache_method(page, "Element", "getAttribute")
-    page.start_access_trace(max_events=2, object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     page.eval("generic_prototypes.Element.getAttribute;generic_prototypes.Element.getAttribute;"
               "generic_prototypes.Element.getAttribute")
-    before = page.read_access_trace(clear=False)
-    assert event_keys(before["events"]) == [("host_object", "Element.prototype", "getAttribute", "get")] * 2
-    assert before["dropped_events"] == 1
+    before = read_debug_capture(page, clear=False)
+    assert event_keys(before["events"]) == [("host_object", "Element.prototype", "getAttribute", "get")] * 3
+    assert before["dropped_events"] == 0
     assert len({record["object_id"] for record in before["events"]}) == 1
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.eval("generic_prototypes.Element.getAttribute")
-    after = page.read_access_trace(clear=False)
-    assert after["events"] == before["events"] and after["dropped_events"] == 1
+    after = read_debug_capture(page, clear=False)
+    assert after["events"] == before["events"] and after["dropped_events"] == 0
 
-    page.start_access_trace(object_types=["element"])
+    begin_debug_capture(page, select_types=["element"])
     page.eval("generic_prototypes.Element.getAttribute;generic_element.getAttribute")
     assert event_keys(events(page)) == [("element", "div", "getAttribute", "get_method")]
     with pytest.raises(iv8.JSError) as caught:
@@ -387,26 +389,26 @@ def test_prototype_reference_filters_capacity_and_stop_preserve_instance_channel
 
 
 def test_prototype_generation_lifetime_and_page_isolation(page):
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     old_reference = page.eval("generic_prototypes.Element.getAttribute")
     first, = events(page)
     with iv8.Page() as other:
         other.load(HTML, BASE)
         bind_objects(other)
-        other.start_access_trace(object_types=["host_object"])
-        assert other.read_access_trace()["events"] == []
+        begin_debug_capture(other, select_types=["host_object"])
+        assert read_debug_capture(other)["events"] == []
         page.eval("generic_prototypes.Element.getAttribute=()=> 'changed'")
         assert other.eval("generic_element.getAttribute('id')") == "target"
-        assert other.read_access_trace()["events"] == []
+        assert read_debug_capture(other)["events"] == []
         page.load(HTML, BASE)
         bind_objects(page)
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         restored = page.eval("generic_prototypes.Element.getAttribute")
         second, = events(page)
         assert second["generation"] == first["generation"] + 1
         assert second["object_id"] != first["object_id"]
         assert not old_reference.context_alive and restored.context_alive
-        page.stop_access_trace()
+        end_debug_capture(page)
         assert page.eval("generic_element.getAttribute('id')") == "target"
 
 
@@ -416,7 +418,7 @@ def test_debug_remains_quiet_for_load_and_exact_for_direct_location_access(capsy
         assert capsys.readouterr().out == ""
         assert page.eval("window.location.href") == BASE
         assert capsys.readouterr().out.splitlines() == [
-            "GET window.window -> <Object>", "GET window.location -> <HostObject>",
+            "GET window.window -> <Object>", "GET window.location -> <Location>",
             'GET location.href -> "' + BASE + '"',
         ]
 
@@ -425,11 +427,11 @@ def test_own_location_bindings_keep_owner_identity_without_prototype_methods(pag
     page.eval("""globalThis.genericLocation=location;globalThis.genericAssign=location.assign;
         globalThis.genericHref=Object.getOwnPropertyDescriptor(location,'href').get;
         globalThis.genericCoercions=0;globalThis.genericInput={toString(){genericCoercions++;return '/next';}};""")
-    page.start_access_trace(max_events=3, object_types=["location"])
+    begin_debug_capture(page, select_types=["location"])
     page.eval("""genericLocation.href;
         try{genericAssign.call({},genericInput)}catch(error){}
         try{genericHref.call({})}catch(error){}""", name="own-location-brand.js")
-    report=page.read_access_trace()
+    report=read_debug_capture(page)
     assert [(event["label"],event["member"],event["operation"]) for event in report["events"]] == [
         ("location","href","get"),("location","assign","call"),("location","href","get")]
     assert len({event["object_id"] for event in report["events"]}) == 1

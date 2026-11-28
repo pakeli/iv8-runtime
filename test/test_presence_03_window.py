@@ -1,5 +1,7 @@
 """PRES-03 Window ordinary-name gate, without browser subsystem backends."""
 
+from debug_log_capture import begin_debug_capture
+
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -43,7 +45,7 @@ def snapshot(request):
     with iv8.Page() as page:
         page.load(HTML, BASE)
         if request.param:
-            page.start_access_trace()
+            begin_debug_capture(page)
         yield json.loads(page.eval(PROBE, name="presence-03-window-probe.js"))["members"]
 
 
@@ -85,7 +87,7 @@ def test_namespace_shell_tags_and_identity_match_reference(snapshot):
 
 
 @on_only
-def test_gpu_and_node_filter_constant_namespaces_keep_numeric_values(page):
+def test_gpu_and_node_selection_constant_namespaces_keep_numeric_values(page):
     for name in ("GPUBufferUsage", "GPUColorWrite", "GPUMapMode", "GPUShaderStage", "GPUTextureUsage", "NodeFilter"):
         reference = REFERENCE["members"][name]
         members = reference["static_members"] if name == "NodeFilter" else reference["namespace"]["own_members"]

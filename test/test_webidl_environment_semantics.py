@@ -1,5 +1,7 @@
 """Offline acceptance for the approved ENV-01 through ENV-06 repair."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -186,7 +188,7 @@ def test_shared_methods_override_delete_and_reload():
 
 def test_descriptor_queries_do_not_invoke_idl_getters():
     with iv8.Page() as page:
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert evaluate(page, """(() => {
           const own = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
           const descriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgent');
@@ -194,7 +196,7 @@ def test_descriptor_queries_do_not_invoke_idl_getters():
             descriptor.enumerable, descriptor.configurable, Object.keys(navigator),
             Object.getOwnPropertyNames(document), Object.keys(document)];
         })()""") == [True, "get userAgent", 0, True, True, [], ["location"], ["location"]]
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         gets = [event for event in events if event["operation"] == "get"]
         assert [(event["object_type"], event["member"]) for event in gets] == [
             ("window", "navigator"), ("window", "Navigator"),
@@ -323,7 +325,7 @@ def test_interface_state_tears_down_on_reload_and_disposal():
 
 def test_inherited_nullable_node_setters_keep_node_kind_semantics():
     with iv8.Page() as page:
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert evaluate(page, """(() => {
           const element = document.createElement('div'), text = document.createTextNode('x');
           element.appendChild(text);
@@ -337,7 +339,7 @@ def test_inherited_nullable_node_setters_keep_node_kind_semantics():
           catch (error) {failure = error.message;}
           return [kept, cleared, text.data, failure, element.firstChild === text];
         })()""") == [True, "", "", "conversion", True]
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         node_value_sets = [event for event in events if event["object_type"] == "text"
                            and event["member"] == "nodeValue" and event["operation"] == "set"]
         assert node_value_sets[0]["value_summary"] == "null"

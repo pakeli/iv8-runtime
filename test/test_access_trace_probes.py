@@ -1,5 +1,7 @@
 """Step 4: missing-property probes on HostObjects."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -17,7 +19,7 @@ def _load(page):
 
 def _probes(page):
     return [
-        event for event in page.read_access_trace(clear=False)["events"]
+        event for event in read_debug_capture(page, clear=False)["events"]
         if event["operation"] == "get_probe"
     ]
 
@@ -26,7 +28,7 @@ def _probes(page):
 def test_missing_host_property_records_missing_probe():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("navigator.someMissingProperty === undefined",
                          name="probe.js") is True
         probes = _probes(page)
@@ -47,7 +49,7 @@ def test_missing_host_property_records_missing_probe():
 def test_existing_undefined_own_and_prototype_properties_are_not_missing():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("""
             navigator.custom = undefined;
             navigator.custom === undefined;
@@ -65,7 +67,7 @@ def test_existing_undefined_own_and_prototype_properties_are_not_missing():
 def test_deleted_property_becomes_missing_again():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("""
             navigator.temporary = 1;
             delete navigator.temporary;
@@ -81,7 +83,7 @@ def test_deleted_property_becomes_missing_again():
 def test_has_in_enumeration_and_descriptors_do_not_probe():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("""
             ('notThere' in navigator);
             navigator.hasOwnProperty('notThere');
@@ -96,7 +98,7 @@ def test_has_in_enumeration_and_descriptors_do_not_probe():
 def test_symbol_and_numeric_reads_are_out_of_scope():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("navigator[Symbol('probe')]; navigator[12345];",
                   name="probe.js")
         assert _probes(page) == []
@@ -112,9 +114,9 @@ def test_trace_off_and_on_preserve_missing_lookup_behavior():
              navigator.hasOwnProperty('neverThere')].join(',')
         """
         assert page.eval(expression) == "true,false,false"
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(expression) == "true,false,false"
-        page.stop_access_trace()
+        end_debug_capture(page)
         assert page.eval(expression) == "true,false,false"
 
 
@@ -122,7 +124,7 @@ def test_trace_off_and_on_preserve_missing_lookup_behavior():
 def test_missing_method_reference_probes_then_throws_on_call():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("navigator.notAFunction();", name="probe.js")
         probes = _probes(page)
@@ -135,9 +137,9 @@ def test_missing_method_reference_probes_then_throws_on_call():
 def test_existing_native_getter_is_a_get_not_a_probe():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("navigator.userAgent.length > 0") is True
-        events = page.read_access_trace(clear=False)["events"]
+        events = read_debug_capture(page, clear=False)["events"]
         assert [(event["object_type"], event["member"], event["operation"])
                 for event in events] == [
             ("window", "navigator", "get"),
@@ -148,13 +150,13 @@ def test_existing_native_getter_is_a_get_not_a_probe():
 
 
 @on_only
-def test_probe_object_filter_and_capacity():
+def test_probe_object_selection_and_batch():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(max_events=1, object_types=["document"])
+        begin_debug_capture(page, select_types=["document"])
         page.eval("navigator.firstMissing; document.secondMissing;",
                   name="probe.js")
-        report = page.read_access_trace(clear=False)
+        report = read_debug_capture(page, clear=False)
         assert [(event["object_type"], event["member"], event["resolution"])
                 for event in report["events"]] == [
             ("document", "secondMissing", "missing")]
@@ -165,7 +167,7 @@ def test_probe_object_filter_and_capacity():
 def test_probe_generation_and_identity_follow_page_generation():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("navigator.oneMissing;", name="probe.js")
         first = _probes(page)[0]
         page.load(HTML, BASE)

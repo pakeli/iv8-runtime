@@ -157,6 +157,32 @@ std::string access_value_summary(v8::Isolate* isolate,
     return "unknown";
 }
 
+std::string access_host_type(v8::Local<v8::Value> value) noexcept {
+    try {
+        if (value.IsEmpty() || !value->IsObject() || value->IsProxy()) return {};
+        auto* host = host_object_backing(value);
+        return host != nullptr ? host->prototype_key() : std::string();
+    } catch (...) {
+        return {};  // Optional diagnostics must not replace script behavior.
+    }
+}
+
+std::vector<std::string> access_argument_types(
+    const v8::FunctionCallbackInfo<v8::Value>& info) noexcept {
+    try {
+        std::vector<std::string> types;
+        for (int index = 0; index < info.Length(); ++index) {
+            auto type = access_host_type(info[index]);
+            if (type.empty()) continue;
+            if (types.empty()) types.resize(static_cast<std::size_t>(info.Length()));
+            types[static_cast<std::size_t>(index)] = std::move(type);
+        }
+        return types;
+    } catch (...) {
+        return {};
+    }
+}
+
 std::vector<std::string> access_argument_summaries(
     v8::Isolate* isolate, const v8::FunctionCallbackInfo<v8::Value>& info) {
     const int count = info.Length();
@@ -230,6 +256,7 @@ AccessCallCompletion::AccessCallCompletion(
         completion_.argument_count = static_cast<std::uint64_t>(info.Length());
         completion_.argument_summaries =
             access_argument_summaries(isolate, info);
+        completion_.argument_types = access_argument_types(info);
     } catch (...) {
         try_catch_.reset();
     }
@@ -254,6 +281,7 @@ AccessCallCompletion::~AccessCallCompletion() noexcept {
             // receiver, while an explicit object replaces it (normal JS rules).
             if (info_->IsConstructCall() && !returned->IsObject()) returned = info_->This();
             completion_.return_summary = access_value_summary(isolate_, returned);
+            completion_.return_type = access_host_type(returned);
         }
         if (trace != nullptr) {
             trace->complete(seq_, std::move(completion_));
@@ -301,6 +329,7 @@ AccessPropertyCompletion::~AccessPropertyCompletion() noexcept {
             completion_.outcome = "returned";
             completion_.value_summary = access_value_summary(
                 isolate_, info_->GetReturnValue().Get());
+            completion_.value_type = access_host_type(info_->GetReturnValue().Get());
         }
         if (trace != nullptr) {
             trace->complete(seq_, std::move(completion_));
@@ -338,6 +367,7 @@ AccessPropertySetCompletion::AccessPropertySetCompletion(v8::Isolate* isolate,
     try {
         try_catch_.emplace(isolate);
         completion_.value_summary = access_value_summary(isolate, value);
+        completion_.value_type = access_host_type(value);
     } catch (...) {
         try_catch_.reset();
     }
@@ -384,6 +414,7 @@ AccessFunctionPropertyCompletion::AccessFunctionPropertyCompletion(
         if (operation_ == AccessOperation::kSet) {
             completion_.value_summary = access_value_summary(isolate,
                 info.Length() > 0 ? info[0] : v8::Local<v8::Value>(v8::Undefined(isolate)));
+            if (info.Length() > 0) completion_.value_type = access_host_type(info[0]);
         }
     } catch (...) {
         try_catch_.reset();
@@ -402,6 +433,7 @@ AccessFunctionPropertyCompletion::~AccessFunctionPropertyCompletion() noexcept {
             completion_.outcome = "returned";
             if (operation_ == AccessOperation::kGet) {
                 completion_.value_summary = access_value_summary(isolate_, info_->GetReturnValue().Get());
+                completion_.value_type = access_host_type(info_->GetReturnValue().Get());
             }
         }
         if (auto* trace = access_trace_from_isolate(isolate_)) {

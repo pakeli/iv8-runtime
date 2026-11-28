@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -51,10 +50,14 @@ struct AccessEvent {
     // attached to the same event after dispatch; get_probe and independent
     // native callbacks leave them empty.
     std::string outcome;        // "returned" | "threw"
+    std::string value_type;     // optional trusted native interface name
     std::string value_summary;  // get/set
     std::uint64_t argument_count = 0;
+    std::vector<std::string> argument_types;  // positional; empty entries mean unknown
     std::vector<std::string> argument_summaries;  // all arguments
+    std::string return_type;    // optional trusted native interface name
     std::string return_summary;                   // call
+    std::string receiver_type;  // optional trusted native interface name
     std::string receiver_summary;  // optional raw this, separate from arguments
     std::string receiver_label;    // optional direct native HostObject label
     // Step 6h: best-effort synchronous exception metadata. These fields are
@@ -72,9 +75,13 @@ struct AccessEvent {
 struct AccessCompletion {
     std::string outcome;
     std::string value_summary;
+    std::string value_type;
     std::uint64_t argument_count = 0;
+    std::vector<std::string> argument_types;  // positional; empty entries mean unknown
     std::vector<std::string> argument_summaries;
+    std::string return_type;    // optional trusted native interface name
     std::string return_summary;
+    std::string receiver_type;  // optional trusted native interface name
     std::string receiver_summary;
     std::string receiver_label;
     std::string exception_name;
@@ -89,7 +96,6 @@ struct AccessSnapshot {
     std::uint64_t generation = 0;
     std::size_t max_events = 0;
     std::uint64_t dropped_events = 0;
-    std::optional<std::vector<std::string>> filter_object_types;
 };
 
 // Page-owned tracing channel for native HostObject get/set/call entry points.
@@ -104,15 +110,9 @@ public:
     AccessTrace(const AccessTrace&) = delete;
     AccessTrace& operator=(const AccessTrace&) = delete;
 
-    // Start a new session. `max_events` is a hard capacity; on overflow the
-    // earliest events are retained and later events are counted as dropped.
-    // `object_types` is an optional list of object-type filters; an empty list
-    // records nothing.
-    void start(std::size_t max_events,
-               std::optional<std::vector<std::string>> object_types);
-
-    // Stop new recording while retaining events/configuration.
-    void stop() noexcept;
+    // Internal mode logging lifecycle: fixed per-call capacity, no user filters.
+    void enable_debug();
+    void disable_debug() noexcept;
 
     // Advance the Page generation and clear object-ID bindings. Events keep
     // their old generation; object IDs are never reused.
@@ -153,7 +153,7 @@ public:
     }
 
     // Record an event before the concrete host operation runs. Returns the
-    // event's seq when it was retained, or 0 when tracing is disabled/filtered,
+    // event's seq when it was retained, or 0 when tracing is disabled,
     // the capacity is full, or allocation failed. Never throws.
     std::uint64_t record(const void* identity, std::string_view object_type,
                          std::string_view label, std::string_view member,
@@ -172,10 +172,8 @@ public:
     // never performs V8/Python work while holding the trace mutex.
     void complete(std::uint64_t seq, AccessCompletion completion) noexcept;
 
-    // Copy the current report data. If `clear` is true, events and
-    // dropped_events are cleared after the copy; sequence/configuration/
-    // generation/object IDs are preserved.
-    AccessSnapshot snapshot(bool clear);
+    // Consume the completed batch; sequence/generation/object IDs are preserved.
+    AccessSnapshot drain();
 
     // RAII source attribution. Nested scopes restore the previous resource and
     // source kind. Resource/source strings are copied before returning.
@@ -196,7 +194,6 @@ public:
         OriginMark previous_origin_;
     };
 
-    static const std::vector<std::string>& supported_object_types();
     static const std::vector<std::string>& not_covered();
 
 private:
@@ -209,7 +206,6 @@ private:
     std::uint64_t generation_ = 0;
     std::uint64_t next_object_id_ = 0;
     std::unordered_map<const void*, std::uint64_t> object_ids_;
-    std::optional<std::vector<std::string>> filter_object_types_;
     std::string current_resource_;
     std::string current_source_kind_ = "unknown";
     // Only accessed under the context operation guard / isolate locker.

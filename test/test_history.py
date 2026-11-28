@@ -1,5 +1,7 @@
 """Browser-referenced, bounded same-document History; no network transport."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 from pathlib import Path
 
@@ -150,9 +152,9 @@ def test_methods_and_attributes_reject_other_receivers(page):
 
 
 def test_native_access_trace_history_group(page):
-    page.start_access_trace(object_types=['history'])
+    begin_debug_capture(page, select_types=['history'])
     page.eval("history.pushState({x:1},'');history.state;history.scrollRestoration='manual'")
-    events = page.read_access_trace()['events']
+    events = read_debug_capture(page)['events']
     assert any(item['member']=='pushState' and item['operation']=='call' for item in events)
     assert any(item['member']=='state' and item['operation']=='get' for item in events)
 

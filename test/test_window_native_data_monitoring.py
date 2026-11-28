@@ -1,5 +1,7 @@
 """Native Window data hooks retain ordinary property semantics in a real Page."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -12,7 +14,7 @@ pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="r
 def test_window_data_redefinition_readonly_and_delete_keep_data_semantics(tracing):
     with iv8.Page() as page:
         if tracing:
-            page.start_access_trace()
+            begin_debug_capture(page)
         assert page.eval("""(() => {
             const original = window.open;
             const descriptor = Object.getOwnPropertyDescriptor(window, 'open');
@@ -37,7 +39,7 @@ def test_window_data_redefinition_readonly_and_delete_keep_data_semantics(tracin
 def test_window_data_inherited_receiver_writes_do_not_modify_global(tracing):
     with iv8.Page() as page:
         if tracing:
-            page.start_access_trace()
+            begin_debug_capture(page)
         assert page.eval("""(() => {
             const original = window.open, child = Object.create(window);
             const replacement = () => 'child';
@@ -57,12 +59,12 @@ def test_shell_watch_hits_keep_outer_before_nested_call_order():
     with iv8.Page() as page:
         page.eval("cookieStore.addEventListener('change', () => CSS.escape('a b'))")
         page.watch_apis(['cookieStore.dispatchEvent', 'CSS.escape'])
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("cookieStore.dispatchEvent(new Event('change'))")
         assert [hit['path'] for hit in page.read_watch_api_hits()] == [
             'cookieStore.dispatchEvent', 'CSS.escape',
         ]
-        calls = [event for event in page.read_access_trace()['events'] if event['operation'] == 'call']
+        calls = [event for event in read_debug_capture(page)['events'] if event['operation'] == 'call']
         assert [(event['label'], event['member']) for event in calls] == [
             ('window', 'Event'),
             ('cookieStore', 'dispatchEvent'), ('CSS', 'escape'),

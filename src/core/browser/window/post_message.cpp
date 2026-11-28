@@ -74,6 +74,7 @@ void capture_thrown_value(v8::Isolate* isolate, v8::Local<v8::Context> context,
                           v8::Local<v8::Value> error, AccessCompletion& completion) {
     completion.outcome = "threw";
     completion.value_summary = access_value_summary(isolate, error);
+    completion.value_type = access_host_type(error);
     if (!safe_error_message(isolate, context, error)) return;
     const auto message = v8::Exception::CreateMessage(isolate, error);
     if (!message.IsEmpty()) {
@@ -160,6 +161,7 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
         if (trace == nullptr || !trace->enabled()) return;
         std::uint32_t count = 0;
         auto summaries = v8::Array::New(isolate);
+        auto argument_types = v8::Array::New(isolate);
         if (sequence != 0 && (info[1]->IsArgumentsObject() || info[1]->IsArray())) {
             auto arguments = info[1].As<v8::Object>();
             v8::Local<v8::Value> length;
@@ -168,15 +170,21 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
             for (std::uint32_t index = 0; index < count; ++index) {
                 v8::Local<v8::Value> argument;
                 v8::Local<v8::String> summary;
+                v8::Local<v8::String> argument_type;
                 if (!arguments->Get(context, index).ToLocal(&argument)) return;
                 const auto text = access_value_summary(isolate, argument);
+                const auto native_type = access_host_type(argument);
                 if (text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return;
                 if (!v8::String::NewFromUtf8(isolate, text.data(), v8::NewStringType::kNormal,
                         static_cast<int>(text.size())).ToLocal(&summary) ||
                     !summaries->CreateDataProperty(context, index, summary).FromMaybe(false)) return;
+                if (native_type.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return;
+                if (!v8::String::NewFromUtf8(isolate, native_type.data(), v8::NewStringType::kNormal,
+                        static_cast<int>(native_type.size())).ToLocal(&argument_type) ||
+                    !argument_types->CreateDataProperty(context, index, argument_type).FromMaybe(false)) return;
             }
         }
-        auto token = v8::Array::New(isolate, 8);
+        auto token = v8::Array::New(isolate, 9);
         const auto previous_origin = trace->origin_mark();
         v8::Local<v8::String> operation_text;
         if (!v8::String::NewFromUtf8(isolate, operation_name.c_str()).ToLocal(&operation_text)) return;
@@ -187,7 +195,8 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
             !token->CreateDataProperty(context, 4, v8::Integer::New(isolate, previous_origin.runtime_depth)).FromMaybe(false) ||
             !token->CreateDataProperty(context, 5, v8::Boolean::New(isolate, previous_origin.user_entry)).FromMaybe(false) ||
             !token->CreateDataProperty(context, 6, v8::Boolean::New(isolate, previous_origin.runtime_bridge)).FromMaybe(false) ||
-            !token->CreateDataProperty(context, 7, v8::True(isolate)).FromMaybe(false)) return;
+            !token->CreateDataProperty(context, 7, v8::True(isolate)).FromMaybe(false) ||
+            !token->CreateDataProperty(context, 8, argument_types).FromMaybe(false)) return;
         trace->enter_origin(isolate, AccessOriginKind::kRuntime);
         info.GetReturnValue().Set(token);
     } catch (...) {
@@ -232,14 +241,29 @@ void script_call_end(const v8::FunctionCallbackInfo<v8::Value>& info) {
             completion.argument_summaries.push_back(safe_text(isolate, summary,
                 std::numeric_limits<std::size_t>::max()));
         }
+        v8::Local<v8::Value> argument_types;
+        if (token->Get(context, 8).ToLocal(&argument_types) && argument_types->IsArray()) {
+            for (std::uint32_t index = 0; index < argument_types.As<v8::Array>()->Length(); ++index) {
+                v8::Local<v8::Value> type;
+                if (!argument_types.As<v8::Array>()->Get(context, index).ToLocal(&type)) return;
+                completion.argument_types.push_back(safe_text(isolate, type,
+                    std::numeric_limits<std::size_t>::max()));
+            }
+        }
         if (info[2]->IsTrue()) capture_thrown_value(isolate, context, info[1], completion);
         else {
             completion.outcome = "returned";
             const auto operation_name = safe_text(isolate, operation, 64);
-            if (operation_name == "call") completion.return_summary = access_value_summary(isolate, info[1]);
-            else if (operation_name == "set" && !completion.argument_summaries.empty())
+            if (operation_name == "call") {
+                completion.return_summary = access_value_summary(isolate, info[1]);
+                completion.return_type = access_host_type(info[1]);
+            } else if (operation_name == "set" && !completion.argument_summaries.empty()) {
                 completion.value_summary = completion.argument_summaries.front();
-            else completion.value_summary = access_value_summary(isolate, info[1]);
+                if (!completion.argument_types.empty()) completion.value_type = completion.argument_types.front();
+            } else {
+                completion.value_summary = access_value_summary(isolate, info[1]);
+                completion.value_type = access_host_type(info[1]);
+            }
         }
         if (auto* trace = access_trace_from_isolate(isolate)) trace->complete(sequence, std::move(completion));
         if (!token->CreateDataProperty(context, 0, v8::BigInt::NewFromUnsigned(isolate, 0)).FromMaybe(false)) return;

@@ -4,6 +4,8 @@ Only the generic native constructor registry is required here. Manual/JS Event,
 Blob and other independently installed constructors have separate coverage.
 """
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -27,7 +29,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def method_reads(page, owner, member):
@@ -44,7 +46,7 @@ def constructor_events(page, name, operation):
 def test_known_method_reference_reads_record_get_without_a_call(page, owner, member):
     page.eval("globalThis.apiOwner=window[" + json.dumps(owner) + "]")
     page.watch_apis([owner + "." + member])
-    page.start_access_trace()
+    begin_debug_capture(page)
     handle = page.eval("apiOwner[" + json.dumps(member) + "]", name="api-reference.js")
     assert isinstance(handle, iv8.JSValue) and handle.context_alive
     record, = method_reads(page, owner, member)
@@ -58,7 +60,7 @@ def test_known_method_reference_reads_record_get_without_a_call(page, owner, mem
 def test_static_api_constant_reads_record_their_namespace(page, owner, member, expected):
     page.eval("globalThis.apiOwner=window[" + json.dumps(owner) + "]")
     page.watch_apis([owner + "." + member])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("apiOwner[" + json.dumps(member) + "]", name="api-constant.js") == expected
     record, = method_reads(page, owner, member)
     assert record["outcome"] == "returned" and record["value_summary"] == "number:" + str(expected)
@@ -69,13 +71,13 @@ def test_static_api_constant_reads_record_their_namespace(page, owner, member, e
 def test_chrome_app_is_a_known_api_entry_but_its_user_fields_are_not(page):
     page.eval("globalThis.apiOwner=chrome")
     page.watch_apis(["chrome.app"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     value = page.eval("apiOwner.app", name="chrome-app.js")
     assert value.context_alive
     record, = method_reads(page, "chrome", "app")
     assert record["outcome"] == "returned" and record["value_summary"] == "object"
     page.eval("globalThis.ordinaryApp=apiOwner.app")
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     assert page.eval("ordinaryApp.userValue=7;ordinaryApp.userValue") == 7
     assert events(page) == [] and page.read_watch_api_hits() == []
 
@@ -96,10 +98,10 @@ def test_reference_tracking_preserves_method_descriptors_native_shapes_and_ident
     before = json.loads(page.eval(snapshot))
     assert all(item["data"] for item in before)
     page.watch_apis([owner + "." + member for owner, member in METHODS])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(snapshot)) == before
     assert page.eval(references + ".every(([owner,member],index)=>window[owner][member]===savedApiValues[index])")
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.watch_apis([])
     assert json.loads(page.eval(snapshot)) == before
     assert page.eval(references + ".every(([owner,member],index)=>window[owner][member]===savedApiValues[index])")
@@ -107,7 +109,7 @@ def test_reference_tracking_preserves_method_descriptors_native_shapes_and_ident
 
 
 def test_reference_constants_keep_readonly_and_enumeration_attributes(page):
-    page.start_access_trace()
+    begin_debug_capture(page)
     for owner, member, expected in CONSTANTS:
         result = json.loads(page.eval("""JSON.stringify((()=>{
             const owner=window[""" + json.dumps(owner) + """],name=""" + json.dumps(member) + """;
@@ -126,7 +128,7 @@ def test_reference_constants_keep_readonly_and_enumeration_attributes(page):
 @pytest.mark.parametrize("name", CONSTRUCTORS)
 def test_generic_constructor_global_reads_do_not_invoke_the_constructor(page, name):
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     value = page.eval("window[" + json.dumps(name) + "]", name="constructor-reference.js")
     assert value.context_alive
     record, = constructor_events(page, name, "get")
@@ -144,7 +146,7 @@ def test_generic_constructor_global_reads_do_not_invoke_the_constructor(page, na
 def test_cached_generic_constructors_record_actual_creation_without_a_global_reread(page, name, arguments, count, check):
     page.eval("globalThis.cachedCtor=window[" + json.dumps(name) + "]")
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("globalThis.constructedValue=new cachedCtor(" + arguments + ")", name="generic-construct.js")
     assert page.eval("constructedValue instanceof cachedCtor && (" + check + ")")
     assert constructor_events(page, name, "get") == []
@@ -161,7 +163,7 @@ def test_cached_generic_constructors_record_actual_creation_without_a_global_rer
 def test_generic_constructor_errors_are_completed_and_preserved(page, name, expression):
     page.eval("globalThis.cachedCtor=window[" + json.dumps(name) + "]")
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as error:
         page.eval(expression, name="generic-construct-error.js")
     assert error.value.name == "TypeError"
@@ -176,7 +178,7 @@ def test_generic_constructor_errors_are_completed_and_preserved(page, name, expr
 def test_constructor_get_and_construct_are_independent_monitored_operations(page):
     page.eval("globalThis.cachedCtor=Document")
     page.watch_apis(["window.Document"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("new cachedCtor()", name="independent-construct.js")
     assert len(constructor_events(page, "Document", "call")) == 1
     assert constructor_events(page, "Document", "get") == []
@@ -189,7 +191,7 @@ def test_constructor_get_and_construct_are_independent_monitored_operations(page
 def test_local_alias_reads_and_returned_user_data_do_not_become_host_api_gets(page):
     page.eval("globalThis.cachedEscape=CSS.escape;globalThis.returnedData=structuredClone({value:7})")
     page.watch_apis(["CSS.escape"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("typeof cachedEscape==='function' && returnedData.value===7")
     assert events(page) == [] and page.read_watch_api_hits() == []
     assert page.eval("cachedEscape('a b')") == "a\\ b"

@@ -1,5 +1,7 @@
 """BOM-02 vibration conversion in the no-trusted-activation Chrome profile."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -145,14 +147,14 @@ def test_prototype_references_and_cached_calls_have_distinct_safe_trace_entries(
     page.eval("""globalThis.vibrationNavigator=navigator;globalThis.vibrationPrototype=Navigator.prototype;
         globalThis.vibrationMethod=vibrationPrototype.vibrate;""")
     page.watch_apis(["navigator.vibrate"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("vibrationPrototype.vibrate===vibrationMethod", name="vibration-reference.js")
-    records = page.read_access_trace()["events"]
+    records = read_debug_capture(page)["events"]
     assert event_keys(records) == [("host_object", "Navigator.prototype", "vibrate", "get")]
     assert records[0]["outcome"] == "returned" and records[0]["value_summary"] == "function"
     assert page.read_watch_api_hits() == []
     assert page.eval("vibrationMethod.call(vibrationNavigator,[1,2,3])", name="vibration-call.js") is False
-    record, = page.read_access_trace()["events"]
+    record, = read_debug_capture(page)["events"]
     assert event_keys([record]) == [("navigator", "navigator", "vibrate", "call")]
     assert record["outcome"] == "returned" and record["return_summary"] == "boolean:false"
     assert record["argument_count"] == 1 and record["argument_summaries"] == ["array"]
@@ -167,17 +169,17 @@ def test_prototype_references_and_cached_calls_have_distinct_safe_trace_entries(
 def test_synchronous_failures_complete_trace_and_still_reach_watch(page, expression, summary):
     page.eval("globalThis.vibrationNavigator=navigator;globalThis.vibrationMethod=Navigator.prototype.vibrate;")
     page.watch_apis(["navigator.vibrate"])
-    page.start_access_trace(max_events=1)
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as caught:
         page.eval(expression, name="vibration-error.js")
     assert caught.value.name == "TypeError"
-    record, = page.read_access_trace(clear=False)["events"]
+    record, = read_debug_capture(page, clear=False)["events"]
     assert event_keys([record]) == [("navigator", "navigator", "vibrate", "call")]
     assert record["outcome"] == "threw" and record["exception_name"] == "TypeError"
     assert "Failed to execute 'vibrate' on 'Navigator'" in record["exception_message"]
     assert record["argument_summaries"] == summary and "return_summary" not in record
     assert record["resource_name"] == "vibration-error.js"
-    assert page.read_access_trace(clear=False)["dropped_events"] == 0
+    assert read_debug_capture(page, clear=False)["dropped_events"] == 0
     assert len(page.read_watch_api_hits()) == 1
 
 
@@ -185,10 +187,10 @@ def test_user_conversion_reentry_is_observed_once_and_original_typeerror_is_not_
     page.eval("""globalThis.vibrationNavigator=navigator;globalThis.vibrationMethod=Navigator.prototype.vibrate;
         globalThis.vibrationError=new TypeError('original user failure');globalThis.vibrationCount=0;
         globalThis.vibrationInput={valueOf(){vibrationCount++;vibrationNavigator.userAgent;throw vibrationError;}};""")
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(()=>{try{vibrationMethod.call(vibrationNavigator,vibrationInput);return false;}
         catch(error){return error===vibrationError&&error.message==='original user failure';}})()""")
-    records = page.read_access_trace()["events"]
+    records = read_debug_capture(page)["events"]
     assert event_keys(records) == [
         ("navigator", "navigator", "vibrate", "call"),
         ("navigator", "navigator", "userAgent", "get"),
@@ -197,16 +199,16 @@ def test_user_conversion_reentry_is_observed_once_and_original_typeerror_is_not_
     assert "original user failure" in records[0]["exception_message"]
     assert "Failed to execute 'vibrate'" not in records[0]["exception_message"]
     assert records[1]["outcome"] == "returned"
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("vibrationCount") == 1
 
 
 def test_native_bound_numeric_conversion_remains_a_user_entry(page):
     page.eval("""globalThis.vibrationNavigator=navigator;globalThis.vibrationMethod=Navigator.prototype.vibrate;
         globalThis.vibrationInput={valueOf:navigator.javaEnabled.bind(navigator)};""")
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("vibrationMethod.call(vibrationNavigator,vibrationInput)") is False
-    records = page.read_access_trace()["events"]
+    records = read_debug_capture(page)["events"]
     assert event_keys(records) == [
         ("navigator", "navigator", "vibrate", "call"),
         ("navigator", "navigator", "javaEnabled", "call"),
@@ -214,36 +216,36 @@ def test_native_bound_numeric_conversion_remains_a_user_entry(page):
     assert all(record["outcome"] == "returned" for record in records)
 
 
-def test_filters_capacity_stop_and_watch_remain_independent(page):
+def test_selected_emissions_batch_stop_and_watch_remain_independent(page):
     page.eval("globalThis.vibrationNavigator=navigator;globalThis.vibrationMethod=Navigator.prototype.vibrate;")
     page.watch_apis(["navigator.vibrate"])
-    page.start_access_trace(max_events=1, object_types=["navigator"])
+    begin_debug_capture(page, select_types=["navigator"])
     page.eval("vibrationMethod.call(vibrationNavigator,1);vibrationMethod.call(vibrationNavigator,2);")
-    report = page.read_access_trace(clear=False)
-    assert event_keys(report["events"]) == [("navigator", "navigator", "vibrate", "call")]
-    assert report["dropped_events"] == 1 and len(page.read_watch_api_hits()) == 2
-    page.stop_access_trace()
+    report = read_debug_capture(page, clear=False)
+    assert event_keys(report["events"]) == [("navigator", "navigator", "vibrate", "call")] * 2
+    assert report["dropped_events"] == 0 and len(page.read_watch_api_hits()) == 2
+    end_debug_capture(page)
     page.eval("vibrationMethod.call(vibrationNavigator,3)")
-    assert page.read_access_trace(clear=False)["events"] == report["events"]
+    assert read_debug_capture(page, clear=False)["events"] == report["events"]
     assert len(page.read_watch_api_hits()) == 1
 
 
 def test_reload_configuration_isolation_and_no_trusted_activation(page):
     page.watch_apis(["navigator.vibrate"])
-    page.start_access_trace()
-    previous = page.read_access_trace(clear=False)["generation"]
+    begin_debug_capture(page)
+    previous = read_debug_capture(page, clear=False)["generation"]
     page.load(HTML, "https://vibration.test/reloaded/")
-    assert page.read_access_trace(clear=False)["events"] == []
+    assert read_debug_capture(page, clear=False)["events"] == []
     assert page.eval("navigator.vibrate(1)") is False
-    records = page.read_access_trace()["events"]
+    records = read_debug_capture(page)["events"]
     assert any(record["member"] == "vibrate" and record["operation"] == "call" for record in records)
     assert all(record["generation"] == previous + 1 for record in records)
     assert len(page.read_watch_api_hits()) == 1
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.eval("window.dispatchEvent(new MouseEvent('click'))")
     assert page.eval("navigator.vibrate(1)===false&&!navigator.userActivation.hasBeenActive")
     with iv8.Page() as other:
-        assert other.read_access_trace()["events"] == [] and other.read_watch_api_hits() == []
+        assert read_debug_capture(other)["events"] == [] and other.read_watch_api_hits() == []
 
 
 def test_debug_outputs_native_return_and_original_conversion_failure_and_prod_is_quiet(capsys):

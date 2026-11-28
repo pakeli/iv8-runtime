@@ -1,5 +1,7 @@
 """Step 5f: access trace for navigator.permissions and PermissionStatus."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,14 +18,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_permissions_query_and_status_accesses_are_traced():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             """
             globalThis.geo = null;
@@ -109,7 +111,7 @@ def test_permission_status_keeps_plain_shape_and_identity_is_per_name():
         ) == ("geolocation|prompt|true|geolocation|false|true|false|prompt|"
               "null|true|true|true|function|false|true|false|function")
 
-        page.start_access_trace(object_types=["permission_status"])
+        begin_debug_capture(page, select_types=["permission_status"])
         page.eval("s1.name; s2.name; cam.name;", name="ids.js")
         events = _events(page)
         assert [event["member"] for event in events] == ["name", "name", "name"]
@@ -176,10 +178,10 @@ def test_permissions_manager_keeps_plain_object_shape():
 
 
 @on_only
-def test_permissions_filter_and_generation():
+def test_permissions_selection_and_generation():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace(object_types=["permissions"])
+        begin_debug_capture(page, select_types=["permissions"])
         page.eval("navigator.permissions.query({name: 'camera'});",
                   name="probe.js")
         events = _events(page)
@@ -187,7 +189,7 @@ def test_permissions_filter_and_generation():
             ("permissions", "query", "get"), ("permissions", "query", "call")]
         assert events[0]["generation"] == 2
 
-        page.start_access_trace(object_types=["permission_status"])
+        begin_debug_capture(page, select_types=["permission_status"])
         page.eval(
             """
             globalThis.cam = null;

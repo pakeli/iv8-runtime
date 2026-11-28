@@ -1,5 +1,10 @@
 # Development Setup
 
+Current API note (`2026-11-28`): browser API logs are controlled only by
+`Page.load(mode="debug" / "prod")`. Manual trace/read/report examples in older
+release evidence are historical; see `docs/mode_only_logging.md` and the latest
+`docs/current_status.md` before following old resume notes.
+
 Last reviewed: `2026-11-04`
 
 This document is a practical quick-start for resuming development on a new machine.

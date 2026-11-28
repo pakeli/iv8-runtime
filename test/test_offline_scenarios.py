@@ -515,3 +515,151 @@ def test_cli_runs_from_another_directory_and_writes_separate_reports(
     assert report["execution"]["status"] == "passed"
     assert report["regression"]["status"] == status
     assert report["server"]["status"] == "not_tested"
+
+
+def test_debug_aggregation_caps_across_drains_and_reports_native_drops():
+    collector = runner._ScenarioDebugLog()
+    event = {"generation": 1, "object_type": "navigator", "label": "navigator",
+             "object_id": 4, "operation": "get_probe", "resolution": "missing",
+             "member": "privateMissingField", "value_summary": "privateValue"}
+    collector.consume({"events": [event] * 6000, "dropped_events": 2,
+                       "coverage": {"not_covered": ["plain values"]}})
+    collector.consume({"events": [event] * 6000, "dropped_events": 3,
+                       "coverage": {"not_covered": ["plain values"]}})
+    report = collector.snapshot()
+    assert report["event_count"] == 10000
+    assert report["dropped_events"] == 2005
+    assert report["native_dropped_events"] == 5
+    assert report["aggregation_dropped_events"] == 2000
+    assert report["by_operation"] == {"get_probe": 10000}
+    assert report["missing_candidates"] == [{
+        "object_type": "navigator",
+        "member_sha256": sha256(b"privateMissingField").hexdigest(),
+        "count": 10000,
+    }]
+    assert report["coverage"]["not_covered"] == ["plain values"]
+    assert "privateMissingField" not in json.dumps(report)
+    assert "privateValue" not in json.dumps(report)
+    collector.collecting = False
+    collector.consume({"events": [event], "dropped_events": 8})
+    assert collector.snapshot() == report
+
+
+def test_debug_aggregation_groups_identities_and_bounds_missing_output():
+    collector = runner._ScenarioDebugLog()
+    events = [{"generation": 1, "object_type": "navigator", "label": "navigator",
+               "object_id": 4, "operation": "get_probe", "resolution": "missing",
+               "member": "missing" + str(index)} for index in range(101)]
+    collector.consume({"events": events, "dropped_events": 0, "coverage": {}})
+    same_member_new_identity = dict(events[0], object_id=5)
+    collector.consume({"events": [same_member_new_identity], "dropped_events": 0})
+    report = collector.snapshot()
+    assert report["missing_candidates_total"] == 102
+    assert report["missing_candidates_truncated"] is True
+    assert len(report["missing_candidates"]) == 100
+    assert report["event_count"] == 102
+
+
+@on_only
+def test_worker_uses_debug_mode_without_printing_raw_accesses(tmp_path, capsys, monkeypatch):
+    original_page = iv8.Page
+    modes = []
+
+    class RecordingPage(original_page):
+        def load(self, *arguments, **keywords):
+            modes.append(keywords.get("mode"))
+            return super().load(*arguments, **keywords)
+
+    monkeypatch.setattr(runner.iv8, "Page", RecordingPage)
+    secret = "mode-private-cookie-38491"
+    path, _ = _scenario(
+        tmp_path,
+        "globalThis.answer=42;document.cookie=" + json.dumps("session=" + secret) +
+        ";document.cookie;navigator.modePrivateMissing;",
+    )
+    report = runner._run_worker(path)
+    output = capsys.readouterr()
+    assert modes == ["debug"]
+    assert output.out == "" and output.err == ""
+    assert report["regression"]["status"] == "passed"
+    assert report["trace"]["event_count"] > 0
+    assert not report["trace"].get("capture_failures")
+    assert secret not in json.dumps(report)
+    assert "modePrivateMissing" not in json.dumps(report)
+    assert any(item["member_sha256"] == sha256(b"modePrivateMissing").hexdigest()
+               for item in report["trace"]["missing_candidates"])
+
+
+@on_only
+def test_mode_logs_accumulate_across_load_and_failed_pump(tmp_path):
+    path, _ = _scenario(
+        tmp_path,
+        "navigator.loadMissing;setTimeout(()=>{navigator.timerMissing;"
+        "throw new RangeError('timer failure');},0);",
+        steps=[{"action": "timers"}], checks=[],
+        expected_error={"phase": "step:0", "channel": "asynchronous", "name": "RangeError"},
+    )
+    report = runner.run_isolated_scenario(path)
+    assert report["execution"]["status"] == "failed"
+    assert report["regression"]["status"] == "passed"
+    assert {sha256(value).hexdigest() for value in (b"loadMissing", b"timerMissing")} <= {
+        item["member_sha256"] for item in report["trace"]["missing_candidates"]
+    }
+    assert not report["trace"].get("capture_failures")
+
+
+@on_only
+def test_diagnostic_emission_failure_preserves_script_error_without_disclosure(
+        tmp_path, capsys, monkeypatch):
+    secret = "private-diagnostic-error-43981"
+
+    def broken_capture(self, chunk):
+        raise ValueError(secret)
+
+    monkeypatch.setattr(runner._ScenarioDebugLog, "consume", broken_capture)
+    path, _ = _scenario(
+        tmp_path, "throw new TypeError('original script failure');", checks=[],
+        expected_error={"phase": "load", "channel": "synchronous", "name": "TypeError"},
+    )
+    report = runner._run_worker(path)
+    output = capsys.readouterr()
+    assert report["regression"]["status"] == "passed"
+    assert report["execution"]["first_error"]["name"] == "TypeError"
+    assert report["trace"]["capture_failures"] > 0
+    assert output.out == "" and output.err == ""
+    assert secret not in json.dumps(report)
+
+
+@on_only
+def test_mode_aggregation_limit_is_per_scenario_not_per_pump(tmp_path):
+    path, _ = _scenario(
+        tmp_path,
+        "globalThis.answer=42;for(let i=0;i<3000;i++)navigator.beforePumpMissing;"
+        "setTimeout(()=>{for(let i=0;i<3000;i++)navigator.afterPumpMissing;},0);",
+        steps=[{"action": "timers"}],
+    )
+    report = runner.run_isolated_scenario(path)
+    assert report["regression"]["status"] == "passed"
+    assert report["trace"]["event_count"] == 10000
+    assert report["trace"]["dropped_events"] > 0
+    assert report["trace"]["native_dropped_events"] == 0
+    assert report["trace"]["aggregation_dropped_events"] == report["trace"]["dropped_events"]
+    counts = {item["member_sha256"]: item["count"]
+              for item in report["trace"]["missing_candidates"]}
+    assert counts[sha256(b"beforePumpMissing").hexdigest()] == 3000
+    assert 0 < counts[sha256(b"afterPumpMissing").hexdigest()] < 3000
+
+
+@on_only
+def test_timeout_retains_redacted_mode_logs_from_completed_boundary(tmp_path):
+    path, _ = _scenario(
+        tmp_path,
+        "navigator.completedLoadMissing;setTimeout(()=>{while(true){}},0);",
+        steps=[{"action": "timers"}], checks=[],
+    )
+    report = runner.run_isolated_scenario(path, timeout=2)
+    assert report["execution"]["status"] == "timeout"
+    assert report["trace"]["event_count"] > 0
+    assert any(item["member_sha256"] == sha256(b"completedLoadMissing").hexdigest()
+               for item in report["trace"]["missing_candidates"])
+    assert "completedLoadMissing" not in json.dumps(report)

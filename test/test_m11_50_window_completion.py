@@ -1,5 +1,7 @@
 """M11-50: deterministic window scroll / focus / UI metadata completion."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -161,22 +163,22 @@ def test_client_information_aliases_navigator():
 def test_scroll_and_status_reads_are_access_traced():
     with iv8.Page() as page:
         page.load(HTML, BASE)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             "[scrollX, scrollY, pageXOffset, pageYOffset].join('|')",
             name="probe.js"
         ) == "0|0|0|0"
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [event["member"] for event in events] == [
             "scrollX", "scrollY", "pageXOffset", "pageYOffset"]
         assert all(event["object_type"] == "window" for event in events)
         assert all(event["operation"] == "get" for event in events)
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             "window.status = 'ready'; window.status;", name="probe.js"
         ) == "ready"
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["member"], event["operation"])
                 for event in events] == [("window", "get"),
                                          ("status", "set"),

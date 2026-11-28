@@ -1,5 +1,10 @@
 # Readable host-access trace
 
+> Interface update (`2026-11-28`): manual Page trace control/read/report APIs
+> are removed at HEAD. This document preserves historical evidence and native
+> capture/format internals; use `Page.load(mode="debug" / "prod")` and
+> `docs/mode_only_logging.md` for the current public logging contract.
+
 Scope approved by the log-readability request: `2026-11-04`.
 Status: **VERIFIED on real V8 — Linux x64, Windows x64, macOS arm64
 (`2026-11-04`)**. Baseline: `0cff79a` (PR #6).

@@ -1,5 +1,7 @@
 """Native BOM-04 Navigator methods, ClearKey EME, and DOMException pinned to Chrome fixtures."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -538,7 +540,7 @@ def test_access_tracing_and_watch_apis_cover_bom04_methods_and_eme(page):
         "MediaKeys.createSession",
         "window.DOMException",
     ])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval(
         """
         navigator.canShare({text: 'hello'});
@@ -583,7 +585,7 @@ def test_access_tracing_and_watch_apis_cover_bom04_methods_and_eme(page):
         "window.DOMException",
     ):
         assert expected_api in hits, expected_api
-    trace_events = page.read_access_trace(clear=True)["events"]
+    trace_events = read_debug_capture(page, clear=True)["events"]
     calls = [
         (e["label"], e["member"], e["outcome"])
         for e in trace_events

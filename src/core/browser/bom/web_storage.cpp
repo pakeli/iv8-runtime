@@ -57,6 +57,7 @@ StorageStore* traced_storage_receiver(
             if (operation == AccessOperation::kCall) {
                 completion.argument_count = static_cast<std::uint64_t>(info.Length());
                 completion.argument_summaries = access_argument_summaries(isolate, info);
+                completion.argument_types = access_argument_types(info);
             }
             if (receiver_error.HasCaught()) {
                 completion.outcome = "threw";
@@ -215,6 +216,7 @@ void storage_length_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
         AccessCompletion completion;
         completion.outcome = "returned";
         completion.value_summary = access_value_summary(isolate, result);
+        completion.value_type = access_host_type(result);
         access_trace_from_isolate(isolate)->complete(seq, std::move(completion));
     }
     info.GetReturnValue().Set(result);

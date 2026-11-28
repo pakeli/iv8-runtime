@@ -1,5 +1,10 @@
 # 宿主对象访问追踪执行方案
 
+> Interface update (`2026-11-28`): manual Page trace control/read/report APIs
+> are removed at HEAD. This document preserves historical evidence and native
+> capture/format internals; use `Page.load(mode="debug" / "prod")` and
+> `docs/mode_only_logging.md` for the current public logging contract.
+
 日期：2026-10-30
 
 状态：**步骤 1–4、步骤 5 的 performance/crypto/Storage 方法调用组、window metadata 读取组、nested connection/orientation + performance.timeOrigin 组、静态 visualViewport 组、navigator.storage 管理器组，以及 navigator.permissions + PermissionStatus 组、matchMedia 结果对象组、legacy navigator 元数据组，以及 window parent/top/frames/opener 别名组已实现并在真实 V8 Linux + Windows 上验证（`2026-10-30`，commit `b936307`）。** 步骤 5 计划内的对象组已全部完成；普通 `onchange`/数组元素/直接返回值/全局绑定读取等明确不在步骤 5 承诺内，步骤 6–7 尚未实现。 基于 `ee68790`（M11-41..45）开始。本文不分配新的已批准里程碑编号，也不改变现有 API 合同。当前边界和验证记录见 `docs/host_access_trace.md`。

@@ -1,5 +1,7 @@
 """Native StorageManager and bounded in-memory filesystem conformance."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import gc
 import hashlib
 import json
@@ -150,9 +152,9 @@ def test_storage_watch_and_access_trace_preserve_host_identity():
     with iv8.Page() as page:
         page.eval("globalThis.manager=navigator.storage")
         page.watch_apis(["navigator.storage.getDirectory"])
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert evaluate_async(page, "{const a=await manager.getDirectory();const b=await manager.getDirectory();return [a===b,await a.isSameEntry(b)];}") == [False, True]
-        records = page.read_access_trace()["events"]
+        records = read_debug_capture(page)["events"]
         calls = [r for r in records if r["operation"] == "call" and r["member"] == "getDirectory"]
         assert len(calls) == 2
         assert len({r["object_id"] for r in calls}) == 1

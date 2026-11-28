@@ -1,5 +1,7 @@
 """Legacy Window root entry reads, preserving existing object semantics."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -28,7 +30,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def root_reads(records, name):
@@ -39,10 +41,10 @@ def root_reads(records, name):
 @pytest.mark.parametrize("name", ROOTS)
 def test_each_root_read_is_completed_and_remains_readable_after_stop(page, name):
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     handle = page.eval("window[" + json.dumps(name) + "]", name=name + "-entry.js")
     assert isinstance(handle, iv8.JSValue) and handle.context_alive
-    page.stop_access_trace()
+    end_debug_capture(page)
     recorded = events(page)
     assert [(record["object_type"], record["label"], record["member"], record["operation"]) for record in recorded] == [
         ("window", "window", "window", "get"), ("window", "window", name, "get"),
@@ -52,7 +54,7 @@ def test_each_root_read_is_completed_and_remains_readable_after_stop(page, name)
     assert record["outcome"] == "returned"
     assert record["value_summary"] in {"host_object", "object"}
     assert record["source_kind"] == "eval" and record["resource_name"] == name + "-entry.js"
-    text = page.read_access_trace(clear=False, format="text")
+    text = read_debug_capture(page, clear=False, format="text")
     lines = text.splitlines()
     assert len(lines) == 2
     assert lines[0].startswith("GET window.window -> ")
@@ -76,9 +78,9 @@ def test_root_and_child_accesses_keep_distinct_native_categories(page):
         ("sessionStorage", "sessionStorage.length", "storage", "length", "get"),
         ("visualViewport", "visualViewport.width", "visual_viewport", "width", "get"),
     ]
-    page.start_access_trace()
+    begin_debug_capture(page)
     for root, expression, category, member, operation in cases:
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         page.eval(expression, name="root-child.js")
         recorded = events(page)
         parent, = root_reads(recorded, root)
@@ -93,7 +95,7 @@ def test_root_and_child_accesses_keep_distinct_native_categories(page):
 
 def test_scheduler_root_tracing_preserves_existing_javascript_task_facade(page):
     page.watch_apis(["window.scheduler"])
-    page.start_access_trace(object_types=["window"])
+    begin_debug_capture(page, select_types=["window"])
     assert page.eval("""(() => {
         const promise=scheduler.postTask(()=>7);
         promise.then(value=>{globalThis.schedulerResult=value;});
@@ -141,19 +143,19 @@ def test_descriptors_readonly_flags_and_root_identities_are_preserved(page):
             "source": "function " + kind + " location() { [native code] }", "prototype": False,
         }
     page.watch_apis(["window." + name for name in ROOTS])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(snapshot)) == before
     assert page.eval(names + ".every((name,index)=>window[name]===originalRootValues[index])")
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert json.loads(page.eval(snapshot)) == before
     assert page.eval(names + ".every((name,index)=>window[name]===originalRootValues[index])")
     assert page.read_watch_api_hits() == []
 
 
 def test_readonly_roots_reject_writes_without_fake_set_events(page):
-    page.start_access_trace()
+    begin_debug_capture(page)
     for name in sorted(READONLY_DATA_ROOTS | {"crypto"}):
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         assert page.eval("""(() => {
             const name=""" + json.dumps(name) + """, original=window[name];
             window[name]=null;
@@ -166,7 +168,7 @@ def test_readonly_roots_reject_writes_without_fake_set_events(page):
 
 def test_location_assignment_records_user_set_without_native_forwarding_with_one_conversion(page):
     page.watch_apis(["window.location", "location.href"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const original=window.location;let conversions=0;
         window.location={toString(){conversions++;return 'next?q=2#section';}};
@@ -186,7 +188,7 @@ def test_location_assignment_records_user_set_without_native_forwarding_with_one
 
     # The forwarded href assignment above belongs to the implementation. A
     # direct user href write must still record its own set and conversion.
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const original=location;let conversions=0;
         original.href={toString(){conversions++;return 'href-next';}};
@@ -209,7 +211,7 @@ def test_location_throw_preserves_identity_and_failed_user_set_completion(page):
         ("window.location", "window", "location"),
         ("location.href", "location", "href"),
     ):
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("""(() => {
             const sentinel=Error('location coercion sentinel');let conversions=0,caught=false;
             try {""" + target + """={toString(){conversions++;throw sentinel;}};}
@@ -229,16 +231,16 @@ def test_location_throw_preserves_identity_and_failed_user_set_completion(page):
         assert page.read_navigation_requests()["requests"] == []
 
 
-def test_root_filters_and_stop_do_not_turn_property_reads_into_watch_hits(page):
+def test_root_selected_emissions_and_stop_do_not_turn_property_reads_into_watch_hits(page):
     page.watch_apis(["window.history", "window.navigator"])
-    page.start_access_trace(object_types=["window"])
+    begin_debug_capture(page, select_types=["window"])
     page.eval("history.length;navigator.userAgent")
     assert [(record["member"], record["operation"]) for record in events(page)] == [("history", "get"), ("navigator", "get")]
-    page.start_access_trace(object_types=["history", "navigator"])
+    begin_debug_capture(page, select_types=["history", "navigator"])
     page.eval("history.length;navigator.userAgent")
     before = events(page)
     assert [(record["object_type"], record["member"]) for record in before] == [("history", "length"), ("navigator", "userAgent")]
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.eval("history.length;navigator.userAgent")
     assert events(page) == before
     assert page.read_watch_api_hits() == []
@@ -246,14 +248,14 @@ def test_root_filters_and_stop_do_not_turn_property_reads_into_watch_hits(page):
 
 def test_root_configuration_survives_reload_and_is_independent_between_pages(page):
     page.watch_apis(["window." + name for name in ROOTS])
-    page.start_access_trace(object_types=["window"])
+    begin_debug_capture(page, select_types=["window"])
     page.eval("navigator", name="first-root.js")
     first, = root_reads(events(page), "navigator")
     with iv8.Page() as other:
         other.eval("navigator;history;location")
-        assert other.read_access_trace()["events"] == [] and other.read_watch_api_hits() == []
+        assert read_debug_capture(other)["events"] == [] and other.read_watch_api_hits() == []
     page.load(HTML, BASE)
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     page.eval("navigator", name="second-root.js")
     second, = root_reads(events(page), "navigator")
     assert second["generation"] == first["generation"] + 1

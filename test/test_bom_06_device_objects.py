@@ -1,5 +1,7 @@
 """Native BOM-06 Navigator device, WebXR, WebGPU, and Presentation objects pinned to Chrome."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -262,7 +264,7 @@ def test_bom06_events_tracing_watch_apis_and_reload_lifecycle(page):
         "navigator.gpu.requestAdapter",
         "PresentationRequest.start",
     ])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval(
         """
         let fired = 0;
@@ -295,7 +297,7 @@ def test_bom06_events_tracing_watch_apis_and_reload_lifecycle(page):
         "PresentationRequest.start",
     ):
         assert expected in hits, expected
-    trace_events = page.read_access_trace(clear=True)["events"]
+    trace_events = read_debug_capture(page, clear=True)["events"]
     gets = [(e["label"], e["member"]) for e in trace_events if e["operation"] == "get"]
     assert ("navigator", "gpu") in gets
     assert ("navigator", "usb") in gets
@@ -306,7 +308,7 @@ def test_bom06_events_tracing_watch_apis_and_reload_lifecycle(page):
     assert page.eval(json.dumps(list(MEMBERS)) + ".every(k => !(k in navigator))")
 
 
-def test_bom06_review_regressions_filter_members_xr_features_and_wgsl_iterator(page):
+def test_bom06_review_regressions_selection_members_xr_features_and_wgsl_iterator(page):
     page.eval(
         """
         globalThis.bom06Review = {};

@@ -1,5 +1,7 @@
 """Step 6a: value, argument, and return summaries for HostObject access."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -18,14 +20,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_getter_values_and_call_arguments_returns():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             [hostProbe.answer, hostProbe.label, hostProbe.echo('hi'),
@@ -56,7 +58,7 @@ def test_getter_values_and_call_arguments_returns():
 def test_primitive_object_and_special_value_summaries():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             """
             hostProbe.echo(undefined);
@@ -93,7 +95,7 @@ def test_primitive_object_and_special_value_summaries():
 def test_setter_value_and_read_back_summaries():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "document.body.textContent = 'hello';"
             "document.body.className = 'x';",
@@ -126,7 +128,7 @@ def test_setter_value_and_read_back_summaries():
 def test_all_arguments_and_full_string_values_are_captured():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         long_value = "a" * 100
         page.eval(f"hostProbe.echo('{long_value}');", name="probe.js")
         page.eval(
@@ -145,7 +147,7 @@ def test_all_arguments_and_full_string_values_are_captured():
             "number:5", "number:6", "number:7", "number:8", "number:9", "number:10",
         ]
         assert events[1]["return_summary"] == "number:1"
-        assert page.read_access_trace(clear=False)["coverage"]["string_capture"] == "full"
+        assert read_debug_capture(page, clear=False)["coverage"]["string_capture"] == "full"
 
 
 @on_only
@@ -159,7 +161,7 @@ def test_late_arguments_are_summarized_without_proxy_or_error_getters():
             globalThis.summary_error=Error('argument');
             for(const name of ['name','message','stack'])Object.defineProperty(summary_error,name,
                 {get:trap,configurable:true});""")
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval("hostProbe.echo('first',1,2,3,4,5,6,7,8,summary_proxy,summary_error)") == "first"
         record, = _events(page)
         assert record["argument_count"] == 11
@@ -177,9 +179,9 @@ def test_script_bootstrap_bridge_keeps_full_strings_and_every_argument(payload):
         _load(page)
         page.eval("""globalThis.post_alias=postMessage;globalThis.bridge_reads=0;
             globalThis.bridge_poison=new Proxy({},{get(){bridge_reads++;throw Error('must not inspect');}});""")
-        page.start_access_trace(max_events=1)
+        begin_debug_capture(page)
         assert page.eval("post_alias(" + json.dumps(payload) + ",'*',null,3,4,5,6,7,8,9,10,bridge_poison)") is iv8.JSUndefined
-        report = page.read_access_trace(clear=False)
+        report = read_debug_capture(page, clear=False)
         record, = report["events"]
         assert (record["label"], record["member"], record["operation"]) == ("window", "postMessage", "call")
         assert record["argument_count"] == len(record["argument_summaries"]) == 12
@@ -188,7 +190,7 @@ def test_script_bootstrap_bridge_keeps_full_strings_and_every_argument(payload):
         assert record["argument_summaries"][0].startswith("string:" + str(len(payload.encode("utf-8"))) + ":")
         assert record["outcome"] == "returned" and record["return_summary"] == "undefined"
         assert report["coverage"]["string_capture"] == "full" and report["dropped_events"] == 0
-        output = page.read_access_trace(clear=False, format="text")
+        output = read_debug_capture(page, clear=False, format="text")
         rendered_arguments = output[len("CALL window.postMessage("):]
         encoded, end = json.JSONDecoder().raw_decode(rendered_arguments)
         assert encoded == payload
@@ -201,7 +203,7 @@ def test_script_bootstrap_bridge_keeps_full_strings_and_every_argument(payload):
 def test_thrown_call_and_nested_completion_stay_attached_to_the_event():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval(
                 "hostProbe.add({valueOf() { throw new Error('boom'); }}, 1);",
@@ -217,7 +219,7 @@ def test_thrown_call_and_nested_completion_stay_attached_to_the_event():
         assert add["exception_stack"]
         assert "return_summary" not in add
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             "hostProbe.add({valueOf() { hostProbe.label; return 1; }}, 2);",
             name="probe.js"
@@ -238,7 +240,7 @@ def test_thrown_call_and_nested_completion_stay_attached_to_the_event():
 def test_native_callbacks_have_summaries_and_probes_do_not():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval("performance.now; performance.now(); navigator.notThere;", name="probe.js")
         events = _events(page)
         assert [(event["object_type"], event["member"], event["operation"])
@@ -258,15 +260,15 @@ def test_native_callbacks_have_summaries_and_probes_do_not():
         assert performance["return_summary"].startswith("number:")
         assert "outcome" not in probe
         assert "value_summary" not in probe
-        coverage = page.read_access_trace(clear=False)["coverage"]
-        assert "summaries" in coverage
+        coverage = read_debug_capture(page, clear=False)["coverage"]
+        assert coverage["string_capture"] == "full"
 
 
 @on_only
 def test_native_getters_have_value_summaries():
     with iv8.Page(environment={"innerWidth": 800, "innerHeight": 600}) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "localStorage.length; performance.timeOrigin; window.innerWidth;",
             name="getters.js"
@@ -293,7 +295,7 @@ def test_native_getters_have_value_summaries():
 def test_native_callback_exception_metadata_is_safe_and_attached():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("crypto.getRandomValues([]);", name="throw.js")
         events = _events(page)

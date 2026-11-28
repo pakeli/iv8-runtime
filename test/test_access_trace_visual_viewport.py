@@ -1,5 +1,7 @@
 """Step 5d: access trace for the static visualViewport HostObject."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -17,14 +19,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_visual_viewport_reads_are_traced():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             [visualViewport.width, visualViewport.height,
@@ -63,7 +65,7 @@ def test_visual_viewport_method_calls_and_writable_handlers():
     with iv8.Page(environment=ENV) as page:
         _load(page)
         page.eval("globalThis.viewport_resize_event = new Event('resize');")
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             (() => {
@@ -106,7 +108,7 @@ def test_visual_viewport_method_calls_and_writable_handlers():
 def test_visual_viewport_read_only_and_missing_probe_behavior():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             visualViewport.width = 1;
@@ -133,7 +135,7 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
 
         # BOM-01 moves the static values/handlers onto their native defining
         # interface and shares EventTarget methods, retaining read-only values.
-        page.start_access_trace()
+        begin_debug_capture(page)
         descriptor = page.eval(
             """
             (() => {
@@ -162,7 +164,7 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
         assert descriptor == ("1024|function|true|true|true|function|function|true|true|"
                               "function|true|true|true|true|true|true")
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         with pytest.raises(iv8.JSError):
             page.eval("'use strict'; visualViewport.width = 1;",
                       name="probe.js")
@@ -171,10 +173,10 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
 
 
 @on_only
-def test_visual_viewport_filter_and_generation():
+def test_visual_viewport_selection_and_generation():
     with iv8.Page(environment=ENV) as page:
         _load(page)
-        page.start_access_trace(object_types=["visual_viewport"])
+        begin_debug_capture(page, select_types=["visual_viewport"])
         page.eval("visualViewport.width; navigator.userAgent;",
                   name="probe.js")
         events = _events(page)

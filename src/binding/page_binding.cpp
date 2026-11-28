@@ -152,13 +152,10 @@ void register_page(py::module_& module) {
         .def("watch_object_keys", &iv8::PageState::watch_object_keys,
              py::arg("enabled"), py::arg("break_on_hit"))
         .def("read_object_keys_hits", &iv8::PageState::read_object_keys_hits)
-        // Host access trace (public surface is Page.start_access_trace /
-        // stop_access_trace / read_access_trace; validation in the facade).
-        .def("start_access_trace", &iv8::PageState::start_access_trace,
-             py::arg("max_events"), py::arg("object_types"))
-        .def("stop_access_trace", &iv8::PageState::stop_access_trace)
-        .def("read_access_trace", &iv8::PageState::read_access_trace,
-             py::arg("clear"))
+        // Private transport for mode-controlled logging in the Page facade.
+        .def("_set_debug_logging", &iv8::PageState::set_debug_logging,
+             py::arg("enabled"))
+        .def("_drain_debug_log", &iv8::PageState::drain_debug_log)
         .def("read_navigation_requests", &iv8::PageState::read_navigation_requests,
              py::arg("clear"))
         .def("capture_async_errors", &iv8::PageState::capture_async_errors,

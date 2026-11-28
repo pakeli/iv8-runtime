@@ -1,5 +1,7 @@
 """Step 5c: nested connection/orientation objects and performance.timeOrigin."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -16,14 +18,14 @@ def _load(page):
 
 
 def _events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 @on_only
 def test_nested_connection_orientation_and_time_origin_reads():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval(
             """
             [navigator.connection.effectiveType,
@@ -75,7 +77,7 @@ def test_nested_connection_orientation_and_time_origin_reads():
 def test_connection_identity_is_stable_across_host_wrappers():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "navigator.connection.effectiveType;"
             "navigator.connection.effectiveType;",
@@ -90,10 +92,10 @@ def test_connection_identity_is_stable_across_host_wrappers():
 
 
 @on_only
-def test_nested_missing_probes_and_filter():
+def test_nested_missing_probes_and_selection():
     with iv8.Page() as page:
         _load(page)
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             "navigator.connection.missing; screen.orientation.missing;",
             name="probe.js")
@@ -107,7 +109,7 @@ def test_nested_missing_probes_and_filter():
             ("orientation", "missing", "missing"),
         ]
 
-        page.start_access_trace(object_types=["orientation"])
+        begin_debug_capture(page, select_types=["orientation"])
         page.eval("navigator.connection.effectiveType;"
                   "screen.orientation.type; performance.timeOrigin;",
                   name="probe.js")

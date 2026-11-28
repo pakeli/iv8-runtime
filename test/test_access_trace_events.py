@@ -1,5 +1,7 @@
 """Event API entries and Window identities remain observable across aliases."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -18,14 +20,14 @@ def page():
 
 
 def records(page, label, member, operation):
-    return [event for event in page.read_access_trace(clear=False)["events"]
+    return [event for event in read_debug_capture(page, clear=False)["events"]
             if event["label"] == label and event["member"] == member and event["operation"] == operation]
 
 
 def test_all_window_entry_paths_use_the_same_identity(page):
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("window;self;top;parent;frames;opener;name;status;innerWidth;history;location;navigator;namedElement")
-    events = page.read_access_trace()["events"]
+    events = read_debug_capture(page)["events"]
     assert {event["member"] for event in events} == {
         "window", "self", "top", "parent", "frames", "opener", "name", "status",
         "innerWidth", "history", "location", "navigator", "namedElement"}
@@ -35,21 +37,21 @@ def test_all_window_entry_paths_use_the_same_identity(page):
 
 def test_window_event_handler_reads_and_writes_have_property_completion(page):
     page.eval("globalThis.listener=function(){}")
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("onload=listener;onload===listener")
     assert page.eval("onload=7;onload===null")
     events = records(page, "window", "onload", "set")
     assert [event["value_summary"] for event in events] == ["function", "number:7"]
     assert all(event["outcome"] == "returned" for event in events)
     assert [event["value_summary"] for event in records(page, "window", "onload", "get")] == ["function", "null"]
-    assert len({event["object_id"] for event in page.read_access_trace()["events"]}) == 1
+    assert len({event["object_id"] for event in read_debug_capture(page)["events"]}) == 1
 
 
 @pytest.mark.parametrize("constructor", ["Event", "UIEvent", "CustomEvent", "MouseEvent", "KeyboardEvent", "FocusEvent", "MessageEvent"])
 def test_cached_event_constructors_and_instance_fields_are_recorded(page, constructor):
     page.eval("globalThis.CachedEvent=" + constructor)
     page.watch_apis(["window." + constructor])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("globalThis.eventValue=new CachedEvent('probe');eventValue.type") == "probe"
     call, = records(page, "window", constructor, "call")
     assert call["outcome"] == "returned" and call["return_summary"] == "object"
@@ -62,7 +64,7 @@ def test_cached_event_constructors_and_instance_fields_are_recorded(page, constr
 def test_event_methods_properties_and_readonly_constants_are_recorded(page):
     page.eval("globalThis.eventValue=new Event('probe',{cancelable:true})")
     page.watch_apis(["Event.preventDefault", "Event.composedPath"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("eventValue.preventDefault();eventValue.returnValue=false;eventValue.defaultPrevented")
     page.eval("eventValue.composedPath();Event.AT_TARGET;eventValue.CAPTURING_PHASE")
     call, = records(page, "Event", "preventDefault", "call")
@@ -77,7 +79,7 @@ def test_event_methods_properties_and_readonly_constants_are_recorded(page):
 @pytest.mark.parametrize("tracing", [False, True])
 def test_event_constructor_preserves_inherited_setter_exception(page, tracing):
     if tracing:
-        page.start_access_trace()
+        begin_debug_capture(page)
     result = json.loads(page.eval("""JSON.stringify((()=>{
         const sentinel=Error('event field sentinel'),effects=[];
         class ThrowingEvent extends Event {
@@ -98,7 +100,7 @@ def test_idle_deadline_fields_references_and_cached_calls_are_recorded(page):
     page.eval("requestIdleCallback(value=>{globalThis.deadline=value;globalThis.remaining=value.timeRemaining;})")
     page.run_idle_callbacks()
     page.watch_apis(["IdleDeadline.timeRemaining"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("deadline.didTimeout===false && deadline.timeRemaining===remaining && remaining.call(deadline)===50")
     timeout, = records(page, "IdleDeadline", "didTimeout", "get")
     reference, = records(page, "IdleDeadline", "timeRemaining", "get")

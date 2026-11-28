@@ -1,5 +1,7 @@
 """Actual get/call records for the older native Window operation families."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -64,7 +66,7 @@ def page():
 
 
 def events(page):
-    return page.read_access_trace(clear=False)["events"]
+    return read_debug_capture(page, clear=False)["events"]
 
 
 def calls(page, member):
@@ -75,9 +77,9 @@ def calls(page, member):
 def test_each_old_function_reference_read_is_observable_without_calling_it(page):
     assert len(set(NAMES)) == len(NAMES) == 27
     page.watch_apis(["window." + name for name in NAMES])
-    page.start_access_trace()
+    begin_debug_capture(page)
     for name in NAMES:
-        page.read_access_trace(clear=True)
+        read_debug_capture(page, clear=True)
         value = page.eval("window[" + json.dumps(name) + "]", name="old-window-read.js")
         assert isinstance(value, iv8.JSValue) and value.context_alive
         recorded = [event for event in events(page) if event["object_type"] == "window" and event["label"] == "window"
@@ -95,7 +97,7 @@ def test_each_old_callback_has_one_completed_call_and_preserves_behavior(page, n
     if name in SETUP:
         page.eval(SETUP[name])
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("""globalThis.oldCallResult=(""" + expression + """);
         if(oldCallResult instanceof Promise)oldCallResult.catch(error=>{globalThis.oldCallRejection=error.name;});""",
               name="old-window-call.js")
@@ -132,7 +134,7 @@ def test_each_old_callback_has_one_completed_call_and_preserves_behavior(page, n
         page.run_jobs()
         assert page.eval("oldCallRejection") == "NotSupportedError"
         assert calls(page, name) == [before]
-    page.stop_access_trace()
+    end_debug_capture(page)
     if name == "setInterval":
         page.eval("clearInterval(oldCallResult)")
 
@@ -145,7 +147,7 @@ def test_each_old_callback_has_one_completed_call_and_preserves_behavior(page, n
 ])
 def test_old_callback_errors_are_recorded_without_being_swallowed(page, name, expression, count):
     page.watch_apis(["window." + name])
-    page.start_access_trace()
+    begin_debug_capture(page)
     with pytest.raises(iv8.JSError) as error:
         page.eval(expression, name="old-window-error.js")
     assert error.value.name == "TypeError"
@@ -162,7 +164,7 @@ def test_old_callback_errors_are_recorded_without_being_swallowed(page, name, ex
 def test_new_records_do_not_repeat_conversion_or_clone_getters(page, tracing):
     page.watch_apis(["window.btoa", "window.structuredClone", "window.alert", "window.atob"])
     if tracing:
-        page.start_access_trace()
+        begin_debug_capture(page)
     assert page.eval("""(() => {
         let conversions=0;
         const encoded=btoa({toString(){conversions++;return 'abc';}});
@@ -185,7 +187,7 @@ def test_new_records_do_not_repeat_conversion_or_clone_getters(page, tracing):
 
 def test_fetch_missing_input_remains_a_rejected_promise_not_a_sync_throw(page):
     page.watch_apis(["window.fetch"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const result=fetch();result.catch(error=>{globalThis.missingFetchError=error.name;});
         return result instanceof Promise;
@@ -211,10 +213,10 @@ def test_recording_toggles_preserve_function_descriptors_and_identities(page):
     before = json.loads(page.eval(shape))
     assert all(value["data"] for value in before.values())
     page.watch_apis(["window." + name for name in NAMES])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert json.loads(page.eval(shape)) == before
     assert page.eval(names + ".every((name,index)=>window[name]===oldFunctions[index])")
-    page.stop_access_trace()
+    end_debug_capture(page)
     page.watch_apis([])
     assert json.loads(page.eval(shape)) == before
     assert page.eval(names + ".every((name,index)=>window[name]===oldFunctions[index])")

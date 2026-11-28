@@ -25,6 +25,8 @@ MAX_ASSET_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_STEPS = 100
 MAX_CHECKS = 100
+MAX_DIAGNOSTIC_EVENTS = 10000
+MAX_MISSING_GROUPS = 100
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}\Z")
 DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 ERROR_NAMES = {"Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError",
@@ -264,6 +266,68 @@ def _same_json(actual, expected):
         _same_json(actual[key], value) for key, value in expected.items())
 
 
+class _ScenarioDebugLog:
+    """Bounded, already-redacted aggregation of mode's execution-boundary logs.
+
+    This belongs to the offline tool, not to the public Page API. Raw arguments,
+    values, source names and errors are never retained here or printed.
+    """
+
+    def __init__(self):
+        self.collecting = True
+        self.event_count = 0
+        self.native_dropped_events = 0
+        self.aggregation_dropped_events = 0
+        self.capture_failures = 0
+        self.by_operation = {}
+        self.coverage = {}
+        self.missing = {}
+
+    def consume(self, chunk):
+        if not self.collecting:
+            return
+        self.coverage = dict(chunk.get("coverage", {}))
+        self.native_dropped_events += chunk.get("dropped_events", 0)
+        events = chunk["events"]
+        available = MAX_DIAGNOSTIC_EVENTS - self.event_count
+        self.aggregation_dropped_events += max(0, len(events) - available)
+        for event in events[:available]:
+            self.event_count += 1
+            operation = event["operation"]
+            self.by_operation[operation] = self.by_operation.get(operation, 0) + 1
+            if operation != "get_probe" or event.get("resolution") != "missing":
+                continue
+            member_hash = _hash_bytes(event["member"].encode())
+            key = (event.get("generation", chunk.get("generation")),
+                   event["object_type"], _hash_bytes(event["label"].encode()),
+                   event["object_id"], member_hash)
+            candidate = self.missing.get(key)
+            if candidate is None:
+                candidate = {"object_type": event["object_type"],
+                             "member_sha256": member_hash, "count": 0}
+                self.missing[key] = candidate
+            candidate["count"] += 1
+
+    def capture_failed(self):
+        if self.collecting:
+            self.capture_failures += 1
+
+    def snapshot(self):
+        result = {"event_count": self.event_count,
+                  "dropped_events": self.native_dropped_events + self.aggregation_dropped_events,
+                  "native_dropped_events": self.native_dropped_events,
+                  "aggregation_dropped_events": self.aggregation_dropped_events,
+                  "by_operation": dict(self.by_operation),
+                  "coverage": dict(self.coverage),
+                  "missing_candidates_total": len(self.missing),
+                  "missing_candidates_truncated": len(self.missing) > MAX_MISSING_GROUPS,
+                  "missing_candidates": [dict(item) for item in
+                      list(self.missing.values())[:MAX_MISSING_GROUPS]]}
+        if self.capture_failures:
+            result["capture_failures"] = self.capture_failures
+        return result
+
+
 def _run_worker(manifest_path, save_progress=None):
     result = _empty_result()
     try:
@@ -306,10 +370,23 @@ def _run_worker(manifest_path, save_progress=None):
     execution["status"] = "passed"
     known_resources = {url: f"<resource:{index}>" for index, url in enumerate(sources)}
     known_resources[manifest["base_url"]] = "<html>"
+    debug_log = _ScenarioDebugLog()
+
+    class ScenarioPage(iv8.Page):
+        def _emit_debug_trace(self):
+            # The mode path still owns enable/drain timing. This tool replaces
+            # stdout delivery with redacted aggregation, without parsing text or
+            # restoring the removed manual trace APIs.
+            try:
+                debug_log.consume(self._native._drain_debug_log())
+            except Exception:
+                # A diagnostic failure must not replace the script's result or
+                # original exception, nor print potentially private details.
+                debug_log.capture_failed()
+
     try:
-        with iv8.Page(environment=manifest.get("environment")) as page:
+        with ScenarioPage(environment=manifest.get("environment")) as page:
             page.capture_async_errors(True)
-            page.start_access_trace(max_events=10000)
 
             def checkpoint(phase, action, bounded=False):
                 synchronous = None
@@ -333,11 +410,13 @@ def _run_worker(manifest_path, save_progress=None):
                     execution["status"] = "failed"
                 elif not record["complete"]:
                     execution["status"] = "incomplete"
+                result["trace"] = debug_log.snapshot()
                 if save_progress is not None:
                     save_progress(result)
                 return execution["status"] == "passed"
 
-            proceed = checkpoint("load", lambda: page.load(html, manifest["base_url"], resources=sources))
+            proceed = checkpoint("load", lambda: page.load(
+                html, manifest["base_url"], resources=sources, mode="debug"))
             for index, step in enumerate(manifest.get("steps", [])):
                 if not proceed:
                     break
@@ -351,16 +430,8 @@ def _run_worker(manifest_path, save_progress=None):
                         "animation_frame": "run_animation_frame", "idle": "run_idle_callbacks", "tick": "tick"}[action])
                 proceed = checkpoint(f"step:{index}", callback, action in {"advance", "run_until_idle"})
             # Freeze execution evidence before assertions can execute more JS.
-            report = page.access_trace_report()
-            result["trace"] = {"event_count": report["events"]["count"],
-                "dropped_events": report["trace"]["dropped_events"],
-                "by_operation": report["events"]["by_operation"],
-                "coverage": report["coverage"],
-                "missing_candidates_total": len(report["missing_candidates"]),
-                "missing_candidates_truncated": len(report["missing_candidates"]) > 100,
-                "missing_candidates": [{"object_type": item["object_type"],
-                    "member_sha256": _hash_bytes(item["member"].encode()), "count": item["count"]}
-                    for item in report["missing_candidates"][:100]]}
+            debug_log.collecting = False
+            result["trace"] = debug_log.snapshot()
             navigation = page.read_navigation_requests(clear=False)
             result["navigation"] = {"count": len(navigation["requests"]),
                                      "dropped_requests": navigation["dropped_requests"]}

@@ -1,4 +1,6 @@
 """Regression checks for native callback shapes observed by the EPUB logger."""
+
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
 import json
 from pathlib import Path
 
@@ -36,7 +38,7 @@ def expected(name, length, prototype=False):
 def test_monitoring_preserves_builtin_shapes(mode, before_load):
     with iv8.Page() as page:
         def enable():
-            if mode in ('trace', 'all'): page.start_access_trace()
+            if mode in ('trace', 'all'): begin_debug_capture(page)
             if mode in ('get', 'all'): page.watch_reflect_get(True)
             if mode in ('has', 'all'): page.watch_reflect_has(True)
             if mode in ('ownkeys', 'all'): page.watch_reflect_ownkeys(True)
@@ -54,7 +56,7 @@ def test_monitoring_preserves_builtin_shapes(mode, before_load):
                     return error instanceof TypeError;
                 }}
             }})()''')
-        if mode in ('trace', 'all'): page.stop_access_trace()
+        if mode in ('trace', 'all'): end_debug_capture(page)
         if mode in ('get', 'all'): page.watch_reflect_get(False)
         if mode in ('has', 'all'): page.watch_reflect_has(False)
         if mode in ('ownkeys', 'all'): page.watch_reflect_ownkeys(False)
@@ -83,9 +85,9 @@ def set_monitors(page, enabled, order=('trace', 'get', 'has', 'ownkeys', 'keys')
     for channel in order:
         if channel == 'trace':
             if enabled:
-                page.start_access_trace()
+                begin_debug_capture(page)
             else:
-                page.stop_access_trace()
+                end_debug_capture(page)
         else:
             method = {
                 'get': page.watch_reflect_get,
@@ -263,7 +265,7 @@ def test_monitoring_bindings_coexist_with_history_named_forms_and_events(before_
         }
         for expression, name, length in EXPRESSIONS:
             assert shape(page, expression) == expected(name, length)
-        events = page.read_access_trace()['events']
+        events = read_debug_capture(page)['events']
         assert any(event['object_type'] == 'window' and event['member'] == 'bindingForm'
                    and event['operation'] == 'get' for event in events)
         assert any(event['object_type'] == 'history' and event['member'] == 'pushState'
@@ -276,7 +278,7 @@ def test_all_binding_shapes_match_current_chrome_capture(mode):
     with iv8.Page() as page:
         page.load('<html><body></body></html>', 'https://epub-bindings.test/')
         if mode == 'trace':
-            page.start_access_trace()
+            begin_debug_capture(page)
         elif mode == 'all':
             set_monitors(page, True)
         for expression, captured in reference['functions'].items():

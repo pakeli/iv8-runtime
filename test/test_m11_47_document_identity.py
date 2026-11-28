@@ -1,5 +1,7 @@
 """M11-47: writable document.title and Document identity aliases."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -126,7 +128,7 @@ def test_identity_descriptors_and_access_trace():
             """
         ) == f"T|function|true|true|{BASE}|undefined|true|true"
 
-        page.start_access_trace()
+        begin_debug_capture(page)
         page.eval(
             """
             document.title;
@@ -139,7 +141,7 @@ def test_identity_descriptors_and_access_trace():
             """,
             name="identity.js",
         )
-        events = page.read_access_trace()["events"]
+        events = read_debug_capture(page)["events"]
         assert [(event["object_type"], event["member"], event["operation"])
                 for event in events] == [
             ("window", "document", "get"),
@@ -163,4 +165,4 @@ def test_identity_descriptors_and_access_trace():
         location = page.eval("location")
         assert isinstance(location, iv8.JSValue) and location.context_alive
         assert [(event["object_type"], event["member"], event["operation"])
-                for event in page.read_access_trace()["events"]] == [("window", "location", "get")]
+                for event in read_debug_capture(page)["events"]] == [("window", "location", "get")]

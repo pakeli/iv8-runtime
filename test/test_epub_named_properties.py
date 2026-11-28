@@ -1,4 +1,6 @@
 """EPUB named-access regression within the existing four-control DOM slice."""
+
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
 import json
 from pathlib import Path
 
@@ -19,7 +21,7 @@ def evaluate(page, script):
 def test_form_control_names_override_inherited_properties(trace, tag):
     with iv8.Page() as page:
         if trace:
-            page.start_access_trace()
+            begin_debug_capture(page)
         page.load(HTML, BASE)
         result = evaluate(page, '''
             const form = document.createElement('form');
@@ -136,9 +138,9 @@ def test_window_properties_prototype_matches_chrome_fixture():
 def test_window_named_lookup_is_traced():
     with iv8.Page() as page:
         page.load('<html><body><div id="epubNamed"></div></body></html>', BASE)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval('window.epubNamed === document.getElementById("epubNamed")')
-        events = page.read_access_trace()['events']
+        events = read_debug_capture(page)['events']
         assert any(event['object_type'] == 'window' and event['member'] == 'epubNamed'
                    and event['operation'] == 'get' and event['outcome'] == 'returned'
                    for event in events)
@@ -221,7 +223,7 @@ def test_duplicate_named_controls_follow_nearest_form_owner():
 def test_history_and_named_properties_coexist_in_one_page(trace):
     with iv8.Page() as page:
         if trace:
-            page.start_access_trace()
+            begin_debug_capture(page)
         page.load(f'''<html><body>
             <form id="epubHistoryForm" action="{BASE}submit"><input name="action" id="epubAction"></form>
             <div id="history"></div>
@@ -254,7 +256,7 @@ def test_history_and_named_properties_coexist_in_one_page(trace):
 def test_reload_resets_history_and_form_past_names_together(trace):
     with iv8.Page() as page:
         if trace:
-            page.start_access_trace()
+            begin_debug_capture(page)
         page.load('''<html><body>
             <form id="epubReloadForm"><input name="formerName"></form>
             <div id="oldWindowName"></div>
@@ -287,8 +289,8 @@ def test_reload_resets_history_and_form_past_names_together(trace):
 def test_independent_pages_isolate_history_and_named_ownership(trace):
     with iv8.Page() as first, iv8.Page() as second:
         if trace:
-            first.start_access_trace()
-            second.start_access_trace()
+            begin_debug_capture(first)
+            begin_debug_capture(second)
         first.load('''<html><body>
             <form id="sharedForm"><input name="firstControl"></form><div id="firstOnly"></div>
         </body></html>''', BASE)
@@ -320,22 +322,22 @@ def test_history_and_named_lookup_survive_access_trace_toggle():
         page.load('''<html><body>
             <form id="traceForm"><input name="action"></form>
         </body></html>''', BASE)
-        page.start_access_trace()
+        begin_debug_capture(page)
         assert page.eval('''window.traceForm === document.querySelector('form') &&
             window.traceForm.action === document.querySelector('input') && history.length === 1''')
-        before = page.read_access_trace(clear=False)['events']
+        before = read_debug_capture(page, clear=False)['events']
         assert before
-        page.stop_access_trace()
+        end_debug_capture(page)
         page.eval('''document.querySelector('form').id = 'renamedTraceForm';
             history.pushState({tracing:false}, '', '/untraced');''')
         assert page.eval('''window.traceForm === undefined &&
             window.renamedTraceForm.action === document.querySelector('input') &&
             history.state.tracing === false''')
-        assert page.read_access_trace(clear=False)['events'] == before
-        page.start_access_trace()
+        assert read_debug_capture(page, clear=False)['events'] == before
+        begin_debug_capture(page)
         assert page.eval('''window.renamedTraceForm === document.querySelector('form') &&
             history.state.tracing === false''')
-        events = page.read_access_trace()['events']
+        events = read_debug_capture(page)['events']
         assert any(event['object_type'] == 'window' and event['member'] == 'renamedTraceForm'
                    and event['operation'] == 'get' for event in events)
         assert any(event['object_type'] == 'history' and event['member'] == 'state'

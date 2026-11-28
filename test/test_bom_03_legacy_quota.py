@@ -1,5 +1,7 @@
 """Native legacy quota aliases and DOMError, pinned to offline Chrome fixtures."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import hashlib
 import json
 from pathlib import Path
@@ -224,14 +226,14 @@ def test_trace_watch_aliases_and_callback_reentry_without_internal_noise(page):
         globalThis.quotaMethod=quota.requestQuota;globalThis.cachedNavigator=navigator;""")
     paths = ["navigator.webkitTemporaryStorage.requestQuota", "navigator.webkitPersistentStorage.requestQuota"]
     page.watch_apis(paths)
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("quotaMethod.call(quota,17,()=>cachedNavigator.userAgent)", name="quota-user.js")
-    record, = page.read_access_trace(clear=False)["events"]
+    record, = read_debug_capture(page, clear=False)["events"]
     assert (record["label"], record["member"], record["operation"], record["outcome"], record["return_summary"]) == (
         "DeprecatedStorageQuota", "requestQuota", "call", "returned", "undefined")
     assert [hit["path"] for hit in page.read_watch_api_hits()] == paths
     assert page.tick()
-    records = page.read_access_trace()["events"]
+    records = read_debug_capture(page)["events"]
     assert [(record["member"], record["operation"]) for record in records] == [("requestQuota", "call"), ("userAgent", "get")]
 
 
@@ -240,10 +242,10 @@ def test_rejected_receiver_keeps_legacy_watch_and_canonical_failed_trace(page, m
     page.eval("globalThis.quotaMethod=navigator.webkitPersistentStorage[" + json.dumps(method) + "];")
     paths = [prefix + "." + method for prefix in ["DeprecatedStorageQuota", "navigator.webkitTemporaryStorage", "navigator.webkitPersistentStorage"]]
     page.watch_apis(paths)
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("(()=>{try{quotaMethod.call({},1)}catch(error){return error.name}})()") == "TypeError"
     assert [hit["path"] for hit in page.read_watch_api_hits()] == paths
-    record, = page.read_access_trace()["events"]
+    record, = read_debug_capture(page)["events"]
     assert (record["member"], record["operation"], record["outcome"], record["exception_name"]) == (
         method, "call", "threw", "TypeError")
 
@@ -252,10 +254,10 @@ def test_opaque_error_constructor_override_and_field_monitoring(page):
     page.load("<html></html>", URLS["opaque"])
     page.eval("""globalThis.NativeDOMError=DOMError;globalThis.quota=navigator.webkitTemporaryStorage;
         globalThis.observed=null;globalThis.DOMError=function(){throw Error('user constructor');};""")
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("quota.requestQuota(1,null,error=>{observed=[error instanceof NativeDOMError,error.name,error.message]})")
     assert evaluate(page, "return observed;") == [True, "AbortError", "The user aborted a request."]
-    records = page.read_access_trace()["events"]
+    records = read_debug_capture(page)["events"]
     assert [(record["label"], record["member"], record["operation"]) for record in records] == [
         ("DeprecatedStorageQuota", "requestQuota", "call"), ("DOMError", "name", "get"), ("DOMError", "message", "get")]
 
@@ -271,4 +273,4 @@ def test_debug_and_prod_modes(page, capsys):
     page.eval("navigator.webkitPersistentStorage.requestQuota(1,()=>{})")
     assert page.tick()
     assert capsys.readouterr().out == ""
-    assert page.read_access_trace()["events"] == []
+    assert read_debug_capture(page)["events"] == []

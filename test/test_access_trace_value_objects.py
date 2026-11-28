@@ -1,5 +1,7 @@
 """Native value-object monitoring preserves instance state and coercion paths."""
 
+from debug_log_capture import begin_debug_capture, read_debug_capture
+
 import json
 
 import pytest
@@ -32,7 +34,7 @@ def page():
 
 
 def events(page, **matches):
-    return [event for event in page.read_access_trace(clear=False)["events"]
+    return [event for event in read_debug_capture(page, clear=False)["events"]
             if all(event.get(key) == value for key, value in matches.items())]
 
 
@@ -42,7 +44,7 @@ def test_value_constructor_fields_and_calls_complete(page, constructor, expressi
     page.eval("globalThis.sourceBlob=new Blob(['abc'])")
     member = method.partition("(")[0]
     page.watch_apis(["window." + constructor, label + "." + member])
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("globalThis.valueObject=" + expression, name="value-construct.js")
     record, = events(page, object_type="window", member=constructor, operation="call")
     assert record["outcome"] == "returned" and record["return_summary"] == "object"
@@ -87,9 +89,9 @@ def test_native_instance_identity_matches_fields_and_calls_and_resets(page, labe
         return calls
 
     construct_pair()
-    page.start_access_trace(object_types=["host_object"])
+    begin_debug_capture(page, select_types=["host_object"])
     before = exercise_pair()
-    page.read_access_trace(clear=True)
+    read_debug_capture(page, clear=True)
     page.load(HTML, BASE)
     construct_pair()
     after = exercise_pair()
@@ -100,7 +102,7 @@ def test_native_instance_identity_matches_fields_and_calls_and_resets(page, labe
 @pytest.mark.parametrize("tracing", [False, True])
 def test_file_reader_inherited_setters_and_thrown_identity_are_preserved(page, tracing):
     if tracing:
-        page.start_access_trace()
+        begin_debug_capture(page)
     result = json.loads(page.eval("""JSON.stringify((()=>{
         const hits=[];
         class Reader extends FileReader {
@@ -139,7 +141,7 @@ def test_file_reader_inherited_setters_and_thrown_identity_are_preserved(page, t
 def test_native_constructor_and_method_errors_keep_single_coercion_and_exception(page):
     page.eval("globalThis.encoder=new TextEncoder();globalThis.coercions=0")
     page.watch_apis(["window.URL", "TextEncoder.encode"])
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(()=>{
         const sentinel=Error('value coercion sentinel');
         const value={toString(){coercions++;throw sentinel;}};
@@ -174,7 +176,7 @@ def test_file_reader_field_failure_stops_later_callbacks(page, tracing, mode):
             set(value){readerEffects.push('result');}});""")
     page.capture_async_errors()
     if tracing:
-        page.start_access_trace()
+        begin_debug_capture(page)
     if mode == "delivery":
         page.run_jobs()
         error, = page.read_async_errors()["errors"]

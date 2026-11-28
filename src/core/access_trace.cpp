@@ -39,31 +39,25 @@ const char* operation_name(AccessOperation operation) {
 
 }  // namespace
 
-void AccessTrace::start(
-    std::size_t max_events,
-    std::optional<std::vector<std::string>> object_types) {
+void AccessTrace::enable_debug() {
     std::lock_guard<std::mutex> lock(mutex_);
-    max_events_ = max_events;
+    max_events_ = static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max());
     dropped_events_ = 0;
     seq_ = 0;
     events_.clear();
-    filter_object_types_.reset();
-    if (object_types.has_value()) {
-        std::vector<std::string> deduped;
-        for (const std::string& type : *object_types) {
-            if (std::find(deduped.begin(), deduped.end(), type) == deduped.end()) {
-                deduped.push_back(type);
-            }
-        }
-        filter_object_types_ = std::move(deduped);
-    }
     current_resource_.clear();
     current_source_kind_ = "unknown";
     enabled_.store(true, std::memory_order_release);
 }
 
-void AccessTrace::stop() noexcept {
+void AccessTrace::disable_debug() noexcept {
     enabled_.store(false, std::memory_order_release);
+    try {
+        std::lock_guard<std::mutex> lock(mutex_);
+        events_.clear();
+        dropped_events_ = 0;
+    } catch (...) {
+    }
 }
 
 void AccessTrace::begin_generation(std::uint64_t generation) noexcept {
@@ -173,18 +167,6 @@ std::uint64_t AccessTrace::record(
         if (!enabled_.load(std::memory_order_relaxed)) {
             return 0;
         }
-        if (filter_object_types_.has_value()) {
-            bool allowed = false;
-            for (const std::string& type : *filter_object_types_) {
-                if (std::string_view(type) == object_type) {
-                    allowed = true;
-                    break;
-                }
-            }
-            if (!allowed) {
-                return 0;  // filtered events are not drops
-            }
-        }
         if (events_.size() >= max_events_) {
             ++dropped_events_;
             return 0;
@@ -270,10 +252,14 @@ void AccessTrace::complete(std::uint64_t seq,
             }
             it->outcome = std::move(completion.outcome);
             it->value_summary = std::move(completion.value_summary);
+            it->value_type = std::move(completion.value_type);
             it->argument_count = completion.argument_count;
             it->argument_summaries = std::move(completion.argument_summaries);
+            it->argument_types = std::move(completion.argument_types);
             it->return_summary = std::move(completion.return_summary);
+            it->return_type = std::move(completion.return_type);
             it->receiver_summary = std::move(completion.receiver_summary);
+            it->receiver_type = std::move(completion.receiver_type);
             it->receiver_label = std::move(completion.receiver_label);
             it->exception_name = std::move(completion.exception_name);
             it->exception_message = std::move(completion.exception_message);
@@ -286,21 +272,16 @@ void AccessTrace::complete(std::uint64_t seq,
     }
 }
 
-AccessSnapshot AccessTrace::snapshot(bool clear) {
+AccessSnapshot AccessTrace::drain() {
     std::lock_guard<std::mutex> lock(mutex_);
     AccessSnapshot snapshot;
     snapshot.enabled = enabled_.load(std::memory_order_acquire);
     snapshot.generation = generation_;
     snapshot.max_events = max_events_;
     snapshot.dropped_events = dropped_events_;
-    snapshot.filter_object_types = filter_object_types_;
-    if (clear) {
-        snapshot.events = std::move(events_);
-        events_.clear();
-        dropped_events_ = 0;
-    } else {
-        snapshot.events = events_;
-    }
+    snapshot.events = std::move(events_);
+    events_.clear();
+    dropped_events_ = 0;
     return snapshot;
 }
 
@@ -340,18 +321,6 @@ AccessTrace::SourceScope::~SourceScope() noexcept {
     } catch (...) {
         // Destructors must not throw during eval unwinding.
     }
-}
-
-const std::vector<std::string>& AccessTrace::supported_object_types() {
-    static const std::vector<std::string> types = {
-        "attr", "comment", "connection", "console", "crypto", "document",
-        "document_fragment", "dom_parser", "dom_string_list", "dom_string_map", "element", "history", "host_object", "host_probe",
-        "location", "media_query_list", "named_node_map", "navigator", "navigator_ua_data", "orientation",
-        "performance", "permission_status", "permissions", "screen",
-        "storage", "storage_manager", "text", "user_activation", "visual_viewport", "window", "window_shell",
-        "xml_http_request", "xml_http_request_upload",
-    };
-    return types;
 }
 
 const std::vector<std::string>& AccessTrace::not_covered() {

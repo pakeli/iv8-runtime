@@ -34,17 +34,6 @@ from .errors import JSContextBusyError, JSContextDisposedError, JSError
 
 __all__ = ["Page"]
 
-# Host access trace: the native object types that can emit events. Keep this in
-# sync with AccessTrace::supported_object_types().
-_ACCESS_TRACE_OBJECT_TYPES = (
-    "attr", "comment", "connection", "console", "crypto", "document",
-    "document_fragment", "dom_parser", "dom_string_list", "dom_string_map", "element", "history", "host_object", "host_probe", "location",
-    "media_query_list", "named_node_map", "navigator", "navigator_ua_data", "orientation", "performance",
-    "permission_status", "permissions", "screen", "storage", "storage_manager",
-    "text", "user_activation", "visual_viewport", "window", "window_shell",
-    "xml_http_request", "xml_http_request_upload",
-)
-
 # M11-1 host-environment baseline. This mapping is the SINGLE source of truth for
 # the default environment: the native layer holds no defaults of its own and always
 # receives a fully-resolved set of values from here. Every value is a fixed,
@@ -533,8 +522,8 @@ class Page:
         # M9-1 DevTools: lazily created by devtools_url() (None => never enabled,
         # so the Inspector + local server are never started; zero runtime impact).
         self._devtools = None
-        # Automatic tracing is opt-in through load(mode="debug"). A default
-        # page retains the existing manually controlled tracing behavior.
+        # API logs are controlled only by load(mode="debug" / "prod").
+        # A fresh Page starts with logging disabled.
         self._debug_trace = False
         # Keep native execution, mode changes and the subsequent trace drain in
         # one operation. Native execution alone releases its guard before the
@@ -556,7 +545,7 @@ class Page:
 
     def _emit_debug_trace(self) -> None:
         try:
-            report = self._native.read_access_trace(True)
+            report = self._native._drain_debug_log()
             text = format_access_trace(report)
             if text:
                 print(text, flush=True)
@@ -780,8 +769,8 @@ class Page:
         readable trace lines after load, eval and each event-loop pump, including
         failed scripts. Output consumes the trace buffer. ``mode="prod"`` stops
         and clears tracing and disables automatic output. ``mode=None`` (the
-        default) preserves current behavior, including debug across reloads and
-        the existing manual start/read workflow. A fresh page is not traced.
+        default) preserves the current mode, including debug across reloads.
+        A fresh page has logging disabled.
         Debug starts after native setup and before any user script; it uses
         ``sys.maxsize`` as the per-call capacity and drains between calls.
         Existing native monitoring coverage limits still apply.
@@ -871,10 +860,7 @@ class Page:
                 # Configure only after a successful native load. This leaves
                 # old trace state intact on a busy/disposed rejection and
                 # excludes native installation accesses from the new log.
-                self._native.stop_access_trace()
-                self._native.read_access_trace(True)
-                if debug:
-                    self._native.start_access_trace(sys.maxsize, None)
+                self._native._set_debug_logging(debug)
                 self._debug_trace = debug
             self._run_with_debug_trace(self._execute_loaded_scripts, base_url,
                                        normalized, resource_map)
@@ -1154,111 +1140,6 @@ class Page:
         """
         return self._native.read_object_keys_hits()
 
-    def start_access_trace(self, max_events: int = 10000,
-                           object_types=None) -> None:
-        """Start recording native HostObject get/set/call accesses.
-
-        This is a structured, Page-level trace independent of :meth:`watch_apis`
-        and the Reflect/Object.keys channels. It records operations that enter the
-        generic HostObject property getter/setter or method trampoline; it is not
-        a V8-wide property hook. It covers ``comment``, ``connection``,
-        ``console``, ``crypto``, ``document``, ``document_fragment``,
-        ``element``, ``host_object``, ``host_probe``, ``location``,
-        ``media_query_list``, ``navigator``, ``orientation``, ``performance``,
-        ``permission_status``, ``permissions``, ``screen``, ``storage``,
-        ``storage_manager``, ``text``, ``visual_viewport``, and ``window``.
-        Missing string-key reads on the HostObject hosts produce
-        ``get_probe``/``resolution: "missing"`` events. The step-5 groups also
-        record ``performance`` / ``crypto`` native method calls, Storage method
-        calls and its ``length`` getter, traced window metadata accessors
-        (``innerWidth`` / geometry / flags plus ``window.name``), reads of the
-        nested ``navigator.connection`` / ``screen.orientation`` HostObjects plus
-        ``performance.timeOrigin``, static ``visualViewport`` metadata,
-        writable ``onresize``/``onscroll``/``onscrollend``, synthetic EventTarget
-        methods, and missing probes, ``navigator.storage`` parent reads plus manager method calls,
-        ``navigator.permissions`` query calls plus PermissionStatus
-        name/state/method accesses, matchMedia result calls/gets/method calls,
-        legacy navigator plugins/mimeTypes/javaEnabled accesses, and window
-        parent/top/frames/opener get/set events. BOM-01 gives the visual viewport a native VisualViewport/EventTarget
-        prototype and working synthetic dispatch. MatchMedia retains its existing
-        template prototype and writable/configurable no-op methods; the storage/permissions
-        managers and PermissionStatus objects keep their plain-object shapes.
-
-        WIN-MON-01 covers the 49 PRES-03 Window entries, their native property
-        accessors/data reads and supported writes, all 22 callable globals, and
-        shell native methods/accessors. Shell methods also enter ``watch_apis``.
-        Native data descriptors and exact stored function identities remain
-        intact; descriptor queries may additionally invoke the native getter.
-        Explicit replacement with a JS accessor ends that native property path.
-
-        Step 6a adds optional completion fields to generic HostObject
-        ``get``/``set``/``call`` events: ``outcome`` (``returned``/``threw``),
-        ``value_summary`` for get/set, ``argument_count`` plus all
-        ``argument_summaries`` for calls, and ``return_summary`` for returned
-        calls. Summaries are primitive/type-only and never run user
-        ``toString``/``valueOf``; complete string content and its original UTF-8
-        byte length are retained. ``coverage.string_capture`` is ``"full"``.
-        Step 6g extends the same summaries to traced native BOM callbacks and
-        getters and to the explicit query wrappers. Step 6h adds safe
-        synchronous ``exception_name`` / ``exception_message`` /
-        ``exception_location`` / ``exception_stack`` fields when a traced entry
-        throws; the original exception still propagates. Method references
-        record ``get_method``; an adjacent method call folds that event into one
-        ``call``, while intervening accesses keep both. Step 6c records
-        ``delete`` (requested deletion, before V8 decides success),
-        ``own_keys`` (one member-less event per requested own-key enumeration),
-        and ``define_property`` (requested definition) operations on HostObject
-        string members. Step 6d wraps ``Object.prototype.hasOwnProperty``,
-        ``Object.hasOwn``, ``Reflect.has``, and the Object/Reflect
-        ``getOwnPropertyDescriptor`` APIs; HostObject targets record ``has`` /
-        ``get_own_property_descriptor``. The ``in`` operator, non-HostObject
-        query targets, wrappers cached before tracing, asynchronous exception
-        metadata, onchange, array elements, unmapped global binding reads, and general
-        call-site locations/timing remain out of scope.
-
-        ``max_events`` is the retained-event capacity (earliest N retained; later
-        events increment ``dropped_events``). It must be a positive ``int``; a
-        ``bool`` is rejected. ``object_types`` is ``None`` or a list of supported
-        object-type strings; unknown names raise ``ValueError`` and duplicates are
-        removed. An empty list is valid and records nothing.
-
-        ``start`` begins a new session and clears old events/drops. The
-        configuration and events survive ``load()``; a load increments the
-        generation and resets native object-ID bindings. Recording is off until
-        this method is called. Raises ``JSContextDisposedError`` after
-        ``dispose()``.
-        """
-        if isinstance(max_events, bool) or not isinstance(max_events, int):
-            raise TypeError("max_events must be an int")
-        if max_events < 1:
-            raise ValueError("max_events must be >= 1")
-        if object_types is not None:
-            if not isinstance(object_types, list):
-                raise TypeError("object_types must be None or a list")
-            deduped = []
-            seen = set()
-            for index, object_type in enumerate(object_types):
-                if not isinstance(object_type, str):
-                    raise TypeError(f"object_types[{index}] must be a str")
-                if object_type not in _ACCESS_TRACE_OBJECT_TYPES:
-                    raise ValueError(
-                        f"unsupported access-trace object type: {object_type!r}")
-                if object_type not in seen:
-                    seen.add(object_type)
-                    deduped.append(object_type)
-            object_types = deduped
-        with self._execution_scope():
-            self._native.start_access_trace(max_events, object_types)
-
-    def stop_access_trace(self) -> None:
-        """Stop recording new access events while retaining the current log.
-
-        A later :meth:`start_access_trace` begins a new session. Raises
-        ``JSContextDisposedError`` after ``dispose()``.
-        """
-        with self._execution_scope():
-            self._native.stop_access_trace()
-
     def capture_async_errors(self, enabled: bool = True) -> None:
         """Opt into bounded callback/rejection diagnostics; scheduling is unchanged.
 
@@ -1291,196 +1172,6 @@ class Page:
         if not isinstance(clear, bool):
             raise TypeError("clear must be a bool")
         return self._native.read_navigation_requests(clear)
-
-    def read_access_trace(self, clear: bool = True, *, format: str = "raw") -> dict | str:
-        """Return the access-trace report, optionally clearing the event log.
-
-        ``format="text"`` returns concise one-event-per-line text, for example
-        ``GET document.cookie -> ""``. ``format="raw"`` (default) returns the
-        existing dictionary. Text uses captured values only: strings are complete, objects remain
-        type-only, and missing values or legacy truncation are explicitly marked.
-        No getters or page code run during formatting.
-
-        The raw report has ``events``, ``enabled``, ``generation``, ``max_events``,
-        ``dropped_events``, ``filter_object_types``, and a ``coverage`` dictionary
-        describing this slice's explicit scope. Each event contains ``seq``,
-        ``generation``, ``object_id``, ``object_type``, ``label``, ``member``,
-        ``operation`` (``get``/``set``/``get_method``/``call``/``get_probe``/
-        ``has``/``delete``/``own_keys``/``get_own_property_descriptor``/
-        ``define_property``), ``phase`` (``enter``), ``resource_name``, and
-        ``source_kind`` (``eval``/``html_script``/``internal``/``unknown``).
-        ``get_probe`` events also carry ``resolution`` (currently ``"missing"``
-        for absent HostObject string-key reads). ``own_keys`` events have an
-        empty ``member``. Generic/native get/set/call, query wrappers, and
-        native getters may also carry ``outcome``, ``value_summary``,
-        ``argument_count``, ``argument_summaries``, and ``return_summary``;
-        synchronous throws may carry ``exception_name``, ``exception_message``,
-        ``exception_location``, and ``exception_stack``. Reflect watch hits
-        carry ``target_type`` / ``target_label`` (``"unknown"`` / ``""`` for
-        unrecognized targets).
-
-        ``clear=True`` clears events and ``dropped_events`` but preserves the
-        sequence, configuration, generation, and object-ID mappings. Reading never
-        executes page code. Raises ``JSContextDisposedError`` after ``dispose()``.
-        """
-        if not isinstance(clear, bool):
-            raise TypeError("clear must be a bool")
-        if not isinstance(format, str):
-            raise TypeError("format must be a str")
-        if format not in ("raw", "text"):
-            raise ValueError("format must be 'raw' or 'text'")
-        with self._execution_scope():
-            report = self._native.read_access_trace(clear)
-        return format_access_trace(report) if format == "text" else report
-
-    def access_trace_report(self, *, clear: bool = False,
-                            progress=None) -> dict:
-        """Aggregate the current access trace into an actionable usage report.
-
-        This is a pure-Python view over :meth:`read_access_trace`; it does not
-        execute page code. By default it is non-destructive (``clear=False``);
-        pass ``clear=True`` to clear the underlying raw log after building the
-        report. The report is based only on events executed during the current
-        trace session and is therefore a dynamic branch, not a static dependency
-        list.
-
-        ``progress`` is an optional caller-supplied ``dict`` describing event-loop
-        progress (for example ``{"event_loop": "run_until_idle", "complete": True,
-        "max_steps": 200}``). It is copied into the report and never interpreted by
-        the runtime.
-
-        The returned dict contains:
-
-        - ``trace``: ``enabled``, ``generation``, ``max_events``,
-          ``dropped_events``, and ``filter_object_types``;
-        - ``coverage``: the trace coverage dictionary, including
-          ``not_covered`` boundaries;
-        - ``events``: ``count``, ``by_operation``, and ``by_object_type`` totals;
-        - ``accesses``: first-seen ordered groups keyed by object type/label/
-          object ID/member/operation, with count, first/last ``seq``, first
-          resource/source, and optional outcome counts;
-        - ``missing_candidates``: grouped ``get_probe``/``resolution:
-          "missing"`` candidates with the same first-source metadata;
-        - ``warnings``: structured capacity/filter/recording/empty-log warnings;
-        - ``progress``: the copied caller progress or ``None``.
-
-        Raw individual events remain available through :meth:`read_access_trace`.
-        Raises ``TypeError`` for invalid argument types and
-        ``JSContextDisposedError`` after ``dispose()``.
-        """
-        if not isinstance(clear, bool):
-            raise TypeError("clear must be a bool")
-        if progress is not None and not isinstance(progress, dict):
-            raise TypeError("progress must be a dict or None")
-        trace = self.read_access_trace(clear=clear)
-        accesses = {}
-        missing = {}
-        by_operation = {}
-        by_object_type = {}
-        for event in trace["events"]:
-            operation = event["operation"]
-            object_type = event["object_type"]
-            by_operation[operation] = by_operation.get(operation, 0) + 1
-            by_object_type[object_type] = by_object_type.get(object_type, 0) + 1
-            key = (object_type, event["label"], event["object_id"],
-                   event["member"], operation)
-            group = accesses.get(key)
-            if group is None:
-                group = {
-                    "object_type": object_type,
-                    "label": event["label"],
-                    "object_id": event["object_id"],
-                    "member": event["member"],
-                    "operation": operation,
-                    "count": 0,
-                    "first_seq": event["seq"],
-                    "last_seq": event["seq"],
-                    "first_resource_name": event["resource_name"],
-                    "first_source_kind": event["source_kind"],
-                    "outcomes": {},
-                }
-                if "resolution" in event:
-                    group["resolution"] = event["resolution"]
-                accesses[key] = group
-            group["count"] += 1
-            group["last_seq"] = event["seq"]
-            outcome = event.get("outcome")
-            if outcome is not None:
-                group["outcomes"][outcome] = (
-                    group["outcomes"].get(outcome, 0) + 1)
-            if operation == "get_probe" and event.get("resolution") == "missing":
-                missing_key = (object_type, event["label"], event["object_id"],
-                               event["member"])
-                candidate = missing.get(missing_key)
-                if candidate is None:
-                    candidate = {
-                        "object_type": object_type,
-                        "label": event["label"],
-                        "object_id": event["object_id"],
-                        "member": event["member"],
-                        "count": 0,
-                        "first_seq": event["seq"],
-                        "last_seq": event["seq"],
-                        "first_resource_name": event["resource_name"],
-                        "first_source_kind": event["source_kind"],
-                        "resolution": "missing",
-                    }
-                    missing[missing_key] = candidate
-                candidate["count"] += 1
-                candidate["last_seq"] = event["seq"]
-
-        warning_list = []
-        if trace["dropped_events"]:
-            warning_list.append({
-                "code": "capacity_exceeded",
-                "message": (
-                    f"{trace['dropped_events']} event(s) were dropped after "
-                    f"the max_events={trace['max_events']} capacity was full"),
-            })
-        if trace["filter_object_types"] is not None:
-            warning_list.append({
-                "code": "object_type_filter_active",
-                "message": (
-                    "object_types filtering is active; events outside the "
-                    f"filter were not recorded: {trace['filter_object_types']!r}"),
-            })
-        if not trace["enabled"]:
-            warning_list.append({
-                "code": "trace_not_recording",
-                "message": "the trace is currently stopped or was never started",
-            })
-        if not trace["events"]:
-            warning_list.append({
-                "code": "no_events",
-                "message": "no access events were recorded in this session",
-            })
-
-        trace_info = {
-            "enabled": trace["enabled"],
-            "generation": trace["generation"],
-            "max_events": trace["max_events"],
-            "dropped_events": trace["dropped_events"],
-            "filter_object_types": trace["filter_object_types"],
-        }
-        return {
-            "trace": trace_info,
-            "coverage": trace["coverage"],
-            "events": {
-                "count": len(trace["events"]),
-                "by_operation": by_operation,
-                "by_object_type": by_object_type,
-            },
-            "accesses": sorted(
-                accesses.values(),
-                key=lambda entry: entry["first_seq"],
-            ),
-            "missing_candidates": sorted(
-                missing.values(),
-                key=lambda entry: entry["first_seq"],
-            ),
-            "warnings": warning_list,
-            "progress": dict(progress) if progress is not None else None,
-        }
 
     def dispose(self) -> None:
         """Release the page's context-owned native resources. Idempotent."""

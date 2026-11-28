@@ -1,5 +1,7 @@
 """Attribute containers retain their native behavior while recording API use."""
 
+from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug_capture
+
 import pytest
 
 import iv8
@@ -35,7 +37,7 @@ def attribute_page():
 
 
 def _events(page):
-    return page.read_access_trace()["events"]
+    return read_debug_capture(page)["events"]
 
 
 def _operations(events):
@@ -45,7 +47,7 @@ def _operations(events):
 
 def test_dynamic_named_and_index_reads_writes_and_deletes(attribute_page):
     page = attribute_page
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""[
         datasetObject.seed,
         datasetObject.extra = 'two',
@@ -69,13 +71,13 @@ def test_dynamic_named_and_index_reads_writes_and_deletes(attribute_page):
     assert events[3]["object_id"] == events[4]["object_id"] != events[0]["object_id"]
     assert all(event["outcome"] == "returned" for event in events)
     assert all(event["resource_name"] == "attribute-operations.js" for event in events)
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("attributeElement.getAttribute('data-extra') === 'two' && !attributeElement.hasAttribute('data-seed')")
 
 
 def test_numeric_dataset_and_missing_container_properties(attribute_page):
     page = attribute_page
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         datasetObject[0] = 'numeric';
         return datasetObject[0] === 'numeric' && datasetObject.notThere === undefined &&
@@ -94,7 +96,7 @@ def test_numeric_dataset_and_missing_container_properties(attribute_page):
 
 def test_definition_queries_and_enumeration_do_not_double_record(attribute_page):
     page = attribute_page
-    page.start_access_trace()
+    begin_debug_capture(page)
     page.eval("Object.defineProperty(datasetObject, 'added', {value:'new',writable:true,enumerable:true,configurable:true})")
     defined = _events(page)
     assert _operations(defined) == [("dom_string_map", "DOMStringMap", "added", "define_property")]
@@ -132,7 +134,7 @@ def test_definition_queries_and_enumeration_do_not_double_record(attribute_page)
 
 def test_method_references_preserve_identity_and_calls_use_the_real_map(attribute_page):
     page = attribute_page
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         const reference = attributesObject.item;
         return reference === savedAttributeItem && reference.call(attributesObject, 0) === firstAttribute &&
@@ -150,7 +152,7 @@ def test_method_references_preserve_identity_and_calls_use_the_real_map(attribut
     assert events[1]["return_summary"] == "host_object"
     assert page.eval("attributePrototype.item === savedAttributeItem")
     assert _operations(_events(page)) == [("host_object", "NamedNodeMap.prototype", "item", "get")]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("""(() => {
         const descriptor = Object.getOwnPropertyDescriptor(attributePrototype, 'item');
         return 'value' in descriptor && descriptor.value === savedAttributeItem &&
@@ -168,7 +170,7 @@ def test_dataset_coercion_throws_the_original_error_once_per_operation(attribute
         globalThis.attributeConversions = 0;
         globalThis.attributePayload = {toString() {attributeConversions++; throw attributeSentinel;}};
     """)
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("""(() => {
         let assigned = false, defined = false;
         try {datasetObject.failedSet = attributePayload;} catch (error) {assigned = error === attributeSentinel;}
@@ -188,13 +190,13 @@ def test_dataset_coercion_throws_the_original_error_once_per_operation(attribute
         assert "attribute conversion sentinel" in event["exception_message"]
         assert event["resource_name"] == "attribute-error.js"
     assert events[0]["object_id"] == events[1]["object_id"]
-    page.stop_access_trace()
+    end_debug_capture(page)
     assert page.eval("!attributeElement.hasAttribute('data-failed-set') && !attributeElement.hasAttribute('data-failed-define')")
 
 
 def test_attribute_container_identities_are_per_object_and_follow_generation(attribute_page):
     page = attribute_page
-    page.start_access_trace()
+    begin_debug_capture(page)
     assert page.eval("[datasetObject.seed, secondDataset.seed, datasetObject.seed].join(',')") == "one,two,one"
     first = _events(page)
     assert _operations(first) == [("dom_string_map", "DOMStringMap", "seed", "get")] * 3
