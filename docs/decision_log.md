@@ -17,9 +17,11 @@ generic fallback for unknown objects. No user metadata getter, constructor/tag
 lookup, Proxy unwrapping or property traversal is used. Type metadata holds no
 JS handles and cannot keep collected objects alive.
 
-Fresh local wheel: 210 focused passed; full 3608 passed, 2 skipped. This is
-combined with the pending mode-only API removal and is not yet release-verified
-across platforms. Scope/results: `docs/mode_host_type_labels.md`.
+Initial local wheel: 210 focused passed; full 3608 passed, 2 skipped. The combined
+mode-only API removal and native labels were committed as `c1bcf74`. A fresh
+macOS arm64 / Python 3.13.5 build of that source, reusing the pinned V8 monolith,
+passes 334 focused tests and 3608 passed, 2 skipped full. Cross-platform release
+validation remains pending. Scope/results: `docs/mode_host_type_labels.md`.
 
 ### Prioritize API observation and remove manual trace controls (`2026-11-28`)
 

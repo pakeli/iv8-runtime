@@ -41,8 +41,9 @@ Existing raw summary-kind assertions remain unchanged. Generic fallback tests
 are retained; only concrete native text expectations are updated.
 
 Native metadata capture is best effort and never performs JS property lookup.
-It allocates a positional argument-type array only when a known host argument
-exists, and exceptions obtaining optional type text fall back to an unknown type.
+The native callback helper allocates a positional argument-type array only when
+a known host argument exists. Exceptions obtaining optional type text fall back
+to an unknown type.
 An async PerformanceMark trace remains printable after its native wrapper is
 garbage-collected, with the ephemeral host count returning to zero.
 
@@ -51,3 +52,20 @@ Artifacts, logs, source hashes and native/wheel hashes are under
 `cb5283673cb6e7bb53b41628daabf7b0ff6f68974b146b1f32e775b0e20877f8`.
 This candidate includes the preceding mode-only API removal;
 earlier release/CI successes do not verify these new changes across platforms.
+
+## Committed-source build (`2026-11-28`)
+
+Source `c1bcf7412a4bb47ae3c6f7a88a70b2c50da0354e`, tree
+`117e0fe1faf22ea44d41bd0f8bdc4b5678d6aad8`, was built in a fresh local build
+directory for macOS arm64 / Python 3.13.5. The extension links the existing
+pinned V8 15.0.245.19 monolith; the V8 engine itself was not rebuilt. The wheel
+was installed into an isolated target directory and passes **334 focused tests**
+and the full suite: **3608 passed, 2 skipped**.
+
+Wheel RECORD hashes, all eight packaged Python source files, native arm64
+architecture, macOS 11.0 minimum version, V8 runtime metadata and bundled licenses
+were checked. The native binary matches the earlier locally verified binary.
+The fixed source/deletion hashes, logs, test XML, installed package and wheel are
+under `data/commit-v8-2026-11-28/`. Wheel SHA-256:
+`948640c790e6849a9028350a949fc3e617ebff8714f82287d82f61d0a0c6bfe1`.
+This is local build validation; cross-platform release validation remains pending.
