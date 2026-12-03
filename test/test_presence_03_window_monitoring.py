@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 REFERENCE = json.loads((Path(__file__).parent / "fixtures/presence_03_window/chrome.json").read_text())
 BASE = "https://presence-03-monitoring.test/"
 HTML = "<html><head></head><body></body></html>"
@@ -58,7 +58,7 @@ SHELL_CALLS = [
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -318,7 +318,7 @@ def test_monitoring_configuration_survives_load_and_is_isolated_by_page(page):
     page.eval("close();CSS.escape('a')", name="first-generation.js")
     first = [record for record in events(page) if record["operation"] == "call" and record["member"] in {"close", "escape"}]
     assert len(first) == 2
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.eval("close();CSS.escape('other')")
         assert other.read_watch_api_hits() == [] and read_debug_capture(other)["events"] == []
     page.load(HTML, BASE)

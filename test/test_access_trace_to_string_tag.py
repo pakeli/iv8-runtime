@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://to-string-tag.test/page/"
 HTML = '<html><head></head><body><div id="tag-target" style="color:red"></div></body></html>'
 SOURCES = [
@@ -54,7 +54,8 @@ def bind_tags(page):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    # Cache the stringifier only after debug construction installs observers.
+    with liv8.Page(mode="debug") as value:
         value.load(HTML, BASE)
         bind_tags(value)
         yield value
@@ -129,19 +130,24 @@ def test_data_descriptors_flags_and_own_key_order_survive_monitoring_and_readonl
     assert json.loads(page.eval(expression)) == before
 
 
-def test_native_descriptor_materialization_retains_cached_original_and_wrapped_query_behavior(page):
-    begin_debug_capture(page)
-    assert page.eval("tag_original_descriptor(tag_nav_proto,tag_key).value") == "Navigator"
-    record, = tag_events(page)
-    assert_tag(record, "Navigator", label="Navigator.prototype")
-    read_debug_capture(page, clear=True)
-    assert page.eval("""(() => {
-        const first=Object.getOwnPropertyDescriptor(tag_nav_proto,tag_key);
-        const second=Reflect.getOwnPropertyDescriptor(tag_nav_proto,tag_key);
-        return first.value==='Navigator' && second.value===first.value &&
-            !first.writable && !first.enumerable && first.configurable;
-    })()""")
-    assert tag_events(page) == []
+def test_native_descriptor_materialization_retains_cached_original_and_wrapped_query_behavior():
+    # Preserve the distinct cached-before-enable query path. The regular debug
+    # fixture already installs query wrappers before bind_tags caches them.
+    with liv8.Page() as page:
+        page.load(HTML, BASE)
+        bind_tags(page)
+        begin_debug_capture(page)
+        assert page.eval("tag_original_descriptor(tag_nav_proto,tag_key).value") == "Navigator"
+        record, = tag_events(page)
+        assert_tag(record, "Navigator", label="Navigator.prototype")
+        read_debug_capture(page, clear=True)
+        assert page.eval("""(() => {
+            const first=Object.getOwnPropertyDescriptor(tag_nav_proto,tag_key);
+            const second=Reflect.getOwnPropertyDescriptor(tag_nav_proto,tag_key);
+            return first.value==='Navigator' && second.value===first.value &&
+                !first.writable && !first.enumerable && first.configurable;
+        })()""")
+        assert tag_events(page) == []
 
 
 def test_inherited_and_different_reflect_receivers_keep_the_defining_prototype_identity(page):
@@ -224,7 +230,7 @@ def test_value_only_redefinition_and_delete_keep_original_javascript_value_and_f
     end_debug_capture(page)
     assert page.eval("delete tag_nav_proto[tag_key]")
     begin_debug_capture(page)
-    assert page.eval("tag_nav[tag_key]") is iv8.JSUndefined
+    assert page.eval("tag_nav[tag_key]") is liv8.JSUndefined
     assert tag_events(page) == []
 
 
@@ -325,7 +331,7 @@ def test_reload_page_isolation_and_cached_prototypes_keep_generation_owned_tag_i
     page.eval("tag_doc[tag_key];tag_doc_proto[tag_key]")
     before = tag_events(page)
     assert len(before) == 2 and before[0]["object_id"] == before[1]["object_id"]
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         bind_tags(other)
         other.eval("tag_doc[tag_key]")
@@ -341,7 +347,7 @@ def test_reload_page_isolation_and_cached_prototypes_keep_generation_owned_tag_i
 
 
 def test_debug_symbol_path_and_prod_output_preserve_values_without_transport(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_tags(page)
@@ -349,7 +355,7 @@ def test_debug_symbol_path_and_prod_output_preserve_values_without_transport(cap
         assert page.eval("tag_doc[tag_key]") == "HTMLDocument"
         assert capsys.readouterr().out.splitlines() == [
             'GET HTMLDocument.prototype[Symbol.toStringTag] -> "HTMLDocument"']
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         bind_tags(page)
         assert page.eval("tag_reflect_get(tag_doc,tag_key)") == "HTMLDocument"

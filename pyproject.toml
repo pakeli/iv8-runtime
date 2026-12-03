@@ -12,11 +12,11 @@ requires = [
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "iv8"
+name = "liv8"
 # Package version. This is the SEMANTIC PACKAGE version and is sourced ONLY here
 # (project metadata). It is intentionally unrelated to the pinned V8 revision,
-# which lives in cmake/v8_pin.cmake and is exposed separately as iv8._v8_version.
-version = "0.0.1"
+# which lives in cmake/v8_pin.cmake and is exposed separately as liv8._v8_version.
+version = "0.0.2"
 description = "Python/V8 interoperability runtime (M1; JSContext lifecycle, V8 may be linked depending on build mode)."
 requires-python = ">=3.11,<3.15"
 # Project's own license (SPDX), independent of V8's BSD-3-Clause.
@@ -41,8 +41,8 @@ test = ["pytest>=7"]
 minimum-version = "build-system.requires"
 # Keep build trees out of the source tree (also ignored by .gitignore).
 build-dir = "build/{wheel_tag}"
-# The importable Python package lives under python/iv8 (src-style layout).
-wheel.packages = ["python/iv8"]
+# The importable Python package lives under python/liv8 (src-style layout).
+wheel.packages = ["python/liv8"]
 
 [tool.scikit-build.cmake]
 version = ">=3.15"

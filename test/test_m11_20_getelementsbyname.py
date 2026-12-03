@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-20.test/"
@@ -24,7 +24,7 @@ DOC = """
 
 @on_only
 def test_matches_exact_name_across_tags():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval(
             "document.getElementsByName('q').map(e => e.id).join(',')"
@@ -39,7 +39,7 @@ def test_matches_exact_name_across_tags():
 
 @on_only
 def test_no_id_fallback_and_live_tree():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval(
             "document.getElementsByName('q').some("
@@ -63,7 +63,7 @@ def test_no_id_fallback_and_live_tree():
 
 @on_only
 def test_detached_and_empty_result():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval("""
             (() => {
@@ -78,9 +78,9 @@ def test_detached_and_empty_result():
 
 @on_only
 def test_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval("Array.isArray(document.getElementsByName('q'))") is True
         assert page.eval(
             "typeof document.getElementsByName('q').item") == "undefined"
-        assert not hasattr(iv8.Page, "getElementsByName")
+        assert not hasattr(liv8.Page, "getElementsByName")

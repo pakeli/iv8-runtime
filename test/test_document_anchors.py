@@ -14,9 +14,9 @@ only — never .href / navigation or wrapper/collection identity.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://anchors.test/"
@@ -26,8 +26,8 @@ BASE = "https://anchors.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLAnchorElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "anchors")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "anchors")
 
 
 # --- present, plain Array, no anchor behaviour ----------------------------------
@@ -35,7 +35,7 @@ def test_no_new_python_surface():
 @on_only
 def test_anchors_is_a_plain_array():
     html = "<html><body><a id='a' name='top'>t</a></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("Array.isArray(document.anchors)") is True
         for member in ("item", "namedItem"):
@@ -49,7 +49,7 @@ def test_anchors_is_a_plain_array():
 
 @on_only
 def test_fresh_document_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("document.anchors.length") == 0
         assert page.eval("Array.isArray(document.anchors)") is True
@@ -66,7 +66,7 @@ def test_only_a_with_name_in_order():
             "<div id='d' name='n3'></div>"      # not <a> -> excluded
             "<a id='a3' name>t</a>"            # valueless name -> included
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -91,7 +91,7 @@ def test_independent_of_links():
             "<a id='anch' name='n'>t</a>"      # anchor only
             "<a id='lnk' href='x'>t</a>"       # link only
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -109,7 +109,7 @@ def test_independent_of_links():
 @on_only
 def test_live_across_tree_editing():
     html = "<html><body><a id='a1' name='n'>t</a></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -134,7 +134,7 @@ def test_live_across_tree_editing():
 @on_only
 def test_detached_excluded():
     html = "<html><body><a id='a1' name='n'>t</a></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -157,7 +157,7 @@ def test_detached_excluded():
 
 @on_only
 def test_repeated_load_recollects():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><a id='a' name='1'>t</a><a id='b' name='2'>t</a></body></html>",
                   base_url=BASE)
         assert page.eval("document.anchors.length") == 2
@@ -172,8 +172,8 @@ def test_repeated_load_recollects():
 def test_failed_load_keeps_failed_tree_anchors():
     html = ("<html><body><a id='an' name='n'>t</a>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval(
@@ -184,23 +184,23 @@ def test_failed_load_keeps_failed_tree_anchors():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><a id='a' name='n'>t</a></body></html>", base_url=BASE)
         el = page.eval("document.anchors[0]")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><a id='a' name='n'>t</a></body></html>", base_url=BASE)
     el = page.eval("document.anchors[0]")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

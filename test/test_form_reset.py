@@ -13,9 +13,9 @@ Assertions use .id / .value / .checked / .selected / .tagName only.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://formreset.test/"
@@ -25,8 +25,8 @@ BASE = "https://formreset.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLFormElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "reset")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "reset")
 
 
 # --- .reset only on <form> ------------------------------------------------------
@@ -35,7 +35,7 @@ def test_no_new_python_surface():
 def test_reset_only_on_form():
     html = ("<html><body><form id='f'></form>"
             "<input id='in'><div id='dv'></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('f').reset") == "function"
         for nid in ("in", "dv"):
@@ -46,12 +46,12 @@ def test_reset_only_on_form():
 
 @on_only
 def test_empty_form_reset():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
-        # A JS method returning undefined surfaces as iv8.JSUndefined (not None).
-        assert page.eval("document.getElementById('f').reset()") is iv8.JSUndefined
+        # A JS method returning undefined surfaces as liv8.JSUndefined (not None).
+        assert page.eval("document.getElementById('f').reset()") is liv8.JSUndefined
         # a detached, freshly created form too
-        assert page.eval("document.createElement('form').reset()") is iv8.JSUndefined
+        assert page.eval("document.createElement('form').reset()") is liv8.JSUndefined
 
 
 # --- restores input.value / input.checked --------------------------------------
@@ -61,7 +61,7 @@ def test_restore_input_value_and_checked():
     html = ("<html><body><form id='f'>"
             "<input id='v' value='seed'><input id='c' checked>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -84,7 +84,7 @@ def test_restore_textarea_and_button():
     html = ("<html><body><form id='f'>"
             "<textarea id='ta'>tseed</textarea><button id='bt' value='bseed'></button>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -107,7 +107,7 @@ def test_restore_option_selected_and_select_value():
             "<option id='o1' value='a'></option>"
             "<option id='o2' value='b' selected></option>"
             "</select></form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -130,7 +130,7 @@ def test_restore_option_selected_and_select_value():
 @on_only
 def test_detached_form_reset():
     html = "<html><body></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # A detached form built at runtime: createElement controls seed to "" /
         # false, so reset restores those defaults.
@@ -156,7 +156,7 @@ def test_only_affects_subtree():
             "<form id='f'><input id='in' value='seed'></form>"
             "<div id='out'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -179,7 +179,7 @@ def test_baseline_fixed_against_attribute_edits():
             "<input id='v' value='seed'>"
             "<textarea id='ta'>tseed</textarea>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -203,7 +203,7 @@ def test_baseline_fixed_against_attribute_edits():
 def test_script_unaffected_and_inert():
     html = ("<html><body><form id='f'><input id='in' value='seed'>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -227,7 +227,7 @@ def test_script_unaffected_and_inert():
 
 @on_only
 def test_repeated_load_resnapshots():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'><input id='in' value='one'></form></body></html>",
                   base_url=BASE)
         page.eval("document.getElementById('in').value = 'edited';")
@@ -244,8 +244,8 @@ def test_repeated_load_resnapshots():
 def test_failed_load_reset():
     html = ("<html><body><form id='f'><input id='in' value='kept'></form>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         page.eval("document.getElementById('in').value = 'changed';")
@@ -257,23 +257,23 @@ def test_failed_load_reset():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('f')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('f')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

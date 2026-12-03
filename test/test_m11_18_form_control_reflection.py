@@ -8,9 +8,9 @@ MutationObserver attribute hooks.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-18.test/"
@@ -52,7 +52,7 @@ def _setup(page):
 
 @on_only
 def test_input_type_default_and_normalization():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("plain.type") == "text"
         assert page.eval("document.createElement('input').type") == "text"
@@ -74,7 +74,7 @@ def test_input_type_default_and_normalization():
 
 @on_only
 def test_input_boolean_and_string_reflection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("odd.disabled") is True
         assert page.eval("odd.readOnly") is True
@@ -109,7 +109,7 @@ def test_input_boolean_and_string_reflection():
 
 @on_only
 def test_button_type_and_disabled():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("btn.type") == "reset"
         assert page.eval("btn.disabled") is True
@@ -129,7 +129,7 @@ def test_button_type_and_disabled():
 
 @on_only
 def test_form_encoding_alias():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("f.enctype") == "text/plain"
         assert page.eval("f.encoding") == "text/plain"
@@ -153,7 +153,7 @@ def test_form_encoding_alias():
 
 @on_only
 def test_option_label_and_index():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("o0.label") == "Zero"         # falls back to text
         assert page.eval("o1.label") == "One"          # label attribute wins
@@ -181,7 +181,7 @@ def test_option_label_and_index():
 
 @on_only
 def test_reflection_feeds_attribute_observer():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.log = [];
@@ -212,7 +212,7 @@ def test_reflection_feeds_attribute_observer():
 
 @on_only
 def test_reflection_surface_is_scoped():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for member in ("type", "disabled", "readOnly", "placeholder",
                        "encoding", "label", "index"):
@@ -231,7 +231,7 @@ def test_reflection_surface_is_scoped():
 def test_no_new_python_surface():
     for name in ("HTMLInputElement", "HTMLButtonElement", "HTMLSelectElement",
                  "HTMLOptionElement"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("type", "disabled", "readOnly", "placeholder", "encoding",
                  "label", "index"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)

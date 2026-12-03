@@ -1,0 +1,253 @@
+{
+  "browser_version": "158.0.8127.107",
+  "url": "https://reference.test/",
+  "headless": true,
+  "probe_sha256": "c1545505a04eb0453be1a420ac5e02ccfe553dd372abbfeab5a9eb3ced5e952f",
+  "result": {
+    "constructor": {
+      "name": "PerformanceObserver",
+      "length": 1,
+      "source": "function PerformanceObserver() { [native code] }",
+      "prototype": true
+    },
+    "listConstructor": {
+      "name": "PerformanceObserverEntryList",
+      "length": 0,
+      "source": "function PerformanceObserverEntryList() { [native code] }",
+      "prototype": true
+    },
+    "prototypeKeys": [
+      "disconnect",
+      "observe",
+      "takeRecords",
+      "constructor",
+      "Symbol(Symbol.toStringTag)"
+    ],
+    "listPrototypeKeys": [
+      "getEntries",
+      "getEntriesByName",
+      "getEntriesByType",
+      "constructor",
+      "Symbol(Symbol.toStringTag)"
+    ],
+    "tag": "[object PerformanceObserver]",
+    "ownKeys": [],
+    "supportedDescriptor": {
+      "enumerable": true,
+      "configurable": true,
+      "get": {
+        "name": "get supportedEntryTypes",
+        "length": 0,
+        "source": "function get supportedEntryTypes() { [native code] }",
+        "prototype": false
+      },
+      "set": "undefined"
+    },
+    "supportedStable": true,
+    "supportedFrozen": true,
+    "supportedBadReceiver": {
+      "ok": true
+    },
+    "methods": {
+      "observe": {
+        "name": "observe",
+        "length": 0,
+        "source": "function observe() { [native code] }",
+        "prototype": false,
+        "descriptor": {
+          "enumerable": true,
+          "configurable": true,
+          "writable": true
+        },
+        "illegal": {
+          "ok": false,
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "disconnect": {
+        "name": "disconnect",
+        "length": 0,
+        "source": "function disconnect() { [native code] }",
+        "prototype": false,
+        "descriptor": {
+          "enumerable": true,
+          "configurable": true,
+          "writable": true
+        },
+        "illegal": {
+          "ok": false,
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "takeRecords": {
+        "name": "takeRecords",
+        "length": 0,
+        "source": "function takeRecords() { [native code] }",
+        "prototype": false,
+        "descriptor": {
+          "enumerable": true,
+          "configurable": true,
+          "writable": true
+        },
+        "illegal": {
+          "ok": false,
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      }
+    },
+    "listMethods": {
+      "getEntries": {
+        "name": "getEntries",
+        "length": 0,
+        "source": "function getEntries() { [native code] }",
+        "prototype": false,
+        "descriptor": {
+          "enumerable": true,
+          "configurable": true,
+          "writable": true
+        },
+        "illegal": {
+          "ok": false,
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "getEntriesByName": {
+        "name": "getEntriesByName",
+        "length": 1,
+        "source": "function getEntriesByName() { [native code] }",
+        "prototype": false,
+        "descriptor": {
+          "enumerable": true,
+          "configurable": true,
+          "writable": true
+        },
+        "illegal": {
+          "ok": false,
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "getEntriesByType": {
+        "name": "getEntriesByType",
+        "length": 1,
+        "source": "function getEntriesByType() { [native code] }",
+        "prototype": false,
+        "descriptor": {
+          "enumerable": true,
+          "configurable": true,
+          "writable": true
+        },
+        "illegal": {
+          "ok": false,
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      }
+    },
+    "errors": {
+      "noNew": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to construct 'PerformanceObserver': Please use the 'new' operator, this DOM object constructor cannot be called as a function."
+      },
+      "noCallback": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to construct 'PerformanceObserver': 1 argument required, but only 0 present."
+      },
+      "badCallback": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to construct 'PerformanceObserver': parameter 1 is not of type 'Function'."
+      },
+      "listCtor": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to construct 'PerformanceObserverEntryList': Illegal constructor"
+      },
+      "missing": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments."
+      },
+      "null": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments."
+      },
+      "empty": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must include either entryTypes or type arguments."
+      },
+      "number": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': The provided value is not of type 'PerformanceObserverInit'."
+      },
+      "both": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': An observe() call must not include both entryTypes and type arguments."
+      },
+      "bufferedMultiple": {
+        "ok": true,
+        "value": null
+      },
+      "durationMultiple": {
+        "ok": true,
+        "value": null
+      },
+      "stringTypes": {
+        "ok": false,
+        "name": "TypeError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': Failed to read the 'entryTypes' property from 'PerformanceObserverInit': The provided value cannot be converted to a sequence."
+      },
+      "emptyTypes": {
+        "ok": true,
+        "value": null
+      },
+      "unknownType": {
+        "ok": true,
+        "value": null
+      },
+      "mixed": {
+        "ok": false,
+        "name": "InvalidModificationError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': This PerformanceObserver has performed observe({type:...}, therefore it cannot perform observe({entryTypes:...})"
+      },
+      "mixedAfterDisconnect": {
+        "ok": false,
+        "name": "InvalidModificationError",
+        "message": "Failed to execute 'observe' on 'PerformanceObserver': This PerformanceObserver has performed observe({type:...}, therefore it cannot perform observe({entryTypes:...})"
+      }
+    },
+    "optionOrder": [
+      "buffered",
+      "durationThreshold",
+      "entryTypes",
+      "type"
+    ]
+  },
+  "supported_types": [
+    "element",
+    "event",
+    "first-input",
+    "interaction-contentful-paint",
+    "largest-contentful-paint",
+    "layout-shift",
+    "long-animation-frame",
+    "longtask",
+    "mark",
+    "measure",
+    "navigation",
+    "paint",
+    "resource",
+    "soft-navigation",
+    "visibility-state"
+  ]
+}

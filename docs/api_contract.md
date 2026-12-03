@@ -19,10 +19,17 @@ question is answered by this file alone.
 
 ## 2. Package Surface
 
+As of `2026-12-03`, package version `0.0.2` uses `liv8` for both the Python
+distribution name and import namespace, at the user's request. Existing callers
+must change `import iv8` / `from iv8 import ...` to `import liv8` /
+`from liv8 import ...`. The new distribution does not provide an `iv8` import
+alias. Exported API names and runtime behavior remain unchanged. Historical
+release evidence retains its original package names and versions.
+
 The package exports:
 
 ```python
-from iv8 import (
+from liv8 import (
     JSContext,
     JSContextBusyError,
     JSContextDisposedError,
@@ -140,7 +147,7 @@ The package version and V8 version are separate values.
 
 | JavaScript value | Python result |
 |---|---|
-| `undefined` | `iv8.JSUndefined` |
+| `undefined` | `liv8.JSUndefined` |
 | `null` | `None` |
 | `true` / `false` | `bool` |
 | exact integral Number | `int` |
@@ -187,7 +194,7 @@ Rules:
 
 ## 5. JSUndefined
 
-`iv8.JSUndefined` is a singleton object, not a public constructor.
+`liv8.JSUndefined` is a singleton object, not a public constructor.
 
 Contract:
 
@@ -257,18 +264,18 @@ Changing V8 requires native compilation on supported platforms, the full M1 test
 ## 10. M1 Usage Example
 
 ```python
-import iv8
+import liv8
 
-with iv8.JSContext() as context:
+with liv8.JSContext() as context:
     context.eval("const user = {name: 'example', roles: ['reader']}")
     result = context.eval("user", to_py=True)
 
 assert result == {"name": "example", "roles": ["reader"]}
 
 try:
-    with iv8.JSContext() as context:
+    with liv8.JSContext() as context:
         context.eval("throw new TypeError('invalid value')", name="sample.js")
-except iv8.JSError as error:
+except liv8.JSError as error:
     assert error.name == "TypeError"
     assert error.resource_name == "sample.js"
 ```

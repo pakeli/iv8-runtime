@@ -8,9 +8,9 @@ independent of the M2-4 timers, M11-2 animation frames, and M11-3 idle callbacks
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://microtask.test/"
@@ -19,15 +19,15 @@ BASE = "https://microtask.test/"
 # --- API-shape guards (both build modes) -----------------------------------------
 
 def test_surface_shape():
-    assert callable(getattr(iv8.Page, "run_jobs", None))
+    assert callable(getattr(liv8.Page, "run_jobs", None))
     # M11-4 adds no pump and does not disturb the existing four-pump surface.
     for pump in ("run_timers", "run_animation_frame", "run_idle_callbacks"):
-        assert callable(getattr(iv8.Page, pump, None))
+        assert callable(getattr(liv8.Page, pump, None))
 
 
 def test_no_new_module_level_surface():
     for forbidden in ("queueMicrotask", "queue_microtask", "run_microtasks"):
-        assert not hasattr(iv8, forbidden)
+        assert not hasattr(liv8, forbidden)
 
 
 def test_non_goals_absent_from_page():
@@ -35,16 +35,16 @@ def test_non_goals_absent_from_page():
     # M11-29 adds the timer/microtask facade, so tick/run_until_idle are present.
     for forbidden in ("run_event_loop", "drain", "post_task", "now", "run_all",
                       "queue_microtask"):
-        assert not hasattr(iv8.Page, forbidden)
-    assert callable(getattr(iv8.Page, "tick", None))
-    assert callable(getattr(iv8.Page, "run_until_idle", None))
+        assert not hasattr(liv8.Page, forbidden)
+    assert callable(getattr(liv8.Page, "tick", None))
+    assert callable(getattr(liv8.Page, "run_until_idle", None))
 
 
 # --- JS global exists -------------------------------------------------------------
 
 @on_only
 def test_global_exists():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof queueMicrotask") == "function"
         assert page.eval("window.queueMicrotask === queueMicrotask") is True
         assert page.eval("globalThis.queueMicrotask === queueMicrotask") is True
@@ -52,13 +52,13 @@ def test_global_exists():
 
 @on_only
 def test_returns_undefined():
-    with iv8.Page() as page:
-        assert page.eval("queueMicrotask(function () {})") is iv8.JSUndefined
+    with liv8.Page() as page:
+        assert page.eval("queueMicrotask(function () {})") is liv8.JSUndefined
 
 
 @on_only
 def test_callback_receives_no_arguments():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.argc = -1;
             queueMicrotask(function () { argc = arguments.length });
@@ -71,7 +71,7 @@ def test_callback_receives_no_arguments():
 
 @on_only
 def test_callback_does_not_run_until_pumped():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = 0; queueMicrotask(function () { ran++ })")
         assert page.eval("ran") == 0
         page.eval("1 + 1")  # other work must not advance the microtask queue
@@ -82,7 +82,7 @@ def test_callback_does_not_run_until_pumped():
 
 @on_only
 def test_pumping_with_empty_queue_is_a_noop():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.run_jobs()
         page.run_jobs()
         assert page.eval("1 + 1") == 2
@@ -90,7 +90,7 @@ def test_pumping_with_empty_queue_is_a_noop():
 
 @on_only
 def test_callback_runs_at_most_once_per_registration():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = 0; queueMicrotask(function () { ran++ })")
         page.run_jobs()
         assert page.eval("ran") == 1
@@ -103,7 +103,7 @@ def test_callback_runs_at_most_once_per_registration():
 
 @on_only
 def test_callbacks_run_in_registration_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             queueMicrotask(function () { log.push('a') });
@@ -116,7 +116,7 @@ def test_callbacks_run_in_registration_order():
 
 @on_only
 def test_nested_microtask_appends_to_the_same_checkpoint():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             queueMicrotask(function () {
@@ -131,7 +131,7 @@ def test_nested_microtask_appends_to_the_same_checkpoint():
 
 @on_only
 def test_interleaves_with_promise_reactions_in_fifo_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             queueMicrotask(function () { log.push('q1') });
@@ -156,8 +156,8 @@ def test_interleaves_with_promise_reactions_in_fifo_order():
     "queueMicrotask([])",
 ])
 def test_non_callable_throws_type_error(expression):
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.eval(expression)
         assert info.value.name == "TypeError"
         # The rejected call leaves the page usable and nothing queued.
@@ -169,7 +169,7 @@ def test_non_callable_throws_type_error(expression):
 
 @on_only
 def test_throwing_microtask_is_swallowed_and_later_ones_still_run():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             queueMicrotask(function () {
@@ -187,7 +187,7 @@ def test_throwing_microtask_is_swallowed_and_later_ones_still_run():
 
 @on_only
 def test_other_pumps_do_not_drain_microtasks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             queueMicrotask(function () { log.push('micro') });
@@ -205,7 +205,7 @@ def test_other_pumps_do_not_drain_microtasks():
 
 @on_only
 def test_run_jobs_does_not_fire_the_other_queues():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             queueMicrotask(function () { log.push('micro') });
@@ -223,7 +223,7 @@ def test_run_jobs_does_not_fire_the_other_queues():
 
 @on_only
 def test_microtask_queued_from_a_timer_runs_on_the_next_run_jobs():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             setTimeout(function () {
@@ -241,14 +241,14 @@ def test_microtask_queued_from_a_timer_runs_on_the_next_run_jobs():
 
 @on_only
 def test_global_present_in_a_loaded_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", BASE)
         assert page.eval("typeof queueMicrotask") == "function"
 
 
 @on_only
 def test_load_discards_pending_microtasks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = 0; queueMicrotask(function () { ran++ })")
         page.load("<html><body></body></html>", BASE)
         assert page.eval("typeof ran") == "undefined"
@@ -265,7 +265,7 @@ def test_html_script_can_queue_a_microtask():
       queueMicrotask(function () { log.push('from-html') });
     </script></body></html>
     """
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html, BASE)
         assert page.eval("log.join(',')") == ""  # a load does not pump
         page.run_jobs()
@@ -276,16 +276,16 @@ def test_html_script_can_queue_a_microtask():
 
 @on_only
 def test_run_jobs_after_dispose_raises():
-    page = iv8.Page()
+    page = liv8.Page()
     page.eval("queueMicrotask(function () {})")
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_jobs()
 
 
 @on_only
 def test_dispose_with_pending_microtasks_is_clean():
-    page = iv8.Page()
+    page = liv8.Page()
     page.eval("""
         for (let i = 0; i < 10; i++) {
             queueMicrotask(function () {});
@@ -300,7 +300,7 @@ def test_dispose_with_pending_microtasks_is_clean():
 
 @on_only
 def test_watch_apis_records_queue_microtask_calls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["window.queueMicrotask"])
         page.eval("queueMicrotask(function () {})")
         hits = page.read_watch_api_hits()

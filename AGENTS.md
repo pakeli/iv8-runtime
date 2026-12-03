@@ -65,7 +65,9 @@ This file defines project-specific guidance for the `iv8-runtime` repository.
 ## Repository Layout
 
 - Store architecture and planning documents under `docs/`.
-- Store Python package files under `python/iv8/` when implementation begins.
+- Store Python package files under `python/liv8/`. The distribution and import
+  namespace are `liv8` from package version `0.0.2`; the repository and native
+  C++ namespace remain `iv8-runtime` and `iv8`.
 - Store public C++ headers under `include/iv8/`.
 - Store native implementation under `src/`.
 - Store tests under `test/`.
@@ -83,6 +85,32 @@ This file defines project-specific guidance for the `iv8-runtime` repository.
   `next`/`pending`/numbering references before committing.
 - Use path-limited commits; never include user-owned files or environment
   directories.
+
+## Package Versions and Changelog
+
+- User requirement, 2026-12-02: whenever changed iv8 code is compiled into a new
+  build, increment the package version first and record what changed in that
+  version. Do not deliver or install different source revisions under a reused
+  version number. The historical installed baseline was iv8 0.0.1; the package rename
+  uses liv8 0.0.2. For subsequent builds, derive the next version from the actual
+  project metadata and changelog instead of treating 0.0.2 as a constant.
+- `pyproject.toml` `[project].version` is the only package-version source. Keep
+  it independent of the pinned V8 version. Default to incrementing the patch
+  component for the current incremental repair/compatibility work.
+- Maintain the root `CHANGELOG.md`, newest version first. Before building, add
+  the version/date, concrete changes and known limits; mark validation pending.
+  After checks, record actual test results and local/cross-platform status,
+  source commit plus a manifest for uncommitted changes, wheel names/platforms
+  and SHA-256 hashes. After installation, record the target environment and link
+  the installation/backup receipt. Link detailed reports rather than copying
+  all their logs into the changelog.
+- Preserve old version records and wheels. Different platform/ABI wheels for
+  one version must refer to the same recorded source revision. Historical 0.0.1
+  builds reused a version; retain their dates/hashes and do not invent retroactive
+  version assignments.
+- On a version bump, update active installation examples and current-version
+  assertions as needed. Keep historical version references intact. Verify the
+  built wheel metadata and installed `liv8.__version__` match the recorded version.
 
 ## Testing Rules
 

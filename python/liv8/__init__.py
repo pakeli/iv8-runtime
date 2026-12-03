@@ -1,4 +1,4 @@
-"""iv8 — Python/V8 interoperability runtime.
+"""liv8 — Python/V8 interoperability runtime.
 
 M1 Phase 7. This build may link the pinned V8 monolith and initialize V8's
 process-wide platform at import time (EngineRuntime). ``JSContext`` supports
@@ -1087,11 +1087,13 @@ no Python API or environment key changes. See
 ``docs/m11_52_window_messaging.md``.
 
 Browser API access logging is configured only by ``Page(mode=...)``:
-``mode="debug"`` enables automatic readable GET/SET/CALL/missing-access output
+``mode="debug"`` enables automatic readable API-operation and runtime-value output
 after native setup and prints completed batches after load, eval and event-loop
 pumps, including failed scripts and eval/pump calls before the first load.
 ``mode="prod"`` is the quiet default. Only these two strings are accepted; mode
 stays fixed across reloads. ``load()`` no longer accepts a mode argument.
+Absent property reads print ``undefined`` and known method references print
+``<Function>``. Calls show their captured results or actual exceptions.
 
 Mode logging uses the native host instrumentation without changing JavaScript
 results, exception identity or browser function shape. Internal setup is kept
@@ -1139,7 +1141,7 @@ __all__ = [
 
 def _package_version() -> str:
     try:
-        return metadata.version("iv8")
+        return metadata.version("liv8")
     except metadata.PackageNotFoundError:  # pragma: no cover - source-tree fallback
         return "0.0.0+unknown"
 

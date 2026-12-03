@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-import iv8
+import liv8
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ if "iv8_diagnostics" not in sys.modules:
 runner = importlib.import_module("iv8_diagnostics.runner")
 
 on_only = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build",
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build",
 )
 BASE = "https://offline-scenarios.test/start"
 SCRIPT_URL = "https://offline-scenarios.test/collector.js"
@@ -562,7 +562,7 @@ def test_debug_aggregation_groups_identities_and_bounds_missing_output():
 
 @on_only
 def test_worker_uses_debug_mode_without_printing_raw_accesses(tmp_path, capsys, monkeypatch):
-    original_page = iv8.Page
+    original_page = liv8.Page
     modes = []
 
     class RecordingPage(original_page):
@@ -574,7 +574,7 @@ def test_worker_uses_debug_mode_without_printing_raw_accesses(tmp_path, capsys, 
             assert "mode" not in keywords
             return super().load(*arguments, **keywords)
 
-    monkeypatch.setattr(runner.iv8, "Page", RecordingPage)
+    monkeypatch.setattr(runner.liv8, "Page", RecordingPage)
     secret = "mode-private-cookie-38491"
     path, _ = _scenario(
         tmp_path,

@@ -1,5 +1,8 @@
 name: release-windows
 
+# Dedicated liv8 0.0.2 CPython 3.11 driver. Runtime inputs are unchanged.
+# Explicit cache key is the verified Windows CRLF hashFiles key; checkout keeps LF.
+
 # Phase 9 / C: build Windows x64 wheels (cp311-cp314) with V8 linked, on
 # GitHub's windows-latest runner (local Windows depot_tools is blocked by
 # background/console constraints in the dev harness). V8 monolith is cached.
@@ -27,6 +30,9 @@ jobs:
   build-v8:
     runs-on: windows-2022
     steps:
+      - name: Preserve source bytes for fixed-source verification
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       # Restore with retries (up to 4 attempts): a transient cache-service 404 is
       # reported as a non-retryable MISS and would trigger a needless ~40-min
@@ -37,7 +43,7 @@ jobs:
         uses: ./.github/actions/restore-v8-cache
         with:
           path: data/v8
-          key: v8-win-x64-${{ hashFiles('tools/fetch_v8_windows.bat', 'tools/build_v8_windows.bat', 'cmake/v8_pin.cmake') }}
+          key: v8-win-x64-c02092c24c39b2bee5295321cbf697b727e6dc462e7ca64e6917fbb4ab3b14d9
       - name: Fetch + build V8 monolith (only if truly absent)
         id: v8build
         if: steps.v8cache.outputs.cache-hit != 'true'
@@ -52,7 +58,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: data/v8
-          key: v8-win-x64-${{ hashFiles('tools/fetch_v8_windows.bat', 'tools/build_v8_windows.bat', 'cmake/v8_pin.cmake') }}
+          key: v8-win-x64-c02092c24c39b2bee5295321cbf697b727e6dc462e7ca64e6917fbb4ab3b14d9
 
   wheels:
     needs: build-v8
@@ -60,8 +66,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.11', '3.12', '3.13', '3.14']
+        python: ['3.11']
     steps:
+      - name: Preserve source bytes for fixed-source verification
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       # Restore-only (build-v8 populated it). Retries so a transient cache 404
       # doesn't hard-fail the wheel build; if the cache is genuinely absent after
@@ -71,7 +80,7 @@ jobs:
         uses: ./.github/actions/restore-v8-cache
         with:
           path: data/v8
-          key: v8-win-x64-${{ hashFiles('tools/fetch_v8_windows.bat', 'tools/build_v8_windows.bat', 'cmake/v8_pin.cmake') }}
+          key: v8-win-x64-c02092c24c39b2bee5295321cbf697b727e6dc462e7ca64e6917fbb4ab3b14d9
       - name: Fail if V8 cache is absent after retries
         if: steps.v8cache.outputs.cache-hit != 'true'
         shell: bash
@@ -81,6 +90,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Verify fixed sources and pinned Windows V8 cache
+        run: python .github/verify_windows_source.py
       - name: Put clang-cl on PATH
         shell: pwsh
         run: Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\LLVM\bin"
@@ -92,24 +103,35 @@ jobs:
           # headers ("C++20 or later required").
           CMAKE_GENERATOR: Ninja
         run: |
-          python -m pip install --upgrade pip delvewheel "pytest>=7"
-          python -m pip wheel . --no-deps -w dist
+          python -m pip install --upgrade pip "delvewheel==1.13.3" "pytest>=7"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip wheel . --no-deps -w dist --config-settings "cmake.define.IV8_LINK_V8=ON"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $whl = (Get-ChildItem dist\*.whl)[0].FullName
           python -m delvewheel repair "$whl" -w wheelhouse
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $rep = (Get-ChildItem wheelhouse\*.whl)[0].FullName
           python -m pip install "$rep"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path test-results | Out-Null
           Push-Location $env:RUNNER_TEMP
-          python -c "import iv8; assert 'site-packages' in iv8.__file__, iv8.__file__; assert iv8._v8_linked, 'V8 not linked'; print('win', iv8._v8_runtime_version)"
+          python -c "import liv8; assert 'site-packages' in liv8.__file__, liv8.__file__; assert liv8._v8_linked, 'V8 not linked'; print('win', liv8._v8_runtime_version)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest "$env:GITHUB_WORKSPACE\test\test_history.py" "$env:GITHUB_WORKSPACE\test\test_epub_named_properties.py" "$env:GITHUB_WORKSPACE\test\test_epub_binding_metadata.py" "$env:GITHUB_WORKSPACE\test\test_presence_01_bom_events.py" "$env:GITHUB_WORKSPACE\test\test_presence_02_dom.py" "$env:GITHUB_WORKSPACE\test\test_presence_02_attributes.py" "$env:GITHUB_WORKSPACE\test\test_presence_02_node_lifecycle.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window_errors.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window_shells.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window_monitoring.py" "$env:GITHUB_WORKSPACE\test\test_window_native_data_monitoring.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_history_global.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_api_references.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_attributes.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_bom_references.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_dom_helpers.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_events.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_legacy_globals.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_old_window_calls.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_script_apis.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_value_objects.py" "$env:GITHUB_WORKSPACE\test\test_page_monitoring_mode.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_origins.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_generic_bindings.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_mutation_records.py" "$env:GITHUB_WORKSPACE\test\test_xml_http_request.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_xml_http_request.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_values.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_text.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_to_string.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_to_string_tag.py" "$env:GITHUB_WORKSPACE\test\test_bom_01_navigator.py" "$env:GITHUB_WORKSPACE\test\test_bom_01_events.py" "$env:GITHUB_WORKSPACE\test\test_bom_02_related_apps.py" "$env:GITHUB_WORKSPACE\test\test_bom_02_vibration.py" "$env:GITHUB_WORKSPACE\test\test_bom_03_legacy_quota.py" "$env:GITHUB_WORKSPACE\test\test_bom_04_navigator_methods.py" "$env:GITHUB_WORKSPACE\test\test_bom_05_permission_objects.py" "$env:GITHUB_WORKSPACE\test\test_bom_06_device_objects.py" "$env:GITHUB_WORKSPACE\test\test_bom_07_remaining_navigator.py" "$env:GITHUB_WORKSPACE\test\test_bom_08_observable_when.py" "$env:GITHUB_WORKSPACE\test\test_bom_09_related_bom.py" "$env:GITHUB_WORKSPACE\test\test_bom_10_digest.py" "$env:GITHUB_WORKSPACE\test\test_bom_10_reference.py" "$env:GITHUB_WORKSPACE\test\test_bom_10_storage.py" -q
+          python -m pytest "$env:GITHUB_WORKSPACE\test\test_package_import.py" "$env:GITHUB_WORKSPACE\test\test_import.py" "$env:GITHUB_WORKSPACE\test\test_version_separation.py" "$env:GITHUB_WORKSPACE\test\test_context_lifecycle.py" "$env:GITHUB_WORKSPACE\test\test_eval.py" "$env:GITHUB_WORKSPACE\test\test_conversion.py" -q --junitxml="$env:GITHUB_WORKSPACE\test-results\focused.xml"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest "$env:GITHUB_WORKSPACE\test"
+          python -m pytest "$env:GITHUB_WORKSPACE\test\test_history.py" "$env:GITHUB_WORKSPACE\test\test_epub_named_properties.py" "$env:GITHUB_WORKSPACE\test\test_epub_binding_metadata.py" "$env:GITHUB_WORKSPACE\test\test_presence_01_bom_events.py" "$env:GITHUB_WORKSPACE\test\test_presence_02_dom.py" "$env:GITHUB_WORKSPACE\test\test_presence_02_attributes.py" "$env:GITHUB_WORKSPACE\test\test_presence_02_node_lifecycle.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window_errors.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window_shells.py" "$env:GITHUB_WORKSPACE\test\test_presence_03_window_monitoring.py" "$env:GITHUB_WORKSPACE\test\test_window_native_data_monitoring.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_history_global.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_api_references.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_attributes.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_bom_references.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_dom_helpers.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_events.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_legacy_globals.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_old_window_calls.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_script_apis.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_value_objects.py" "$env:GITHUB_WORKSPACE\test\test_page_monitoring_mode.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_origins.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_generic_bindings.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_mutation_records.py" "$env:GITHUB_WORKSPACE\test\test_xml_http_request.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_xml_http_request.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_values.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_text.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_to_string.py" "$env:GITHUB_WORKSPACE\test\test_access_trace_to_string_tag.py" "$env:GITHUB_WORKSPACE\test\test_bom_01_navigator.py" "$env:GITHUB_WORKSPACE\test\test_bom_01_events.py" "$env:GITHUB_WORKSPACE\test\test_bom_02_related_apps.py" "$env:GITHUB_WORKSPACE\test\test_bom_02_vibration.py" "$env:GITHUB_WORKSPACE\test\test_bom_03_legacy_quota.py" "$env:GITHUB_WORKSPACE\test\test_bom_04_navigator_methods.py" "$env:GITHUB_WORKSPACE\test\test_bom_05_permission_objects.py" "$env:GITHUB_WORKSPACE\test\test_bom_06_device_objects.py" "$env:GITHUB_WORKSPACE\test\test_bom_07_remaining_navigator.py" "$env:GITHUB_WORKSPACE\test\test_bom_08_observable_when.py" "$env:GITHUB_WORKSPACE\test\test_bom_09_related_bom.py" "$env:GITHUB_WORKSPACE\test\test_bom_10_digest.py" "$env:GITHUB_WORKSPACE\test\test_bom_10_reference.py" "$env:GITHUB_WORKSPACE\test\test_bom_10_storage.py" -q --junitxml="$env:GITHUB_WORKSPACE\test-results\release-gate.xml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest "$env:GITHUB_WORKSPACE\test" -q --junitxml="$env:GITHUB_WORKSPACE\test-results\full.xml"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
       - uses: actions/upload-artifact@v4
         with:
-          name: iv8-windows-wheel-cp${{ matrix.python }}
-          path: wheelhouse/*.whl
+          name: liv8-windows-wheel-cp${{ matrix.python }}
+          path: |
+            wheelhouse/*.whl
+            dist/*.whl
+            test-results/*.xml
+            data/windows-build-input-verification.json
           if-no-files-found: error
 
   publish:
@@ -120,7 +142,7 @@ jobs:
       - name: Download all Windows wheels
         uses: actions/download-artifact@v4
         with:
-          pattern: iv8-windows-wheel-*
+          pattern: liv8-windows-wheel-*
           path: dist
           merge-multiple: true
       - name: Attach to GitHub Release

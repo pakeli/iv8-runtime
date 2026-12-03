@@ -14,9 +14,9 @@ currentScript / getElementById / body / documentElement unchanged.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://query.test/"
@@ -26,16 +26,16 @@ BASE = "https://query.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "NodeList", "HTMLCollection"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("document", "head", "querySelectorAll", "getElementsByTagName"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- fresh page ------------------------------------------------------------------
 
 @on_only
 def test_fresh_page_query_collections_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("document.head") is None
         assert page.eval("Array.isArray(document.querySelectorAll('div'))") is True
         assert page.eval("Array.isArray(document.getElementsByTagName('div'))") is False
@@ -48,7 +48,7 @@ def test_fresh_page_query_collections_empty():
 @on_only
 def test_document_head_present():
     html = "<html><head><title>t</title></head><body></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.head.tagName") == "HEAD"
 
@@ -56,7 +56,7 @@ def test_document_head_present():
 @on_only
 def test_document_head_absent_is_null():
     html = "<html><body><p>x</p></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.head") is None
 
@@ -66,7 +66,7 @@ def test_document_head_absent_is_null():
 @on_only
 def test_query_selector_all_by_id():
     html = "<html><body><div id='a'></div><div id='b'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.querySelectorAll('#a').length") == 1
         assert page.eval("document.querySelectorAll('#a')[0].id") == "a"
@@ -81,7 +81,7 @@ def test_query_selector_all_by_class_document_order():
             "<span id='s' class='y'></span>"
             "<p id='p2' class='x'></p>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "document.querySelectorAll('.x').map(e => e.id).join(',')"
@@ -93,7 +93,7 @@ def test_query_selector_all_by_tag_document_order():
     html = ("<html><body>"
             "<div id='d1'></div><p id='p'></p><div id='d2'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "document.querySelectorAll('div').map(e => e.id).join(',')"
@@ -105,7 +105,7 @@ def test_query_selector_all_by_tag_document_order():
 def test_query_selector_all_complex_selectors():
     # M11-34: combinators, selector lists, and the universal selector work.
     html = "<html><body><div class='a'><span class='b'></span></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "document.querySelectorAll('div span').map(e => e.tagName).join(',')"
@@ -131,7 +131,7 @@ def test_get_elements_by_tag_name():
     html = ("<html><body>"
             "<div id='d1'></div><p id='p'></p><div id='d2'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "Array.from(document.getElementsByTagName('div')).map(e => e.id).join(',')"
@@ -142,7 +142,7 @@ def test_get_elements_by_tag_name():
 @on_only
 def test_get_elements_by_tag_name_case_insensitive():
     html = "<html><body><div id='d1'></div><div id='d2'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementsByTagName('DIV').length") == 2
         assert page.eval("document.getElementsByTagName('Div').length") == 2
@@ -151,7 +151,7 @@ def test_get_elements_by_tag_name_case_insensitive():
 @on_only
 def test_get_elements_by_tag_name_star():
     html = "<html><head></head><body><div><p></p></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # All elements in document order: html, head, body, div, p.
         assert page.eval(
@@ -166,7 +166,7 @@ def test_scripts_alignment():
     html = ("<html><head><script id='e' src='a.js'></script></head>"
             "<body><script id='i'>0;</script>"
             "<script id='m' type='module'>0;</script></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={BASE + "a.js": "0;"})
         # getElementsByTagName('script') and document.scripts see the same set.
         by_tag = page.eval("Array.from(document.getElementsByTagName('script')).map(e => e.id).join(',')")
@@ -179,7 +179,7 @@ def test_scripts_alignment():
 
 @on_only
 def test_repeated_load_updates_queries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='a'></div></body></html>", base_url=BASE)
         assert page.eval("document.getElementsByTagName('div').length") == 1
         page.load(html="<html><body><span id='b'></span></body></html>", base_url=BASE)
@@ -191,8 +191,8 @@ def test_repeated_load_updates_queries():
 def test_failed_load_queries_reflect_failed_generation():
     html = ("<html><body><div id='a'></div>"
             "<script>throw new Error('x');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         # No rollback: the failed generation's tree is queryable.
         assert page.eval("document.getElementsByTagName('div').length") == 1
@@ -203,7 +203,7 @@ def test_failed_load_queries_reflect_failed_generation():
 def test_mutation_detaching_subtree_updates_queries():
     html = ("<html><body><div id='outer'>"
             "<span id='inner' class='c'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementsByTagName('span').length") == 1
         assert page.eval("document.querySelectorAll('.c').length") == 1
@@ -219,7 +219,7 @@ def test_mutation_detaching_subtree_updates_queries():
 @on_only
 def test_returned_collections_have_no_htmlcollection_extras():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.querySelectorAll('div').item") == "undefined"
         assert page.eval("typeof document.getElementsByTagName('div').namedItem") == "function"
@@ -230,7 +230,7 @@ def test_returned_collections_have_no_htmlcollection_extras():
 @on_only
 def test_query_selector_single_unchanged():
     html = "<html><body><div id='a' class='x'></div><div id='b' class='x'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # querySelector still returns the FIRST match (or null), unchanged.
         assert page.eval("document.querySelector('.x').id") == "a"

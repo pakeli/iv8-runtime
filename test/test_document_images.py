@@ -12,9 +12,9 @@ Assertions use .length / .id / .tagName only (never wrapper/collection identity)
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://images.test/"
@@ -24,8 +24,8 @@ BASE = "https://images.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLImageElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "images")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "images")
 
 
 # --- present, and a plain Array --------------------------------------------------
@@ -33,7 +33,7 @@ def test_no_new_python_surface():
 @on_only
 def test_images_is_a_plain_array():
     html = "<html><body><img id='i'></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("Array.isArray(document.images)") is True
         for member in ("item", "namedItem"):
@@ -47,7 +47,7 @@ def test_images_is_a_plain_array():
 
 @on_only
 def test_fresh_document_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("document.images.length") == 0
         assert page.eval("Array.isArray(document.images)") is True
@@ -63,7 +63,7 @@ def test_collect_all_in_document_order():
             "<span id='notimg'></span>"
             "<img id='c'>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -83,7 +83,7 @@ def test_collect_all_in_document_order():
 def test_consistency_with_queries():
     html = ("<html><body><img id='a'>"
             "<div><img id='b'></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -104,7 +104,7 @@ def test_consistency_with_queries():
 @on_only
 def test_live_across_tree_editing():
     html = "<html><body><img id='a'></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -126,7 +126,7 @@ def test_live_across_tree_editing():
 @on_only
 def test_detached_image_excluded():
     html = "<html><body><img id='a'></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -149,7 +149,7 @@ def test_detached_image_excluded():
 
 @on_only
 def test_repeated_load_recollects():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><img id='a'><img id='b'></body></html>", base_url=BASE)
         assert page.eval("document.images.length") == 2
         page.load(html="<html><body><img id='only'></body></html>", base_url=BASE)
@@ -163,8 +163,8 @@ def test_repeated_load_recollects():
 def test_failed_load_keeps_failed_tree_images():
     html = ("<html><body><img id='i'>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         # M3-2: no rollback — the parsed tree (incl. the image) stays installed.
         assert page.eval("document.readyState") == "loading"
@@ -176,23 +176,23 @@ def test_failed_load_keeps_failed_tree_images():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><img id='i'></body></html>", base_url=BASE)
         el = page.eval("document.images[0]")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><img id='i'></body></html>", base_url=BASE)
     el = page.eval("document.images[0]")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

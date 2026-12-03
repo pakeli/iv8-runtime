@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-methods.test/"
@@ -23,7 +23,7 @@ def _events(page):
 
 @on_only
 def test_method_reference_reads_are_get_method_and_calls_are_folded():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -49,7 +49,7 @@ def test_method_reference_reads_are_get_method_and_calls_are_folded():
 
 @on_only
 def test_intervening_access_keeps_reference_and_call_separate():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -74,7 +74,7 @@ def test_intervening_access_keeps_reference_and_call_separate():
 
 @on_only
 def test_method_descriptor_identity_override_and_non_function_read():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("hostProbe.echo === hostProbe.echo") is True
         begin_debug_capture(page)

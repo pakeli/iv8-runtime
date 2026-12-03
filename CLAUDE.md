@@ -1,6 +1,55 @@
 # CLAUDE.md
 
-**Latest implemented local candidate (`2026-11-28`): constructor-only Page logging; cross-platform release verification pending.** `Page(environment=None, *, mode="prod")` is the only public mode configuration. Debug records and prints load/eval/pump API activity, including calls before the first load and entries preceding script errors; mode persists across reloads. `load(mode=...)` is removed without an alias and raises `TypeError` before page changes. Default/prod is quiet. Fresh macOS arm64/Python 3.11.18 wheel: **741 focused passed; 3646 passed, 2 skipped full**. V8-free constructor/import/scope checks: **47 passed, 1 skipped**. This is a working-tree candidate on `4725e9f`; the native binary is unchanged and earlier cross-platform release runs do not certify this Python API change. Contract, source hashes and wheel evidence: `docs/page_constructor_mode.md`.
+## Version tracking requirement (2026-12-02)
+
+For every subsequent build containing iv8 code changes, bump the package version
+in `pyproject.toml` first and add its changes, verification and artifact identity
+to the root `CHANGELOG.md`. Historical installed baseline: iv8 0.0.1; the package
+rename uses liv8 0.0.2. Later increments follow the actual latest version. Do not
+reuse one version for different source changes or relabel old wheels. Full rules are in the
+`Package Versions and Changelog` section of `AGENTS.md`.
+
+## Python package rename (2026-12-03)
+
+The distribution and Python import namespace are `liv8` from version `0.0.2`.
+Callers must change `import iv8` / `from iv8 import ...` to `import liv8` /
+`from liv8 import ...`; the new wheel does not include an `iv8` compatibility
+alias. Python sources live under `python/liv8/`. Native C++ namespace/header
+paths, repository name and browser environment identity remain unchanged.
+Local macOS arm64/CPython 3.11.18 checks pass: 52 focused passed, 1 skipped;
+3747 passed, 2 skipped full. The wheel is verified in an isolated venv;
+cross-platform release verification remains pending. Source/wheel/install evidence
+is in `docs/liv8_package_rename.md` and `CHANGELOG.md`;
+historical iv8 wheel and release records below retain their original identities.
+
+## Local PerformanceObserver repair (2026-12-02)
+
+The ISBNdb log-first comparison led to native PerformanceObserver and
+PerformanceObserverEntryList in `browser/web/performance_observer.*`. They
+observe the existing mark/measure timeline with Page task delivery, buffering,
+drain/disconnect, errors, isolation and GC; supportedEntryTypes truthfully lists
+only mark/measure. Chrome 158 references and macOS arm64/CPython 3.11.18 checks:
+46 focused passed; 3744 passed, 2 skipped full. The candidate is isolated under
+`data/isbndb-performance-observer-2026-12-02`. At the user's later request, the
+same wheel was installed into `/Users/lil/miniconda3/envs/iv8-test` on 2026-12-02
+23:35 Asia/Shanghai, with a prior-package backup, 17 verified packaged files and
+46 passing installed-environment focused tests. No cross-platform release was
+performed. Target replay now reaches missing
+attachShadow in the iframe and the parent unsupported-browser branch. See
+`docs/performance_observer.md`; never conflate the user's real-browser success
+with iv8 validation or describe the truncated successful CDP trace as complete.
+
+**Latest locally verified candidate (`2026-11-29`): native navigator plugin/MIME collections; cross-platform release verification pending.** navigator.plugins and navigator.mimeTypes now return stable native PluginArray/MimeTypeArray objects. The existing pdfViewerEnabled=false default selects empty collections; true selects five PDF plugins and two MIME types. Native interfaces, indexed/named lookup, methods, identity, mutation, prototype/receiver rules and fresh MIME GC follow Chrome 158 enabled/disabled references. Truthy refresh records a reload intent only. macOS arm64/Python 3.11.18: **181 focused passed, 1 skipped; 3712 passed, 2 skipped full; 43 move-audit passed**. This working-tree candidate includes the earlier logging/XHR work. Scope, source hashes and artifact evidence: `docs/plugin_collections.md`.
+
+**Previous locally verified candidate (`2026-11-29`): native Plugin interface.** The global Plugin interface now matches Chrome 158 native constructor/prototype shape, descriptors, readonly getters, item/namedItem methods, illegal construction/receiver errors and the original Array.values iterator. Plugin instances and PluginArray/MimeType collections are separate work; navigator.plugins/mimeTypes remain frozen empty arrays. macOS arm64/Python 3.11.18: **155 focused passed; 3684 passed, 2 skipped full; 43 move-audit passed**. This working-tree candidate retains the earlier logging and XHR fixes. Browser reference, current boundary, follow-up collection design and artifact evidence: `docs/plugin_interface.md`.
+
+**Previous locally verified candidate (`2026-11-29`): debug-only intrinsic toString monitoring.** Default/explicit prod preserves the two original V8 toString functions; only debug installs their monitoring Proxies before user code and across reloads. Direct Inspector checks confirm native functions without Proxy internals in prod, and Proxy entries with normal logs in debug. JS results/shape, Page isolation, cached debug aliases and user overrides remain protected. macOS arm64/Python 3.11.18: **154 focused passed; 3673 passed, 2 skipped full**. The working-tree candidate includes the earlier XHR and API-value output changes. Scope, source hashes and wheel evidence: `docs/debug_only_to_string.md`.
+
+**Previous locally verified candidate (`2026-11-29`): XHR constructor prototype lookup repair.** XMLHttpRequest now reuses the prototype V8 already selected for its constructor receiver, preventing a second `newTarget.prototype` read, extra side effects, wrong prototype selection or a spurious exception. Chrome 158 reference also verifies non-object fallback to `Object.prototype` while retaining native XHR branding. New regressions: old wheel **10 failed / 2 passed**, repaired wheel **12 passed**; existing XHR/Web IDL checks **183 passed**. Full macOS arm64/Python 3.11.18 suite: **3661 passed, 2 skipped**. The native extension is rebuilt against the same pinned V8. This working-tree candidate includes the earlier API-value log refinement; contract, reference and artifact evidence: `docs/xhr_new_target.md`.
+
+**Previous locally verified candidate (`2026-11-28`): API activity and iv8 return values.** The user requests simple execution logs and declines missing-API diagnosis/classification. After committing constructor-only mode as `c1a2ec8`, the current output change prints confirmed absent property reads as `undefined` and known method references as `<Function>`. Existing values, exceptions and native host-type labels remain intact. macOS arm64/Python 3.11.18 wheel: **272 focused passed; 3649 passed, 2 skipped full**. The native binary is unchanged. This output refinement is a working-tree candidate; contract and exact source/wheel evidence: `docs/mode_output_values.md`.
+
+**Previous locally verified candidate (`2026-11-28`): constructor-only Page logging, committed as `c1a2ec8`.** `Page(environment=None, *, mode="prod")` is the only public mode configuration. Debug records and prints load/eval/pump API activity, including calls before the first load and entries preceding script errors; mode persists across reloads. `load(mode=...)` is removed without an alias and raises `TypeError` before page changes. Default/prod is quiet. Fresh macOS arm64/Python 3.11.18 wheel: **741 focused passed; 3646 passed, 2 skipped full**. V8-free constructor/import/scope checks: **47 passed, 1 skipped**. This change was locally verified on base `4725e9f` and then committed as `c1a2ec8`; the native binary is unchanged and earlier cross-platform release runs do not certify this Python API change. Contract, source hashes and wheel evidence: `docs/page_constructor_mode.md`.
 
 **Previous locally verified candidate (`2026-11-28`): mode-only logging with concrete native host types.** The public manual Page trace-control/read/report family remains removed. Mode debug/prod is the access-log entry point, now rendering known native values as `<HTMLDocument>`, `<Navigator>`, `<HTMLDivElement>`, etc. Optional type metadata comes only from direct native backings; no JS constructor/tag getters, object enumeration or Proxy unwrapping is performed. Unknown objects retain generic markers, and existing internal summary kinds are unchanged. The priority macOS arm64/Python 3.11.18 wheel from source `2a83885` (runtime `c1bcf74`) passes **334 focused tests; 3608 passed, 2 skipped full** in an isolated installation. The preceding Python 3.13.5 build passed the same checks. The build reuses pinned V8 15.0.245.19; fixed-source build evidence is in `docs/mode_host_type_labels.md`. The preceding mode-only V8-free smoke passed 11/1; cross-platform validation of the combined change remains pending. Contracts/evidence: `docs/mode_only_logging.md`, `docs/mode_only_logging_report.md`, `docs/mode_host_type_labels.md`. Latest cross-platform runtime remains d475309 and CI-runner verification c143dee; neither certifies these changes.
 
@@ -481,7 +530,7 @@ milestone should update **all** of the applicable files below, not just one:
 - `docs/decision_log.md` (scope decision, priority changes, verification);
 - `docs/runtime_surface.md` (surface index and milestone map);
 - `CLAUDE.md` (reality check and “what stage is the project in” answers);
-- `python/iv8/__init__.py` docstring plus `docs/dom_bom_gaps.md`,
+- `python/liv8/__init__.py` docstring plus `docs/dom_bom_gaps.md`,
   `docs/host_access_trace.md`, and `docs/dev_setup.md` when the slice touches
   those surfaces.
 

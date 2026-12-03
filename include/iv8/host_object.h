@@ -42,6 +42,12 @@ public:
     // Other hosts retain their existing own-property shape.
     virtual std::string prototype_key() const { return {}; }
 
+    // Return true when this host supplies its own property-handler setup,
+    // including an ordinary object with no interceptors. False uses the default
+    // host handlers. Plugin collections opt into native exotic behavior here.
+    virtual bool configure_object_template(v8::Isolate*,
+        v8::Local<v8::ObjectTemplate>) { return false; }
+
     // Produce the value for property `name`. Runs inside the isolate/context
     // scopes; return a Local built from `isolate`/`context`.
     virtual v8::Local<v8::Value> get_property(v8::Isolate* isolate,

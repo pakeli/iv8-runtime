@@ -11,9 +11,9 @@ beforeunload / unload.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 DOC = "<html><head><title>Hi</title></head><body><p id='p'>x</p></body></html>"
@@ -26,17 +26,17 @@ def test_no_python_lifecycle_surface():
     # Lifecycle events are JS-only; no new Python surface, no Page event/lifecycle
     # dispatch methods leaked onto the public Page.
     for name in ("Event", "EventTarget", "Window"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("addEventListener", "removeEventListener", "dispatchEvent",
                  "dispatch_lifecycle_events", "on_load", "on"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- window is now a JS-side event target ---------------------------------------
 
 @on_only
 def test_window_is_event_target():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE)
         assert page.eval("typeof window.addEventListener") == "function"
         assert page.eval("typeof window.removeEventListener") == "function"
@@ -45,7 +45,7 @@ def test_window_is_event_target():
 
 @on_only
 def test_window_manual_dispatch_and_target():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE)
         # window listeners fire on a manual dispatch, and event.target === window.
         assert page.eval(
@@ -60,7 +60,7 @@ def test_window_manual_dispatch_and_target():
 
 @on_only
 def test_window_remove_event_listener():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE)
         assert page.eval(
             """
@@ -79,7 +79,7 @@ def test_window_remove_event_listener():
 
 @on_only
 def test_dom_content_loaded_auto_fires():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE, scripts=[{
             "name": "s",
             "code": "globalThis.n = 0; "
@@ -90,7 +90,7 @@ def test_dom_content_loaded_auto_fires():
 
 @on_only
 def test_load_event_auto_fires():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE, scripts=[{
             "name": "s",
             "code": "globalThis.n = 0; "
@@ -101,7 +101,7 @@ def test_load_event_auto_fires():
 
 @on_only
 def test_lifecycle_event_targets():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE, scripts=[{
             "name": "s",
             "code": """
@@ -116,7 +116,7 @@ def test_lifecycle_event_targets():
 
 @on_only
 def test_fixed_order_dom_content_loaded_before_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE, scripts=[{
             "name": "s",
             "code": """
@@ -132,8 +132,8 @@ def test_fixed_order_dom_content_loaded_before_load():
 
 @on_only
 def test_failed_script_load_dispatches_no_lifecycle_events():
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=DOC, base_url=BASE, scripts=[
                 {"name": "a", "code": (
                     "globalThis.n = 0; "
@@ -158,7 +158,7 @@ def test_repeated_load_redispatches():
         "window.addEventListener('load', () => { n++; }); "
         "document.addEventListener('DOMContentLoaded', () => { n++; });"
     )}
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE, scripts=[reg])
         assert page.eval("globalThis.n") == 2   # DOMContentLoaded + load
         # A second successful load rebuilds the generation and re-dispatches both.
@@ -170,7 +170,7 @@ def test_repeated_load_redispatches():
 
 @on_only
 def test_ready_state_complete_after_load_with_lifecycle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE, scripts=[{
             "name": "s",
             "code": "window.addEventListener('load', () => {});",
@@ -180,7 +180,7 @@ def test_ready_state_complete_after_load_with_lifecycle():
 
 @on_only
 def test_document_ready_state_unchanged():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=DOC, base_url=BASE)
         # M3-4 does NOT migrate document.readyState — it stays "complete" (M2-6).
         assert page.eval("document.readyState") == "complete"
@@ -190,7 +190,7 @@ def test_document_ready_state_unchanged():
 
 @on_only
 def test_no_auto_dispatch_before_first_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         # A fresh page has not run load(), so nothing was auto-dispatched; a
         # listener added now sees no retroactive firing.
         assert page.eval(

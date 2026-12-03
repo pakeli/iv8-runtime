@@ -1,0 +1,150 @@
+{
+  "browser": "Google Chrome 158.0.8127.88",
+  "captured_at_utc": "2026-11-28T16:46:56.485436+00:00",
+  "probe_sha256": "e1ee0ae827e99c6767a1ac5e63307582aab11323cafaae6f9e3fd56d2caca52e",
+  "html_sha256": "ac8906c7110c4cc821a5f5de541cd18b61bce62da5e4ed8357baf4d54edf868e",
+  "execution": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "profile": "fresh temporary headless profile",
+    "profile_path": "<temporary-profile>",
+    "origin": "data: (opaque origin)",
+    "network": "data: document; external DNS disabled; background networking disabled; no XHR open/send or transport",
+    "arguments": [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-domain-reliability",
+      "--disable-sync",
+      "--disable-extensions",
+      "--no-pings",
+      "--metrics-recording-only",
+      "--disable-crash-reporter",
+      "--safebrowsing-disable-auto-update",
+      "--disable-features=MediaRouter,OptimizationHints",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--no-proxy-server",
+      "--lang=en-US",
+      "--user-data-dir=<temporary-profile>",
+      "--dump-dom",
+      "data:text/html;charset=utf-8,<inline-probe>"
+    ],
+    "transport": "local Chrome CLI --dump-dom; synchronous inline probe on DOMContentLoaded",
+    "timeout_seconds": 30
+  },
+  "result": {
+    "ordinary": {
+      "prototypeIsXHR": true,
+      "prototypeIsObject": false,
+      "instanceOfXHR": true,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "subclass": {
+      "prototypeIsDerived": true,
+      "instanceOfDerived": true,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": false,
+      "instanceOfXHR": true,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "changing_prototype": {
+      "prototypeReads": 1,
+      "constructed": true,
+      "prototypeIsFirst": true,
+      "prototypeIsSecond": false,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": false,
+      "instanceOfXHR": true,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "throws_on_second": {
+      "prototypeReads": 1,
+      "constructed": true,
+      "prototypeIsFirst": true,
+      "prototypeIsSecond": false,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": false,
+      "instanceOfXHR": true,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "throws_on_first": {
+      "prototypeReads": 1,
+      "constructed": false,
+      "sameSentinel": true,
+      "errorName": "RangeError",
+      "errorMessage": "prototype read sentinel"
+    },
+    "null_prototype": {
+      "prototypeReads": 1,
+      "constructed": true,
+      "prototypeIsSelected": false,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": true,
+      "instanceOfXHR": false,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "undefined_prototype": {
+      "prototypeReads": 1,
+      "constructed": true,
+      "prototypeIsSelected": false,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": true,
+      "instanceOfXHR": false,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "number_prototype": {
+      "prototypeReads": 1,
+      "constructed": true,
+      "prototypeIsSelected": false,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": true,
+      "instanceOfXHR": false,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    },
+    "custom_null_prototype": {
+      "prototypeReads": 1,
+      "constructed": true,
+      "prototypeIsSelected": true,
+      "prototypeIsXHR": false,
+      "prototypeIsObject": false,
+      "instanceOfXHR": false,
+      "brand": {
+        "readyState": 0,
+        "uploadTag": "[object XMLHttpRequestUpload]",
+        "uploadSameObject": true
+      }
+    }
+  }
+}

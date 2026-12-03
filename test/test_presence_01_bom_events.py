@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://presence-01.test/"
 HTML = '<html><body><div id="parent"><span id="child"></span></div></body></html>'
 INVENTORY = Path(__file__).resolve().parents[1] / "docs" / "browser_api_inventory.json"
@@ -37,7 +37,7 @@ UA_DATA = {
 
 @pytest.mark.parametrize("tracing", [False, True])
 def test_native_invalid_event_has_active_path_and_dispatch_guard(tracing):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body><input required></body></html>', BASE)
         if tracing:
             begin_debug_capture(page)
@@ -66,7 +66,7 @@ def evaluate(page, body):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -79,7 +79,7 @@ def test_navigator_configuration_and_high_entropy_promise(nested):
         "deviceMemory": 16.0, "userAgentData": UA_DATA,
     }
     environment = {"navigator": metadata} if nested else metadata
-    with iv8.Page(environment=environment) as value:
+    with liv8.Page(environment=environment) as value:
         value.load(HTML, BASE)
         assert value.eval("navigator.appVersion") == metadata["appVersion"]
         assert value.eval("navigator.deviceMemory") == 16.0
@@ -117,7 +117,7 @@ def test_navigator_default_derivation_and_identity_prototypes(page):
 
 
 def test_ua_brands_are_fresh_frozen_arrays_with_independent_records():
-    with iv8.Page(environment={"userAgentData": UA_DATA}) as value:
+    with liv8.Page(environment={"userAgentData": UA_DATA}) as value:
         assert value.eval("""(() => {
             const data = navigator.userAgentData;
             const first = data.brands;
@@ -157,7 +157,7 @@ def test_high_entropy_argument_outcomes_use_promise_channel(page, argument, expe
 ])
 def test_invalid_new_environment_metadata_is_rejected(metadata):
     with pytest.raises(TypeError):
-        iv8.Page(environment=metadata)
+        liv8.Page(environment=metadata)
 
 
 def test_ancestor_origins_is_a_stable_empty_dom_string_list(page):
@@ -309,7 +309,7 @@ def test_new_host_objects_and_handlers_reset_without_cross_page_state(page):
         navigator.userActivation.localMarker = 1; location.ancestorOrigins.localMarker = 1;
         window.onclick = () => {}; document.onclick = () => {};
         document.getElementById('child').onclick = () => {};""")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert other.eval("""navigator.userAgentData.localMarker === undefined &&
             navigator.userActivation.localMarker === undefined && location.ancestorOrigins.localMarker === undefined &&
             window.onclick === null && document.onclick === null""")
@@ -322,7 +322,7 @@ def test_new_host_objects_and_handlers_reset_without_cross_page_state(page):
 @pytest.mark.parametrize("name", CONSOLE_METHODS)
 def test_new_console_methods_execute_without_return_value(page, name):
     assert page.eval("typeof console." + name) == "function"
-    assert page.eval("console." + name + "('presence')") is iv8.JSUndefined
+    assert page.eval("console." + name + "('presence')") is liv8.JSUndefined
 
 
 def test_console_count_reset_preserves_counting_behavior(page, caplog):
@@ -351,7 +351,7 @@ def test_console_time_log_uses_virtual_clock_and_preserves_extra_data(page, capl
     with caplog.at_level(logging.INFO, logger="iv8.console"):
         page.eval("console.time('timer')")
         page.advance(12, max_steps=10)
-        assert page.eval("console.timeLog('timer', 'detail', 7)") is iv8.JSUndefined
+        assert page.eval("console.timeLog('timer', 'detail', 7)") is liv8.JSUndefined
         page.eval("console.time('timer')")
         page.advance(5, max_steps=10)
         page.eval("console.timeLog('timer'); console.timeEnd('timer', 'ignored'); console.timeLog('timer')")

@@ -5,15 +5,15 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://window-errors.test/"
 
 
 def test_window_event_restores_outer_callback_and_idle_value_after_listener_errors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.capture_async_errors()
         page.load("<html><body></body></html>", BASE)
         assert page.eval("""(() => {
@@ -38,7 +38,7 @@ def test_window_event_restores_outer_callback_and_idle_value_after_listener_erro
 def test_window_event_replaceable_shadow_survives_dispatch_and_resets_on_load():
     reference = json.loads((Path(__file__).parent / "fixtures/presence_03_window_errors/chrome.json").read_text())
     assert reference["result"]["assigned"]["descriptor"]["data"] is True
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""(() => {
             const original = Object.getOwnPropertyDescriptor(window, 'event');
             window.event = 42;
@@ -56,7 +56,7 @@ def test_window_event_replaceable_shadow_survives_dispatch_and_resets_on_load():
 
 
 def test_report_error_exposes_original_value_native_event_and_bounded_handler_model():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""(() => {
             const error = new Error('synthetic-report');
             const seen = [];
@@ -78,7 +78,7 @@ def test_report_error_exposes_original_value_native_event_and_bounded_handler_mo
 
 
 def test_report_error_primitive_missing_argument_and_independent_context_state():
-    with iv8.Page() as first, iv8.Page() as second:
+    with liv8.Page() as first, liv8.Page() as second:
         first.eval("window.event = 'first-only'")
         assert first.eval("""(() => {
             let seen = false;
@@ -91,7 +91,7 @@ def test_report_error_primitive_missing_argument_and_independent_context_state()
             return seen && window.event === 'first-only';
         })()""")
         assert second.eval("window.event === undefined")
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             second.eval("reportError()")
         assert caught.value.name == "TypeError"
         assert second.eval("window.event === undefined")

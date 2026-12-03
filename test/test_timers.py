@@ -8,36 +8,36 @@ rules; a throwing callback leaves the page usable.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 
 # --- API-shape guards -----------------------------------------------------------
 
 def test_page_exposes_manual_pumps_both_modes():
-    assert hasattr(iv8.Page, "run_timers")
-    assert hasattr(iv8.Page, "run_jobs")
+    assert hasattr(liv8.Page, "run_timers")
+    assert hasattr(liv8.Page, "run_jobs")
 
 
 def test_no_new_public_python_api_for_m2_4():
-    # Timer functions are JS globals, not iv8 module / no auto-loop control API.
+    # Timer functions are JS globals, not liv8 module / no auto-loop control API.
     for name in ("setTimeout", "setInterval", "clearTimeout", "clearInterval",
                  "run_loop", "start_loop"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_still_minimal_after_m2_4():
     for forbidden in ("navigate", "reload", "document"):
-        assert not hasattr(iv8.Page, forbidden)
+        assert not hasattr(liv8.Page, forbidden)
 
 
 # --- timers exist ---------------------------------------------------------------
 
 @on_only
 def test_timer_functions_exist():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for name in ("setTimeout", "clearTimeout", "setInterval", "clearInterval"):
             assert page.eval(f"typeof {name}") == "function"
 
@@ -46,7 +46,7 @@ def test_timer_functions_exist():
 
 @on_only
 def test_settimeout_requires_manual_pump():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.hits = 0")
         tid = page.eval("setTimeout(() => { globalThis.hits += 1; }, 0)")
         assert isinstance(tid, int)
@@ -59,7 +59,7 @@ def test_settimeout_requires_manual_pump():
 
 @on_only
 def test_cleartimeout_cancels():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.hits = 0")
         tid = page.eval("setTimeout(() => { globalThis.hits += 1; }, 0)")
         page.eval(f"clearTimeout({tid})")
@@ -71,7 +71,7 @@ def test_cleartimeout_cancels():
 
 @on_only
 def test_setinterval_fires_each_pump_until_cleared():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ticks = 0")
         iid = page.eval("setInterval(() => { globalThis.ticks += 1; }, 0)")
         page.run_timers()
@@ -87,7 +87,7 @@ def test_setinterval_fires_each_pump_until_cleared():
 
 @on_only
 def test_timers_fire_in_delay_then_registration_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.order = []")
         page.eval("setTimeout(() => globalThis.order.push('b'), 10)")
         page.eval("setTimeout(() => globalThis.order.push('a'), 0)")
@@ -98,7 +98,7 @@ def test_timers_fire_in_delay_then_registration_order():
 @on_only
 def test_timer_scheduled_during_pump_fires_next_pump():
     # A self-rescheduling timeout must NOT loop forever within one pump.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.n = 0")
         page.eval(
             "setTimeout(function again() {"
@@ -115,7 +115,7 @@ def test_timer_scheduled_during_pump_fires_next_pump():
 
 @on_only
 def test_callback_can_mutate_global_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.value = 1")
         page.eval("setTimeout(() => { globalThis.value = 42; }, 0)")
         page.run_timers()
@@ -124,7 +124,7 @@ def test_callback_can_mutate_global_state():
 
 @on_only
 def test_throwing_callback_leaves_page_usable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = false")
         page.eval(
             "setTimeout(() => { globalThis.ran = true;"
@@ -139,7 +139,7 @@ def test_throwing_callback_leaves_page_usable():
 
 @on_only
 def test_run_jobs_drains_microtasks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval(
             "globalThis.job = 0;"
             "Promise.resolve().then(() => { globalThis.job = 1; });"
@@ -153,10 +153,10 @@ def test_run_jobs_drains_microtasks():
 
 @on_only
 def test_pumps_after_dispose_use_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.eval("setTimeout(() => {}, 0)")
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_timers()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_jobs()

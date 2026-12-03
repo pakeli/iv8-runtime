@@ -9,9 +9,9 @@ rules.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://example.test/a/b?q=1#h"
@@ -30,16 +30,16 @@ EXPECTED_AFTER_LOAD = {
 # --- API-shape guards (both build modes) ----------------------------------------
 
 def test_page_exposes_load_both_modes():
-    assert hasattr(iv8.Page, "load")
+    assert hasattr(liv8.Page, "load")
 
 
 def test_no_document_or_navigation_api_leaked():
     # M2-5 adds only Page.load; no document/navigation surface.
     for name in ("document", "navigator", "location", "history"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for forbidden in ("navigate", "reload", "goto", "assign", "replace",
                       "document", "querySelector", "getElementById"):
-        assert not hasattr(iv8.Page, forbidden)
+        assert not hasattr(liv8.Page, forbidden)
 
 
 # --- type validation ------------------------------------------------------------
@@ -47,7 +47,7 @@ def test_no_document_or_navigation_api_leaked():
 def test_load_type_validation():
     if not v8_linked:
         pytest.skip("V8 not linked (Page() unavailable)")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         with pytest.raises(TypeError):
             page.load(html=123, base_url="https://x.test/")
         with pytest.raises(TypeError):
@@ -58,7 +58,7 @@ def test_load_type_validation():
 
 @on_only
 def test_load_is_callable_and_switches_location():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         # Default base URL before any load.
         assert page.eval("location.href") == "https://iv8.invalid/"
         page.load(html="<html><body>hi</body></html>", base_url=BASE)
@@ -71,7 +71,7 @@ def test_load_is_callable_and_switches_location():
 
 @on_only
 def test_repeated_load_replaces_page_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<a>", base_url="https://one.test/p")
         page.eval("globalThis.marker = 123")
         assert page.eval("globalThis.marker") == 123
@@ -86,14 +86,14 @@ def test_repeated_load_replaces_page_state():
 
 @on_only
 def test_load_invalidates_retained_values():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         handle = page.eval("({ a: 1 })", to_py=False)
-        assert isinstance(handle, iv8.JSValue)
+        assert isinstance(handle, liv8.JSValue)
         assert handle.context_alive
         page.load(html="<x>", base_url="https://three.test/")
         # The old context was torn down: the retained wrapper fails safely.
         assert handle.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             _ = handle.type_name
 
 
@@ -103,7 +103,7 @@ def test_load_invalidates_retained_values():
 def test_globals_console_navigator_location_timers_after_load(caplog):
     import logging
 
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url="https://after.test/x")
         # globals
         assert page.eval("window === globalThis") is True
@@ -131,12 +131,12 @@ def test_globals_console_navigator_location_timers_after_load(caplog):
 
 @on_only
 def test_load_eval_pump_after_dispose_use_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<a>", base_url="https://x.test/")
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.load(html="<b>", base_url="https://y.test/")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("1 + 1")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_timers()

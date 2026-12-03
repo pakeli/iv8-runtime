@@ -7,9 +7,9 @@ environment + get_defaults.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-batch2.test/"
@@ -36,7 +36,7 @@ def _setup(page):
 
 @on_only
 def test_attribute_api():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("root.hasAttributes()") is True
         assert page.eval("root.getAttributeNames().join(',')") == (
@@ -71,7 +71,7 @@ def test_attribute_api():
 
 @on_only
 def test_tree_editing_conveniences():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("root.hasChildNodes()") is True
         assert page.eval("root.firstChild.id") == "inner"
@@ -97,7 +97,7 @@ def test_tree_editing_conveniences():
 
 @on_only
 def test_clone_node_and_equality():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -125,7 +125,7 @@ def test_clone_node_and_equality():
 
 @on_only
 def test_url_search_params_snapshot():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -143,7 +143,7 @@ def test_url_search_params_snapshot():
 
 @on_only
 def test_select_extension():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("sel.options.length") == 3
         assert page.eval("sel.options[0].value") == "1"
@@ -172,7 +172,7 @@ def test_select_extension():
 # --- M11-17: nested environment + get_defaults --------------------------------
 
 def test_nested_environment_defaults_shape():
-    defaults = iv8.Page.get_defaults()
+    defaults = liv8.Page.get_defaults()
     assert set(defaults) == {"navigator", "screen", "window"}
     assert set(defaults["navigator"]) == {
         "userAgent", "appVersion", "deviceMemory", "userAgentData",
@@ -193,9 +193,9 @@ def test_nested_environment_defaults_shape():
     defaults["navigator"]["userAgentData"]["platform"] = "mutated"
     defaults["navigator"]["userAgentData"]["brands"].append({"brand": "mutated", "version": "0"})
     defaults["navigator"]["userAgentData"]["fullVersionList"].append({"brand": "mutated", "version": "0.0"})
-    assert iv8.Page.get_defaults()["navigator"]["userAgent"] != "mutated"
-    assert "mutated" not in iv8.Page.get_defaults()["navigator"]["languages"]
-    navigator_defaults = iv8.Page.get_defaults()["navigator"]
+    assert liv8.Page.get_defaults()["navigator"]["userAgent"] != "mutated"
+    assert "mutated" not in liv8.Page.get_defaults()["navigator"]["languages"]
+    navigator_defaults = liv8.Page.get_defaults()["navigator"]
     assert navigator_defaults["appVersion"] == "5.0 (compatible; iv8)"
     assert navigator_defaults["deviceMemory"] == 8.0
     assert navigator_defaults["userAgentData"] == {
@@ -203,7 +203,7 @@ def test_nested_environment_defaults_shape():
         "bitness": "", "model": "", "platformVersion": "", "uaFullVersion": "",
         "fullVersionList": [], "wow64": False,
     }
-    assert "userAgent" in iv8.Page.get_default_environment()
+    assert "userAgent" in liv8.Page.get_default_environment()
 
 
 @on_only
@@ -216,7 +216,7 @@ def test_nested_environment_applied():
         "window": {"devicePixelRatio": 2, "innerWidth": 640,
                    "outerWidth": 900, "screenX": 5},
     }
-    with iv8.Page(environment=environment) as page:
+    with liv8.Page(environment=environment) as page:
         page.load("<html><body></body></html>", BASE)
         assert page.eval("navigator.userAgent") == "nested-UA"
         assert page.eval("navigator.language") == "fr"
@@ -236,12 +236,12 @@ def test_nested_environment_applied():
 
 def test_nested_environment_validation():
     with pytest.raises(TypeError):
-        iv8.Page(environment={"navigator": {}, "userAgent": "x"})
+        liv8.Page(environment={"navigator": {}, "userAgent": "x"})
     with pytest.raises(TypeError):
-        iv8.Page(environment={"navigator": {"unknown": "x"}})
+        liv8.Page(environment={"navigator": {"unknown": "x"}})
     with pytest.raises(TypeError):
-        iv8.Page(environment={"screen": "not-a-mapping"})
+        liv8.Page(environment={"screen": "not-a-mapping"})
     with pytest.raises(TypeError):
-        iv8.Page(environment={"navigator": {"webdriver": "yes"}})
+        liv8.Page(environment={"navigator": {"webdriver": "yes"}})
     with pytest.raises(TypeError):
-        iv8.Page(environment={"navigator": {"languages": []}})
+        liv8.Page(environment={"navigator": {"languages": []}})

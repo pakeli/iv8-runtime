@@ -5,23 +5,23 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 
 
 def test_css_escape_matches_isolated_chrome_identifier_and_utf16_reference():
     reference = json.loads((Path(__file__).parent / "fixtures/presence_03_css_escape/chrome.json").read_text())
     inputs = [json.loads(case["input_json"]) for case in reference["cases"]]
     expected = [json.loads(case["output_json"]) for case in reference["cases"]]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         actual = json.loads(page.eval("JSON.stringify(" + json.dumps(inputs) + ".map(value => CSS.escape(value)))"))
         assert actual == expected
 
 
 def test_window_shells_use_canonical_prototypes_without_new_interface_globals():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""(() => {
             const cachePrototype = Object.getPrototypeOf(caches);
             const hidden = ['CacheStorage', 'CookieStore', 'IDBFactory', 'Navigation',
@@ -47,7 +47,7 @@ def test_window_shells_use_canonical_prototypes_without_new_interface_globals():
 
 
 def test_event_shells_dispatch_synthetic_events_and_reset_with_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         result = json.loads(page.eval("""JSON.stringify((() => {
             globalThis.shellEvents = [];
             cookieStore.addEventListener('change', () => shellEvents.push('listener'));
@@ -67,8 +67,8 @@ def test_event_shells_dispatch_synthetic_events_and_reset_with_generation():
 
 
 def test_unavailable_window_backends_throw_or_reject_instead_of_fulfilling():
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as caught:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as caught:
             page.eval("indexedDB.open('offline-only')")
         assert caught.value.name == "NotSupportedError"
         assert page.eval("""(() => {

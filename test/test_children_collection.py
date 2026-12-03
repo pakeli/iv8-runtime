@@ -14,9 +14,9 @@ only.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://children.test/"
@@ -26,8 +26,8 @@ BASE = "https://children.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "Node", "HTMLCollection"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "children")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "children")
 
 
 # --- present, and a plain Array --------------------------------------------------
@@ -35,7 +35,7 @@ def test_no_new_python_surface():
 @on_only
 def test_children_is_a_plain_array():
     html = "<html><body><div id='d'><span id='c'></span></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("Array.isArray(document.getElementById('d').children)") is True
         # No HTMLCollection extras.
@@ -48,7 +48,7 @@ def test_children_is_a_plain_array():
 
 @on_only
 def test_detached_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -67,7 +67,7 @@ def test_order():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><b id='b'></b><i id='c'></i>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -88,7 +88,7 @@ def test_consistency_with_count_first_last():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span><span id='c'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -110,7 +110,7 @@ def test_consistency_with_count_first_last():
 def test_live_updates():
     html = ("<html><body><div id='root'><span id='a'></span></div>"
             "<div id='other'></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -141,7 +141,7 @@ def test_live_updates():
 
 @on_only
 def test_detached_subtree_readable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -163,7 +163,7 @@ def test_detached_subtree_readable():
 @on_only
 def test_script_child_visible_but_inert():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -186,23 +186,23 @@ def test_script_child_visible_but_inert():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('d')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('d')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

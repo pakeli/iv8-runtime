@@ -17,9 +17,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://watchbreak.test/"
@@ -31,18 +31,18 @@ _DIV_PAGE = "<html><body><div id='d'></div></body></html>"
 
 def test_surface_shape():
     # No NEW public API — watch_apis just gains a keyword arg. read stays present.
-    assert hasattr(iv8.Page, "watch_apis")
-    assert hasattr(iv8.Page, "read_watch_api_hits")
+    assert hasattr(liv8.Page, "watch_apis")
+    assert hasattr(liv8.Page, "read_watch_api_hits")
     # explicitly-frozen extras still absent
     for attr in ("pause", "resume", "clear_watch_apis"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- break_on_hit=False keeps the M9-2 pure-record semantics --------------------
 
 @on_only
 def test_break_false_is_pure_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"], break_on_hit=False)
         page.load(
             html="<html><body><div></div>"
@@ -60,7 +60,7 @@ def test_break_false_is_pure_record():
 @on_only
 def test_break_true_records_only_without_attach():
     # devtools_url() never called -> no Inspector at all -> record only, no error.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"], break_on_hit=True)
         page.load(
             html="<html><body><div></div>"
@@ -75,7 +75,7 @@ def test_break_true_records_only_without_attach():
 def test_break_true_no_session_records_only():
     # devtools_url() enabled (Inspector base) but NO client connected -> no session
     # -> still record-only, no pause, no error (口径 1).
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=_DIV_PAGE, base_url=BASE)
         page.devtools_url()  # inspector base, but no attached session yet
         page.watch_apis(["document.querySelector"], break_on_hit=True)
@@ -87,7 +87,7 @@ def test_break_true_no_session_records_only():
 
 @on_only
 def test_break_true_pauses_with_attached_session():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=_DIV_PAGE, base_url=BASE)
         page.devtools_url()  # enable the Inspector base
         # attach a session + enable the Debugger domain via the native CDP bridge
@@ -107,7 +107,7 @@ def test_break_true_pauses_with_attached_session():
 
 @on_only
 def test_unregistered_no_pause():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=_DIV_PAGE, base_url=BASE)
         page.devtools_url()
         page._native.devtools_dispatch(
@@ -123,7 +123,7 @@ def test_unregistered_no_pause():
 
 @on_only
 def test_path_validation_unchanged():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         for bad in ("nope", 5, [1], [None]):
             with pytest.raises(TypeError):
@@ -137,7 +137,7 @@ def test_path_validation_unchanged():
 
 @on_only
 def test_read_still_works():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"], break_on_hit=True)
         page.load(
             html="<html><body><div></div>"
@@ -153,7 +153,7 @@ def test_read_still_works():
 
 @on_only
 def test_config_persists_across_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.devtools_url()
         page.watch_apis(["document.querySelector"], break_on_hit=True)
         # first generation: config records a hit
@@ -179,7 +179,7 @@ def test_config_persists_across_load():
 
 @on_only
 def test_debugger_statement_unchanged():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.watch_apis(["document.querySelector"], break_on_hit=True)
         # a `debugger;` with no attached debugger is inert; eval returns normally
@@ -190,7 +190,7 @@ def test_debugger_statement_unchanged():
 
 @on_only
 def test_no_js_global():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.watch_apis(["document.querySelector"], break_on_hit=True)
         for g in ("watchApis", "breakOnHit", "__watch__", "vdebugger"):
@@ -201,11 +201,11 @@ def test_no_js_global():
 
 @on_only
 def test_dispose_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     page.watch_apis(["document.querySelector"], break_on_hit=True)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.watch_apis(["document.querySelector"], break_on_hit=True)
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.read_watch_api_hits()

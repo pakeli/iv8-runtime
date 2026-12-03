@@ -20,6 +20,10 @@ before executing its scripts. Default/prod Pages remain quiet. This only control
 existing API access logging; independent console/watch/Inspector/error channels
 retain their contracts and existing coverage limits still apply.
 
+Updated `2026-11-29`: only debug installs the two intrinsic toString monitoring
+Proxies. Default/explicit prod retains the original V8 functions across reloads.
+Mode-specific Inspector checks and current evidence are in `debug_only_to_string.md`.
+
 `load(html, base_url, scripts=None, resources=None)` no longer accepts a mode
 keyword. Python rejects any such argument before changing page state. There is
 no mode alias or setter; a different mode requires a different Page. The original

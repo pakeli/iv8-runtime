@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build"
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build"
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bom_04"
@@ -75,7 +75,7 @@ def dom_exception_reference():
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, SECURE_BASE)
         yield value
 
@@ -153,7 +153,7 @@ def test_secure_and_insecure_method_shapes_match_chrome_reference(
         (INSECURE_BASE, False, insecure_reference),
         ("about:blank", False, insecure_reference),
     ):
-        with iv8.Page() as current:
+        with liv8.Page() as current:
             current.load(HTML, url)
             assert current.eval("isSecureContext") is expected_secure
             actual = evaluate(
@@ -389,7 +389,7 @@ def test_dom_exception_constructor_constants_prototype_and_stack_match_chrome(
     )
     assert platform_err == dom_exception_reference["platform"]
 
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval("navigator.registerProtocolHandler('http', '/%s')")
     assert caught.value.name == "SecurityError"
     assert "scheme allowlist" in caught.value.message
@@ -506,7 +506,7 @@ def test_clearkey_media_key_system_access_and_media_keys_match_chrome(
 
 
 def test_eme_global_exposure_and_reload_lifecycle():
-    with iv8.Page() as current:
+    with liv8.Page() as current:
         current.load(HTML, SECURE_BASE)
         assert current.eval(
             "['DOMException','MediaKeySystemAccess','MediaKeys','MediaKeySession','MediaKeyStatusMap']"

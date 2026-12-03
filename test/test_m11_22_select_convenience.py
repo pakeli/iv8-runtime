@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-22.test/"
@@ -33,7 +33,7 @@ def _setup(page):
 
 @on_only
 def test_length_and_live_updates():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("s.length") == 3
         assert page.eval("e.length") == 0
@@ -49,7 +49,7 @@ def test_length_and_live_updates():
 
 @on_only
 def test_item():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("s.item(0).id") == "o0"
         assert page.eval("s.item(1).id") == "o1"
@@ -63,7 +63,7 @@ def test_item():
 
 @on_only
 def test_named_item():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("s.namedItem('o1').id") == "o1"
         assert page.eval("s.namedItem('one').id") == "o1"
@@ -74,14 +74,14 @@ def test_named_item():
 
 @on_only
 def test_length_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("(s.length = 99, s.length)") == 3
 
 
 @on_only
 def test_detached_select():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (() => {
@@ -101,7 +101,7 @@ def test_detached_select():
 
 @on_only
 def test_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("typeof s.item") == "function"
         assert page.eval("typeof s.namedItem") == "function"
@@ -109,4 +109,4 @@ def test_shape():
         assert page.eval("typeof dv.namedItem") == "undefined"
         assert page.eval("Array.isArray(s.options)") is True
         assert page.eval("typeof s.options.item") == "undefined"
-        assert not hasattr(iv8.Page, "item")
+        assert not hasattr(liv8.Page, "item")

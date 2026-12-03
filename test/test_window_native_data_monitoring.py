@@ -4,15 +4,15 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 
 
 @pytest.mark.parametrize("tracing", [False, True])
 def test_window_data_redefinition_readonly_and_delete_keep_data_semantics(tracing):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         if tracing:
             begin_debug_capture(page)
         assert page.eval("""(() => {
@@ -37,7 +37,7 @@ def test_window_data_redefinition_readonly_and_delete_keep_data_semantics(tracin
 
 @pytest.mark.parametrize("tracing", [False, True])
 def test_window_data_inherited_receiver_writes_do_not_modify_global(tracing):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         if tracing:
             begin_debug_capture(page)
         assert page.eval("""(() => {
@@ -56,7 +56,7 @@ def test_window_data_inherited_receiver_writes_do_not_modify_global(tracing):
 
 
 def test_shell_watch_hits_keep_outer_before_nested_call_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("cookieStore.addEventListener('change', () => CSS.escape('a b'))")
         page.watch_apis(['cookieStore.dispatchEvent', 'CSS.escape'])
         begin_debug_capture(page)

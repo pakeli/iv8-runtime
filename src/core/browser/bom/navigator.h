@@ -25,6 +25,7 @@
 #include "navigator_devices_bom.h"
 #include "navigator_remaining_bom.h"
 #include "legacy_quota.h"
+#include "plugin_interface.h"
 #include "../web/file_system.h"
 
 namespace iv8 {
@@ -405,19 +406,18 @@ public:
             }
             return permissions_object_.Get(isolate);
         }
-        // Step 5h: legacy empty plugin/mime-type lists and javaEnabled. The
-        // arrays and function are cached so identity and read-only descriptors
-        // match the previous bootstrap behavior; reads/calls are traced.
+        // Native per-generation plugin/MIME collections share the configured
+        // PDF profile and retain stable navigator property identities.
         if (name == "plugins" || name == "mimeTypes") {
-            v8::Global<v8::Array>& slot =
-                name == "plugins" ? plugins_object_ : mime_types_object_;
-            if (slot.IsEmpty()) {
-                v8::Local<v8::Array> array = v8::Array::New(isolate, 0);
-                (void)array->SetIntegrityLevel(context,
-                                              v8::IntegrityLevel::kFrozen);
-                slot.Reset(isolate, array);
+            if (plugins_object_.IsEmpty() || mime_types_object_.IsEmpty()) {
+                const auto collections = create_plugin_collections(
+                    isolate, context, owner_, environment_->pdf_viewer_enabled);
+                if (collections.plugins.IsEmpty() || collections.mime_types.IsEmpty())
+                    return v8::Undefined(isolate);
+                plugins_object_.Reset(isolate, collections.plugins);
+                mime_types_object_.Reset(isolate, collections.mime_types);
             }
-            return slot.Get(isolate);
+            return name == "plugins" ? plugins_object_.Get(isolate) : mime_types_object_.Get(isolate);
         }
         return v8::Undefined(isolate);
     }
@@ -502,9 +502,9 @@ private:
     // navigator.permissions objects.
     v8::Global<v8::Object> storage_object_;
     v8::Global<v8::Object> permissions_object_;
-    // Step 5h: cached legacy navigator metadata.
-    v8::Global<v8::Array> plugins_object_;
-    v8::Global<v8::Array> mime_types_object_;
+    // Cached native collections, rebuilt on every Page generation.
+    v8::Global<v8::Object> plugins_object_;
+    v8::Global<v8::Object> mime_types_object_;
 };
 
 }  // namespace browser

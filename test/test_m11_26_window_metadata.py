@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-26.test/"
@@ -12,7 +12,7 @@ BASE = "https://m11-26.test/"
 
 @on_only
 def test_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("outerWidth") == 1280
         assert page.eval("outerHeight") == 720
         assert page.eval("screenX") == 0
@@ -30,7 +30,7 @@ def test_configured_values_are_independent():
         "screenX": 12,
         "screenY": 34,
     }
-    with iv8.Page(environment=environment) as page:
+    with liv8.Page(environment=environment) as page:
         page.load("<html><body></body></html>", BASE)
         assert page.eval("outerWidth") == 1111
         assert page.eval("outerHeight") == 777
@@ -41,7 +41,7 @@ def test_configured_values_are_independent():
 
 @on_only
 def test_surface_is_read_only():
-    with iv8.Page(environment={"outerWidth": 1111, "outerHeight": 777,
+    with liv8.Page(environment={"outerWidth": 1111, "outerHeight": 777,
                                "screenX": 12, "screenY": 34}) as page:
         assert page.eval("(outerWidth = 1, outerWidth)") == 1111
         assert page.eval("(outerHeight = 1, outerHeight)") == 777
@@ -52,11 +52,11 @@ def test_surface_is_read_only():
 @on_only
 def test_window_name_landed_in_m11_35():
     # window.name was absent in M11-26; M11-35 adds it as a mutable string.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof window.name") == "string"
         assert page.eval("window.name") == ""
 
 
 def test_no_new_python_surface():
     for attr in ("outerWidth", "outerHeight", "screenX", "screenY"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)

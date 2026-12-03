@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://bom-references.test/"
 HTML = "<html><head></head><body></body></html>"
 REFERENCES = [
@@ -32,7 +32,7 @@ REFERENCES = [
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         value.eval("""globalThis.performanceOwner=performance;globalThis.performancePrototype=Object.getPrototypeOf(performance);
             globalThis.cryptoOwner=crypto;globalThis.cryptoPrototype=Crypto.prototype;
@@ -58,7 +58,7 @@ def test_all_22_bom_method_references_record_get_with_declared_data_flags(page):
     for owner, object_type, label, member, _, mutable in REFERENCES:
         read_debug_capture(page, clear=True)
         result = page.eval(owner + "[" + json.dumps(member) + "]", name="bom-reference.js")
-        assert isinstance(result, iv8.JSValue) and result.context_alive, (label, member)
+        assert isinstance(result, liv8.JSValue) and result.context_alive, (label, member)
         record, = events(page, object_type=object_type, label=label, member=member, operation="get")
         assert record["outcome"] == "returned" and record["value_summary"] == "function", (label, member)
         assert record["source_kind"] == "eval" and record["resource_name"] == "bom-reference.js"

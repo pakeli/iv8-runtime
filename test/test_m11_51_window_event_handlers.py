@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-51.test/"
@@ -20,12 +20,12 @@ HANDLER_NAMES = [
 
 def test_no_new_python_surface():
     for attr in HANDLER_NAMES + ["onclick", "addEventListener"]:
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 @on_only
 def test_handler_properties_start_as_null():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         names = ",".join(repr(name) for name in HANDLER_NAMES)
         assert page.eval(
@@ -37,7 +37,7 @@ def test_handler_properties_start_as_null():
 
 @on_only
 def test_handler_assignment_and_non_callable_clearing():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -81,7 +81,7 @@ def test_inline_onload_runs_after_regular_listeners():
           event.eventPhase].join('|');
       };
     </script></body></html>"""
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html, BASE)
         assert page.eval("__order.join(',')") == "listener,handler"
         assert page.eval("__handler_seen") == "true|load|true|true|2"
@@ -100,10 +100,10 @@ def test_onload_replacement_and_removal_before_dispatch():
       window.onload = function () { window.__hits.push('removed'); };
       window.onload = null;
     </script></body></html>"""
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(replaced, BASE)
         assert page.eval("__hits.join(',')") == "second"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(removed, BASE)
         assert page.eval("__hits.join(',')") == ""
 
@@ -121,7 +121,7 @@ def test_handler_runs_at_target_and_during_bubbling():
       document.getElementById('d').dispatchEvent(
         new Event('message', {bubbles: true}));
     </script></body></html>"""
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html, BASE)
         assert page.eval("__rows.join('|')") == \
             "message:2:true:true|message:3:false:true"
@@ -129,7 +129,7 @@ def test_handler_runs_at_target_and_during_bubbling():
 
 @on_only
 def test_false_return_cancels_only_cancelable_events():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -153,7 +153,7 @@ def test_false_return_cancels_only_cancelable_events():
 
 @on_only
 def test_handler_exceptions_are_swallowed():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -169,7 +169,7 @@ def test_handler_exceptions_are_swallowed():
 
 @on_only
 def test_stop_immediate_propagation_skips_handler_but_stop_propagation_does_not():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -185,7 +185,7 @@ def test_stop_immediate_propagation_skips_handler_but_stop_propagation_does_not(
             })();
             """
         ) == "listener"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -209,7 +209,7 @@ def test_handlers_reset_between_generations():
       window.__hits = [];
       window.onload = function () { window.__hits.push('load'); };
     </script></body></html>"""
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html, BASE)
         assert page.eval("__hits.join(',')") == "load"
         assert page.eval("typeof window.onload") == "function"
@@ -219,7 +219,7 @@ def test_handlers_reset_between_generations():
 
 @on_only
 def test_onclick_is_a_registered_handler_after_presence_batch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """

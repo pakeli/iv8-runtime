@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://meta.test:8443/path"
@@ -13,7 +13,7 @@ DOC = "<html><head><title>T</title></head><body><div id='d'></div></body></html>
 
 @on_only
 def test_metadata_values():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval("document.characterSet") == "UTF-8"
         assert page.eval("document.contentType") == "text/html"
@@ -27,7 +27,7 @@ def test_metadata_values():
 
 @on_only
 def test_active_element_is_current_body():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval("document.activeElement.tagName") == "BODY"
         page.load("<html><body><span id='x'></span></body></html>",
@@ -38,7 +38,7 @@ def test_active_element_is_current_body():
 
 @on_only
 def test_metadata_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         assert page.eval("""
             (() => {
@@ -61,7 +61,7 @@ def test_metadata_is_read_only():
 
 @on_only
 def test_domain_without_host():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, "not-an-absolute-url")
         assert page.eval("document.domain") == ""
 
@@ -70,4 +70,4 @@ def test_no_new_python_surface():
     for attr in ("characterSet", "contentType", "compatMode", "referrer",
                  "domain", "visibilityState", "hidden", "activeElement",
                  "hasFocus"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)

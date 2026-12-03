@@ -13,9 +13,9 @@ Assertions use .length / .id / .tagName only (never wrapper/collection identity)
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://formelements.test/"
@@ -25,8 +25,8 @@ BASE = "https://formelements.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLFormElement", "HTMLFormControlsCollection"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "elements")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "elements")
 
 
 # --- present on <form>, absent on non-form; plain Array -------------------------
@@ -37,7 +37,7 @@ def test_present_only_on_form():
             "<form id='f'><input id='i'></form>"
             "<div id='d'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # present on <form> ...
         assert page.eval("Array.isArray(document.getElementById('f').elements)") is True
@@ -57,7 +57,7 @@ def test_present_only_on_form():
 
 @on_only
 def test_empty_form():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         assert page.eval("document.getElementById('f').elements.length") == 0
         # detached, freshly created form
@@ -83,7 +83,7 @@ def test_collects_controls_in_order():
             "<textarea id='ta'></textarea>"
             "<fieldset id='fs'></fieldset>"          # NOT in the minimal control set
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -104,7 +104,7 @@ def test_consistency_with_subtree_queries():
     html = ("<html><body><form id='f'>"
             "<input id='in'><button id='bt'></button>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -125,7 +125,7 @@ def test_consistency_with_subtree_queries():
 @on_only
 def test_live_across_tree_editing():
     html = "<html><body><form id='f'><input id='a'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -147,7 +147,7 @@ def test_live_across_tree_editing():
 
 @on_only
 def test_detached_form_readable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -169,7 +169,7 @@ def test_detached_form_readable():
 @on_only
 def test_script_in_form_not_counted_and_inert():
     html = "<html><body><form id='f'><input id='i'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -192,7 +192,7 @@ def test_script_in_form_not_counted_and_inert():
 
 @on_only
 def test_repeated_load_recollects():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'><input><input></form></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('f').elements.length") == 2
@@ -208,8 +208,8 @@ def test_repeated_load_recollects():
 def test_failed_load_keeps_failed_tree_controls():
     html = ("<html><body><form id='f'><input id='ci'></form>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval(
@@ -220,23 +220,23 @@ def test_failed_load_keeps_failed_tree_controls():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'><input id='i'></form></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('f').elements[0]")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><form id='f'><input id='i'></form></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('f').elements[0]")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

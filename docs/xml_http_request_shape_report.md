@@ -3,6 +3,12 @@
 Date: `2026-11-16`. **Implemented and locally accepted; full release verification pending.**
 Boundary: [xml_http_request_shape.md](xml_http_request_shape.md).
 
+Subsequent constructor repair (`2026-11-29`): XHR now reuses V8's already selected
+constructor receiver prototype, avoiding a second observable `newTarget.prototype`
+read and matching the browser's non-object fallback. New Chrome 158 reference,
+regressions and current local build evidence are in [xhr_new_target.md](xhr_new_target.md).
+The historical XHR-01 acceptance below retains its original source and counts.
+
 ## Delivered behavior
 
 The Page host layer now exposes native XMLHttpRequest, XMLHttpRequestEventTarget

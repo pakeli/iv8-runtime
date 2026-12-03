@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-storage-manager.test/"
@@ -27,7 +27,7 @@ def _events(page):
 
 @on_only
 def test_storage_manager_reads_and_calls_are_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -71,7 +71,7 @@ def test_storage_manager_reads_and_calls_are_traced():
 
 @on_only
 def test_storage_manager_native_shape_identity_and_writable_methods():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         reference = json.loads((FIXTURES / "storage-secure.json").read_text())["result"]
         assert page.eval("navigator.storage === navigator.storage") is True
@@ -115,7 +115,7 @@ def test_storage_manager_native_shape_identity_and_writable_methods():
 
 @on_only
 def test_storage_manager_descriptor_does_not_evaluate_the_parent_getter():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         descriptor = page.eval(
@@ -144,7 +144,7 @@ def test_storage_manager_descriptor_does_not_evaluate_the_parent_getter():
 
 @on_only
 def test_storage_manager_selection_and_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page, select_types=["storage_manager"])
         page.eval("navigator.storage.estimate();"

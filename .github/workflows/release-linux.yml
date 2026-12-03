@@ -78,7 +78,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: iv8-linux-manylinux2_28-wheels
+          name: liv8-linux-manylinux2_28-wheels
           path: wheelhouse/*.whl
           if-no-files-found: error
 

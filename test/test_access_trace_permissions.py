@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-permissions.test/"
@@ -23,7 +23,7 @@ def _events(page):
 
 @on_only
 def test_permissions_query_and_status_accesses_are_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -69,7 +69,7 @@ def test_permissions_query_and_status_accesses_are_traced():
 
 @on_only
 def test_permission_status_keeps_plain_shape_and_identity_is_per_name():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval(
             """
@@ -121,7 +121,7 @@ def test_permission_status_keeps_plain_shape_and_identity_is_per_name():
 
 @on_only
 def test_permissions_query_errors_match_the_existing_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval(
             """
@@ -144,7 +144,7 @@ def test_permissions_query_errors_match_the_existing_contract():
             "TypeError:permissions.query: name must be a string",
             "TypeError:permissions.query: unknown permission name",
         ]
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval(
                 "navigator.permissions.query("
                 "{get name() { throw new Error('boom'); }});")
@@ -152,7 +152,7 @@ def test_permissions_query_errors_match_the_existing_contract():
 
 @on_only
 def test_permissions_manager_keeps_plain_object_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "navigator.permissions === navigator.permissions") is True
@@ -179,7 +179,7 @@ def test_permissions_manager_keeps_plain_object_shape():
 
 @on_only
 def test_permissions_selection_and_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page, select_types=["permissions"])
         page.eval("navigator.permissions.query({name: 'camera'});",

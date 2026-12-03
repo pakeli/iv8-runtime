@@ -12,9 +12,9 @@ Assertions use .length / .id / .tagName only (never wrapper/collection identity)
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://gebcn.test/"
@@ -24,8 +24,8 @@ BASE = "https://gebcn.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLCollection"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "getElementsByClassName")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "getElementsByClassName")
 
 
 # --- present, returns a plain Array ---------------------------------------------
@@ -33,7 +33,7 @@ def test_no_new_python_surface():
 @on_only
 def test_method_present_and_plain_array():
     html = "<html><body><div id='d' class='x'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementsByClassName") == "function"
         assert page.eval("Array.isArray(document.getElementsByClassName('x'))") is False
@@ -46,7 +46,7 @@ def test_method_present_and_plain_array():
 
 @on_only
 def test_fresh_document_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("document.getElementsByClassName('x').length") == 0
         assert page.eval("Array.isArray(document.getElementsByClassName('x'))") is False
@@ -63,7 +63,7 @@ def test_single_token_match_in_order():
             "<div id='d'></div>"                      # no class -> excluded
             "<p id='e' class='z x'></p>"              # x among tokens -> match
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -82,7 +82,7 @@ def test_consistency_with_query():
     html = ("<html><body><div id='a' class='x'></div>"
             "<div><span id='b' class='x'></span></div>"
             "<div id='c' class='y'></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -102,7 +102,7 @@ def test_consistency_with_query():
 @on_only
 def test_live_across_class_writes():
     html = "<html><body><div id='a' class='x'></div><div id='b'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -126,7 +126,7 @@ def test_live_across_class_writes():
 @on_only
 def test_live_across_tree_editing():
     html = "<html><body><div id='a' class='x'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -151,7 +151,7 @@ def test_live_across_tree_editing():
 @on_only
 def test_detached_excluded():
     html = "<html><body><div id='a' class='x'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -178,7 +178,7 @@ def test_detached_excluded():
 def test_empty_whitespace_and_multitoken():
     html = ("<html><body><div id='a' class='x'></div>"
             "<div id='b' class='x y'></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -198,7 +198,7 @@ def test_empty_whitespace_and_multitoken():
 
 @on_only
 def test_repeated_load_recollects():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div class='x'></div><div class='x'></div></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementsByClassName('x').length") == 2
@@ -213,8 +213,8 @@ def test_repeated_load_recollects():
 def test_failed_load_keeps_failed_tree_matches():
     html = ("<html><body><div id='m' class='x'></div>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval(
@@ -225,23 +225,23 @@ def test_failed_load_keeps_failed_tree_matches():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d' class='x'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementsByClassName('x')[0]")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d' class='x'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementsByClassName('x')[0]")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

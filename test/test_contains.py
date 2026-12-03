@@ -11,9 +11,9 @@ getRootNode.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://contains.test/"
@@ -23,8 +23,8 @@ BASE = "https://contains.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "Node"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "contains")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "contains")
 
 
 # --- method exists ---------------------------------------------------------------
@@ -32,7 +32,7 @@ def test_no_new_python_surface():
 @on_only
 def test_contains_is_a_function():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('d').contains") == "function"
 
@@ -44,7 +44,7 @@ def test_attached_relationships():
     html = ("<html><body><div id='root'>"
             "<div id='mid'><span id='leaf'></span></div><span id='aside'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -68,7 +68,7 @@ def test_attached_relationships():
 
 @on_only
 def test_detached_subtree():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='other'></div></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -92,7 +92,7 @@ def test_detached_subtree():
 
 @on_only
 def test_contains_independent_of_is_connected():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -114,7 +114,7 @@ def test_contains_independent_of_is_connected():
 def test_append_and_remove():
     html = ("<html><body><div id='root'></div>"
             "<div id='holder'><span id='x'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -139,7 +139,7 @@ def test_reorder_does_not_change_containment():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -161,7 +161,7 @@ def test_reorder_does_not_change_containment():
 @on_only
 def test_non_element_arguments_false():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -185,7 +185,7 @@ def test_non_element_arguments_false():
 @on_only
 def test_script_contained_but_inert():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -207,25 +207,25 @@ def test_script_contained_but_inert():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('d')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('d')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()
 
 
@@ -234,7 +234,7 @@ def test_stale_after_dispose():
 @on_only
 def test_no_out_of_scope_relation_surface():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # Document inherits contains and PRES-02 relation helpers through Node.
         assert page.eval("document.contains(document.body)") is True

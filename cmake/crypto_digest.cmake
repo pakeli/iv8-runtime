@@ -67,7 +67,7 @@ target_link_libraries(_core PRIVATE iv8_crypto_digest)
 
 # Preserve the complete upstream dual-license notice; iv8 elects Apache-2.0.
 install(FILES "${_iv8_crypto_source}/LICENSE"
-    DESTINATION iv8/licenses/tf-psa-crypto-${IV8_PINNED_CRYPTO_VERSION})
+    DESTINATION liv8/licenses/tf-psa-crypto-${IV8_PINNED_CRYPTO_VERSION})
 install(FILES "${CMAKE_CURRENT_LIST_DIR}/crypto_pin.cmake"
-    DESTINATION iv8/licenses/tf-psa-crypto-${IV8_PINNED_CRYPTO_VERSION})
+    DESTINATION liv8/licenses/tf-psa-crypto-${IV8_PINNED_CRYPTO_VERSION})
 message(STATUS "iv8: SHA backend TF-PSA-Crypto ${IV8_PINNED_CRYPTO_VERSION} (${IV8_PINNED_CRYPTO_SHA256})")

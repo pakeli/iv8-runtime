@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 FIXTURES = Path(__file__).parent / "fixtures" / "bom_03"
 REFERENCES = {
     mode: json.loads((FIXTURES / filename).read_text(encoding="utf-8"))
@@ -42,7 +42,7 @@ def evaluate(page, body):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load("<html><body></body></html>", URLS["secure"])
         yield value
 
@@ -52,7 +52,7 @@ def test_reference_hash_and_native_alias_shape(mode):
     reference = REFERENCES[mode]
     assert hashlib.sha256((FIXTURES / "probe.js").read_bytes()).hexdigest() == reference["probe_sha256"]
     assert reference["execution"]["profile_path"] == "<temporary-profile>"
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load("<html></html>", URLS[mode])
         for name in ["webkitTemporaryStorage", "webkitPersistentStorage"]:
             actual = evaluate(value, SHAPE_HELPERS + "const name=" + json.dumps(name) + """;
@@ -77,7 +77,7 @@ def test_reference_hash_and_native_alias_shape(mode):
 def test_quota_completion_conversion_and_callback_order_match_browser(mode, case):
     reference = REFERENCES[mode]["result"]
     item = reference["sources"][case]
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load("<html></html>", URLS[mode])
         value.eval("""globalThis.quotaObserved=(()=>{'use strict';
             const effects=[],sentinel={sentinel:""" + json.dumps(case) + """};
@@ -202,7 +202,7 @@ def test_private_delivery_is_not_user_cancelable_and_reloads_release_it(page):
     page.eval("navigator.webkitTemporaryStorage.requestQuota(9,()=>{throw Error('old task');})")
     page.load("<html></html>", URLS["opaque"])
     assert not page.tick()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         old.to_py()
     page.dispose()
     page.dispose()
@@ -263,14 +263,14 @@ def test_opaque_error_constructor_override_and_field_monitoring(page):
 
 
 def test_debug_and_prod_modes(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load("<html></html>", URLS["secure"])
         assert capsys.readouterr().out == ""
         page.eval("navigator.webkitTemporaryStorage.requestQuota(1,()=>{})")
         assert "CALL DeprecatedStorageQuota.requestQuota(" in capsys.readouterr().out
         assert page.tick()
         assert capsys.readouterr().out == ""
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load("<html></html>", URLS["secure"])
         page.eval("navigator.webkitPersistentStorage.requestQuota(1,()=>{})")
         assert page.tick()

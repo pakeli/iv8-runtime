@@ -1,4 +1,4 @@
-"""Public iv8 exception types.
+"""Public liv8 exception types.
 
 Lifecycle errors (``JSContextDisposedError``, ``JSContextBusyError``) and the
 structured JavaScript execution error (``JSError``). ``JSConversionError`` arrives

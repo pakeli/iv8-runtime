@@ -13,9 +13,9 @@ wrapper or collection identity.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m4b.test/"
@@ -25,7 +25,7 @@ BASE = "https://m4b.test/"
 
 def test_python_top_level_frozen():
     # M4-B added NO new top-level object/API — exactly the M1 set + Page.
-    assert set(iv8.__all__) == {
+    assert set(liv8.__all__) == {
         "__version__", "_v8_version", "_v8_commit", "_v8_linked",
         "_v8_runtime_version", "JSContext", "JSContextDisposedError",
         "JSContextBusyError", "JSConversionError", "JSError", "JSUndefined",
@@ -34,7 +34,7 @@ def test_python_top_level_frozen():
     for name in ("Document", "Element", "Node", "HTMLCollection", "NodeList",
                  "HTMLFormElement", "HTMLImageElement", "HTMLAnchorElement",
                  "HTMLAreaElement", "HTMLEmbedElement", "HTMLAppletElement"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_has_no_out_of_scope_surface():
@@ -42,15 +42,15 @@ def test_page_has_no_out_of_scope_surface():
     for attr in ("document", "children", "forms", "images", "links", "anchors",
                  "embeds", "applets", "getElementsByClassName", "contains",
                  "matches", "closest", "querySelectorAll", "addEventListener"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
     # Only the M3 load surface remains on Page.
     for attr in ("load", "eval", "dispose", "ready_state", "run_timers",
                  "run_jobs"):
-        assert hasattr(iv8.Page, attr)
+        assert hasattr(liv8.Page, attr)
 
 
 def test_jserror_fields_frozen():
-    err = iv8.JSError("n", "m", "s", "r", 1, 2)
+    err = liv8.JSError("n", "m", "s", "r", 1, 2)
     assert set(vars(err)) == {
         "name", "message", "stack", "resource_name", "line", "column",
     }
@@ -61,7 +61,7 @@ def test_jserror_fields_frozen():
 @on_only
 def test_m4b_capabilities_present():
     html = "<html><body><div id='root'><span id='c'></span></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('root')"
         # element structure/ancestry members
@@ -88,7 +88,7 @@ def test_frozen_items_absent():
             "<applet id='ap' code='c'></applet>"
             "<form id='f'></form>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # No HTMLCollection extras on any collection.
         for coll in ("children", "forms", "images", "links", "anchors", "embeds",
@@ -142,7 +142,7 @@ def test_mixed_page_cooperation():
         "</div>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
 
         # Collections see the right members.
@@ -230,14 +230,14 @@ def test_mixed_page_cooperation():
 
 @on_only
 def test_repeated_failed_dispose_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='a'></form></body></html>", base_url=BASE)
         assert page.eval("document.forms.length") == 1
         el = page.eval("document.forms[0]")
         assert el.context_alive is True
 
         # Failed load: no rollback; the parsed (failed) tree's collections still read.
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body><img id='x'><script>throw new Error('e');</script></body></html>",
                 base_url=BASE)
@@ -245,7 +245,7 @@ def test_repeated_failed_dispose_contract():
         assert page.eval("document.images.length") == 1          # failed tree kept
         assert page.eval("document.forms.length") == 0
         assert el.context_alive is False                          # old generation gone
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
         # A later successful load re-collects.
@@ -254,10 +254,10 @@ def test_repeated_failed_dispose_contract():
         assert page.eval("document.images.length") == 0
 
     # dispose() is terminal.
-    p = iv8.Page()
+    p = liv8.Page()
     p.load(html="<html><body></body></html>", base_url=BASE)
     p.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         p.eval("document.children.length")
 
 
@@ -269,7 +269,7 @@ def test_text_content_boundary_not_regressed():
     # structural edit that adds text changes the container's text immediately.
     html = ("<html><body><div id='root'>TEXT"
             "<span id='a'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """

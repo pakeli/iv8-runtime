@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8-linked build")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8-linked build")
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "bom_10"
 CONTEXTS = [
     ("secure", "http://127.0.0.1:8080/reference"),
@@ -39,7 +39,7 @@ def run_probe(page, group, result_name):
 def test_native_crypto_shape_and_digest_match_browser(context, url):
     fixture = reference("crypto", context)
     assert fixture["probe_sha256"] == hashlib.sha256((FIXTURES / "crypto_probe.js").read_bytes()).hexdigest()
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", url)
         actual = run_probe(page, "crypto", "__bom10CryptoResult")
     expected = fixture["result"]
@@ -56,7 +56,7 @@ def test_native_crypto_shape_and_digest_match_browser(context, url):
 def test_random_and_digest_conversion_edges_match_browser(context, url):
     fixture = reference("digest_edges", context)
     assert fixture["probe_sha256"] == hashlib.sha256((FIXTURES / "digest_edges_probe.js").read_bytes()).hexdigest()
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", url)
         assert run_probe(page, "digest_edges", "__bom10DigestEdgesResult") == fixture["result"]
 
@@ -65,7 +65,7 @@ def test_random_and_digest_conversion_edges_match_browser(context, url):
 @pytest.mark.parametrize("size", [0, 55, 56, 63, 64, 65, 111, 112, 127, 128, 129, 1048576])
 def test_digest_block_boundaries_and_large_inputs(algorithm, size):
     expected = hashlib.new(algorithm.lower().replace("-", ""), bytes(i % 251 for i in range(size))).hexdigest()
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval(f"globalThis.digestOutput=null;crypto.subtle.digest({json.dumps(algorithm)},Uint8Array.from({{length:{size}}},(_,i)=>i%251)).then(v=>{{digestOutput=Array.from(new Uint8Array(v),b=>b.toString(16).padStart(2,'0')).join('')}})")
         assert page.eval("digestOutput") is None
         page.run_jobs()
@@ -73,7 +73,7 @@ def test_digest_block_boundaries_and_large_inputs(algorithm, size):
 
 
 def test_shared_buffers_reject_and_user_exception_identity_is_preserved():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
         globalThis.sharedResults=[];
         for(const value of [new SharedArrayBuffer(3),new Uint8Array(new SharedArrayBuffer(3))]){
@@ -90,7 +90,7 @@ def test_shared_buffers_reject_and_user_exception_identity_is_preserved():
 
 
 def test_key_operations_reject_explicitly_without_fake_results():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("SubtleCrypto.supports('digest','SHA-256')") is True
         assert page.eval("SubtleCrypto.supports('encrypt','AES-GCM')") is False
         page.eval("""
@@ -108,7 +108,7 @@ def test_key_operations_reject_explicitly_without_fake_results():
 
 
 def test_static_supports_is_native_and_monitored_without_coercion_replay():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["SubtleCrypto.supports"])
         begin_debug_capture(page)
         assert page.eval("(()=>{let reads=0;const supported=SubtleCrypto.supports('digest',{get name(){reads++;return 'SHA-384'}});return supported&&reads===1})()")
@@ -121,7 +121,7 @@ def test_static_supports_is_native_and_monitored_without_coercion_replay():
 
 
 def test_digest_monitoring_preserves_inputs_identity_and_call_results():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.cachedSubtle=crypto.subtle;globalThis.cachedDigest=crypto.subtle.digest;globalThis.algorithmReads=0")
         page.watch_apis(["crypto.subtle.digest"])
         begin_debug_capture(page)
@@ -141,7 +141,7 @@ def test_digest_monitoring_preserves_inputs_identity_and_call_results():
 
 
 def test_digest_reload_disposal_and_isolation():
-    with iv8.Page() as first, iv8.Page() as second:
+    with liv8.Page() as first, liv8.Page() as second:
         handle = first.eval("crypto.subtle")
         first.eval("globalThis.pendingResult='pending';crypto.subtle.digest('SHA-256',new Uint8Array()).then(()=>pendingResult='done')")
         second.eval("globalThis.pendingResult='second'")
@@ -149,7 +149,7 @@ def test_digest_reload_disposal_and_isolation():
         first.run_jobs()
         assert first.eval("typeof pendingResult") == "undefined"
         assert second.eval("pendingResult") == "second"
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             handle.to_py()
         del handle
         gc.collect()

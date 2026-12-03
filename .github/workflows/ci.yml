@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
           WHL=$(ls dist/*.whl)
           python -m pip install "$WHL" "pytest>=7"
-          # cd out of the checkout so `import iv8` resolves to the installed wheel.
+          # cd out of the checkout so `import liv8` resolves to the installed wheel.
           cd "$RUNNER_TEMP"
-          python -c "import iv8; assert 'site-packages' in iv8.__file__, iv8.__file__; print('pkg', iv8.__version__, '| v8', iv8._v8_version, '| linked', iv8._v8_linked); assert iv8.__version__ != iv8._v8_version; assert iv8._v8_linked is False"
+          python -c "import liv8; assert 'site-packages' in liv8.__file__, liv8.__file__; print('pkg', liv8.__version__, '| v8', liv8._v8_version, '| linked', liv8._v8_linked); assert liv8.__version__ != liv8._v8_version; assert liv8._v8_linked is False"
           python -m pytest "$GITHUB_WORKSPACE/test" -v

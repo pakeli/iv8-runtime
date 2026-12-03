@@ -158,10 +158,10 @@ def _event_line(event, complete_strings=False):
             message = message[len(name) + 2:]
         return line + " !! " + _inline(name) + (": " + _inline(message) if message else "")
     if operation == "get_probe":
-        return line + (" -> <missing>" if event.get("resolution") == "missing"
+        return line + (" -> undefined" if event.get("resolution") == "missing"
                        else " -> <value not recorded>")
     if operation == "get_method":
-        return line
+        return line + " -> <Function>"
     if operation in ("set", "define_property"):
         return line + ("" if event.get("outcome") == "returned"
                        else " [completion not recorded]")

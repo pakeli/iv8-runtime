@@ -4,14 +4,14 @@ from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 
 
 def test_exact_history_entry_read_survives_stop_and_formats_as_text():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         value = page.eval('window.history')
         assert value.context_alive
@@ -24,7 +24,7 @@ def test_exact_history_entry_read_survives_stop_and_formats_as_text():
 
 
 def test_history_parent_and_child_reads_have_distinct_completed_events():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         assert page.eval('window.history.length', name='history-entry.js') == 1
         events = read_debug_capture(page)['events']
@@ -42,7 +42,7 @@ def test_history_parent_and_child_reads_have_distinct_completed_events():
 
 
 def test_history_entry_selection_and_call_only_watch_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(['window.history'])
         begin_debug_capture(page, select_types=['window'])
         assert page.eval('window.history.length') == 1
@@ -56,7 +56,7 @@ def test_history_entry_selection_and_call_only_watch_contract():
 
 
 def test_history_entry_shape_identity_and_receiver_exception_are_preserved():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         assert page.eval('''(() => {
             const descriptor = Object.getOwnPropertyDescriptor(window, 'history');
@@ -66,7 +66,7 @@ def test_history_entry_shape_identity_and_receiver_exception_are_preserved():
                 Function.prototype.toString.call(descriptor.get) === 'function get history() { [native code] }';
         })()''')
         read_debug_capture(page)
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             page.eval("Object.getOwnPropertyDescriptor(window, 'history').get.call({})")
         assert caught.value.name == 'TypeError'
         events = read_debug_capture(page)['events']
@@ -77,7 +77,7 @@ def test_history_entry_shape_identity_and_receiver_exception_are_preserved():
 
 
 def test_history_entry_trace_uses_new_generation_and_stops_recording():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         page.eval('window.history', name='before.js')
         first = read_debug_capture(page)['events'][0]

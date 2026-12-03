@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 
 import pytest
-import iv8
+import liv8
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, '_v8_linked', False), reason='requires V8')
+pytestmark = pytest.mark.skipif(not getattr(liv8, '_v8_linked', False), reason='requires V8')
 
 EXPRESSIONS = [
     ('Object.getOwnPropertyDescriptor', 'getOwnPropertyDescriptor', 2),
@@ -36,7 +36,7 @@ def expected(name, length, prototype=False):
 @pytest.mark.parametrize('mode', ['trace', 'get', 'has', 'ownkeys', 'keys', 'all'])
 @pytest.mark.parametrize('before_load', [False, True])
 def test_monitoring_preserves_builtin_shapes(mode, before_load):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         def enable():
             if mode in ('trace', 'all'): begin_debug_capture(page)
             if mode in ('get', 'all'): page.watch_reflect_get(True)
@@ -69,14 +69,14 @@ def test_monitoring_preserves_builtin_shapes(mode, before_load):
     ('performance.now','now',0), ('crypto.getRandomValues','getRandomValues',1),
 ])
 def test_utility_callback_shapes(expression, name, length):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert shape(page, expression) == expected(name, length)
 
 
 @pytest.mark.parametrize('name', ['Event','CustomEvent','MouseEvent','KeyboardEvent','FocusEvent','MessageEvent'])
 def test_event_constructor_shapes(name):
     reference = json.loads((Path(__file__).parent/'fixtures/epub_bindings/events.json').read_text())
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert shape(page, name) == reference[name]
         assert page.eval(f'(new {name}("probe")).type') == 'probe'
 
@@ -111,7 +111,7 @@ def take_watch_hits(page):
     ('has', 'trace', 'keys', 'get', 'ownkeys'),
 ])
 def test_monitoring_install_order_preserves_shapes_and_single_hits(order):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body></body></html>', 'https://epub.test/')
         set_monitors(page, True, order)
         set_monitors(page, True, tuple(reversed(order)))
@@ -174,9 +174,9 @@ def test_wrappers_preserve_proxy_delegation_receiver_and_exceptions():
         result.calls = calls;
         return result;
     })())'''
-    with iv8.Page() as baseline:
+    with liv8.Page() as baseline:
         original = json.loads(baseline.eval(probe))
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         set_monitors(page, True)
         assert json.loads(page.eval(probe)) == original
         assert original['receiver'] == 41 and original['sameException'] is True
@@ -184,7 +184,7 @@ def test_wrappers_preserve_proxy_delegation_receiver_and_exceptions():
 
 
 def test_cached_native_wrappers_delegate_while_disabled_and_reenable_once():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         set_monitors(page, True)
         page.eval('''globalThis.cachedGet = Reflect.get; globalThis.cachedHas = Reflect.has;
             globalThis.cachedOwnKeys = Reflect.ownKeys; globalThis.cachedKeys = Object.keys;''')
@@ -211,7 +211,7 @@ def test_monitoring_shapes_and_independent_channel_state_survive_reload():
         Reflect.get({value:1}, 'value'); Reflect.has({value:1}, 'value');
         Reflect.ownKeys({value:1}); Object.keys({value:1});
     </script></body></html>'''
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         set_monitors(page, True)
         for generation, expected_counts in enumerate(([1, 1, 1, 1], [0, 1, 1, 0], [1, 1, 1, 1])):
             if generation == 1:
@@ -228,7 +228,7 @@ def test_monitoring_shapes_and_independent_channel_state_survive_reload():
 
 @pytest.mark.parametrize('before_load', [False, True])
 def test_monitoring_bindings_coexist_with_history_named_forms_and_events(before_load):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         if before_load:
             set_monitors(page, True)
         page.load('''<html><body><form id="bindingForm"><input name="action"></form></body></html>''',
@@ -275,7 +275,7 @@ def test_monitoring_bindings_coexist_with_history_named_forms_and_events(before_
 @pytest.mark.parametrize('mode', ['none', 'trace', 'all'])
 def test_all_binding_shapes_match_current_chrome_capture(mode):
     reference = json.loads((Path(__file__).parent / 'fixtures/epub_bindings/chrome_current.json').read_text())
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body></body></html>', 'https://epub-bindings.test/')
         if mode == 'trace':
             begin_debug_capture(page)

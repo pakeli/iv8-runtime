@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-window.test/"
@@ -28,7 +28,7 @@ def _load(page):
 
 @on_only
 def test_window_metadata_reads_are_traced():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -59,7 +59,7 @@ def test_window_metadata_reads_are_traced():
 
 @on_only
 def test_window_name_get_and_set_are_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("window.name = 'hello'; window.name;",
@@ -71,7 +71,7 @@ def test_window_name_get_and_set_are_traced():
 
 @on_only
 def test_window_read_only_assignment_keeps_behavior_and_has_no_set_event():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("innerWidth = 9; innerWidth", name="probe.js") == 800
@@ -79,14 +79,14 @@ def test_window_read_only_assignment_keeps_behavior_and_has_no_set_event():
         assert [(event["member"], event["operation"]) for event in events] == [
             ("innerWidth", "get")]
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("'use strict'; innerWidth = 9;", name="probe.js")
         assert read_debug_capture(page)["events"] == []
 
 
 @on_only
 def test_window_selection_and_generation():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page, select_types=["window"])
         page.eval("innerWidth; navigator.userAgent;", name="probe.js")

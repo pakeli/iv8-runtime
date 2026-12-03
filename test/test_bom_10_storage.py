@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8-linked build")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8-linked build")
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "bom_10"
 CONTEXTS = [
     ("secure", "http://127.0.0.1:8080/reference"),
@@ -35,7 +35,7 @@ def test_storage_tree_matches_browser_reference(context, url):
     source = (FIXTURES / "storage_tree_probe.js").read_bytes()
     fixture = json.loads((FIXTURES / f"storage_tree-{context}.json").read_text(encoding="utf-8"))
     assert fixture["probe_sha256"] == hashlib.sha256(source).hexdigest()
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", url)
         evaluate_async(page, source.decode())
         actual = json.loads(page.eval("JSON.stringify(__storageResult)"))
@@ -51,7 +51,7 @@ def test_storage_native_shapes_match_reference_without_stream_execution(context,
     assert source.count(marker) == 1
     source = source[:source.index(marker)] + "return out; } } return out; })()"
     reference = json.loads((FIXTURES / f"storage-{context}.json").read_text(encoding="utf-8"))["result"]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", url)
         actual = evaluate_async(page, source)
     actual.pop("behavior"); reference.pop("behavior")
@@ -68,12 +68,12 @@ def test_storage_native_shapes_match_reference_without_stream_execution(context,
     ("https://same.test:0443/a", "https://same.test/b"),
 ])
 def test_same_origin_reload_preserves_tree_but_invalidates_old_wrappers(first_url, second_url):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", first_url)
         assert evaluate_async(page, "{globalThis.root=await navigator.storage.getDirectory();await root.getDirectoryHandle('kept',{create:true});return true;}")
         previous = page.eval("root")
         page.load("<html></html>", second_url)
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             previous.to_py()
         assert evaluate_async(page, "{const root=await navigator.storage.getDirectory();return (await root.getDirectoryHandle('kept')).name;}") == "kept"
         del previous
@@ -82,7 +82,7 @@ def test_same_origin_reload_preserves_tree_but_invalidates_old_wrappers(first_ur
 
 @pytest.mark.parametrize("other_url", ["https://other.test/", "https://first.test:444/", "http://localhost/"])
 def test_origin_partitions_and_return_navigation(other_url):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", "https://first.test/")
         evaluate_async(page, "{const r=await navigator.storage.getDirectory();await r.getFileHandle('only-first',{create:true});}")
         page.load("<html></html>", other_url)
@@ -92,20 +92,20 @@ def test_origin_partitions_and_return_navigation(other_url):
 
 
 def test_pages_do_not_share_storage_and_disposal_is_terminal():
-    first = iv8.Page()
-    with iv8.Page() as second:
+    first = liv8.Page()
+    with liv8.Page() as second:
         first.load("<html></html>", "https://shared.test/")
         second.load("<html></html>", "https://shared.test/")
         evaluate_async(first, "{const r=await navigator.storage.getDirectory();await r.getFileHandle('first',{create:true});}")
         assert evaluate_async(second, "{const r=await navigator.storage.getDirectory();return Array.fromAsync(r.keys());}") == []
         first.dispose(); first.dispose()
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             first.load("<html></html>", "https://shared.test/")
         assert evaluate_async(second, "{return (await navigator.storage.getDirectory()).kind;}") == "directory"
 
 
 def test_handle_and_iterator_gc_keeps_store_entries_alive():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page._native.collect_garbage_for_testing()
         baseline = page._native.ephemeral_host_object_count()
         evaluate_async(page, "{for(let i=0;i<200;i++){const r=await navigator.storage.getDirectory();await r.getFileHandle('same',{create:true});const it=r.entries();await it.next();}return true;}")
@@ -121,7 +121,7 @@ def test_handle_and_iterator_gc_keeps_store_entries_alive():
 
 
 def test_get_file_uses_internal_factory_and_snapshot_survives_deletion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         result = evaluate_async(page, """{
           const r=await navigator.storage.getDirectory();const h=await r.getFileHandle('sample.txt',{create:true});
           const FileCtor=File, text=Blob.prototype.text, buffer=Blob.prototype.arrayBuffer;
@@ -138,7 +138,7 @@ def test_get_file_uses_internal_factory_and_snapshot_survives_deletion():
 
 
 def test_unimplemented_writes_and_move_reject_explicit_profile():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         result = evaluate_async(page, """{
           const r=await navigator.storage.getDirectory();const f=await r.getFileHandle('x',{create:true});const out=[];
           for(const fn of [()=>f.createWritable(),()=>f.move('other')]){try{await fn();out.push('unexpected')}catch(e){out.push([e.name,e instanceof DOMException])}}
@@ -149,7 +149,7 @@ def test_unimplemented_writes_and_move_reject_explicit_profile():
 
 
 def test_storage_watch_and_access_trace_preserve_host_identity():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.manager=navigator.storage")
         page.watch_apis(["navigator.storage.getDirectory"])
         begin_debug_capture(page)
@@ -163,13 +163,13 @@ def test_storage_watch_and_access_trace_preserve_host_identity():
 
 
 def test_non_http_secure_origin_rejects_virtual_storage_profile():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html></html>", "file:///virtual-only/index.html")
         assert evaluate_async(page, "{try{await navigator.storage.getDirectory();return 'unexpected'}catch(e){return e.name}}") == "SecurityError"
 
 
 def test_cached_iterator_prototype_and_promise_constructor_are_not_user_hooks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         result = evaluate_async(page, """{
           const root=await navigator.storage.getDirectory();await root.getFileHandle('present',{create:true});
           const intrinsicAsync=Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf((async function*(){})())));

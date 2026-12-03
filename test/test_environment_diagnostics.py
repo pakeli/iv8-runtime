@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from iv8.page import _DEFAULT_ENVIRONMENT, _INT_KEYS
+from liv8.page import _DEFAULT_ENVIRONMENT, _INT_KEYS
 
 
 PACKAGE_DIRECTORY = Path(__file__).resolve().parents[1] / "tools" / "iv8_diagnostics"

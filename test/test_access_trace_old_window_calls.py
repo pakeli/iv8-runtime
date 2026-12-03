@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://old-window-calls.test/"
 HTML = "<html><head></head><body></body></html>"
 CALLS = [
@@ -59,7 +59,7 @@ SCHEDULED = {
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         value.eval("globalThis.callbackHits=0;globalThis.cloneSource={nested:{value:1}}")
         yield value
@@ -81,7 +81,7 @@ def test_each_old_function_reference_read_is_observable_without_calling_it(page)
     for name in NAMES:
         read_debug_capture(page, clear=True)
         value = page.eval("window[" + json.dumps(name) + "]", name="old-window-read.js")
-        assert isinstance(value, iv8.JSValue) and value.context_alive
+        assert isinstance(value, liv8.JSValue) and value.context_alive
         recorded = [event for event in events(page) if event["object_type"] == "window" and event["label"] == "window"
                     and event["member"] == name and event["operation"] == "get"]
         assert len(recorded) == 1, name
@@ -148,7 +148,7 @@ def test_each_old_callback_has_one_completed_call_and_preserves_behavior(page, n
 def test_old_callback_errors_are_recorded_without_being_swallowed(page, name, expression, count):
     page.watch_apis(["window." + name])
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval(expression, name="old-window-error.js")
     assert error.value.name == "TypeError"
     record, = calls(page, name)

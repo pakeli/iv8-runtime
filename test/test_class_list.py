@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://classlist.test/"
@@ -19,14 +19,14 @@ def _setup(page):
 
 def test_no_new_python_surface():
     for name in ("DOMTokenList", "classList", "toggleAttribute"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("classList", "toggleAttribute"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_shape_and_initial_tokens():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("typeof root.classList") == "object"
         assert page.eval("typeof document.classList") == "undefined"
@@ -43,7 +43,7 @@ def test_shape_and_initial_tokens():
 
 @on_only
 def test_add_and_dynamic_length():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -61,7 +61,7 @@ def test_add_and_dynamic_length():
 
 @on_only
 def test_remove_and_empty_class_attribute():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -78,7 +78,7 @@ def test_remove_and_empty_class_attribute():
 
 @on_only
 def test_toggle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("root.classList.toggle('a')") is False
         assert page.eval("root.classList.contains('a')") is False
@@ -91,7 +91,7 @@ def test_toggle():
 
 @on_only
 def test_replace():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("root.classList.replace('a', 'x')") is True
         assert page.eval("root.className") == "x b"
@@ -103,7 +103,7 @@ def test_replace():
 
 @on_only
 def test_value_setter():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -120,12 +120,12 @@ def test_value_setter():
 
 @on_only
 def test_invalid_tokens_throw():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for expr in ("root.classList.add('')", "root.classList.add('a b')",
                      "root.classList.contains(' ')",
                      "root.classList.toggle('a\tb')"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(expr)
             assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -133,7 +133,7 @@ def test_invalid_tokens_throw():
 
 @on_only
 def test_toggle_attribute():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("root.toggleAttribute('disabled')") is True
         assert page.eval("root.hasAttribute('disabled')") is True
@@ -148,7 +148,7 @@ def test_toggle_attribute():
 
 @on_only
 def test_toggle_attribute_id_and_class():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("root.toggleAttribute('id')") is False
         assert page.eval("root.hasAttribute('id')") is False
@@ -163,7 +163,7 @@ def test_toggle_attribute_id_and_class():
 
 @on_only
 def test_classlist_queues_attribute_records():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -188,7 +188,7 @@ def test_classlist_queues_attribute_records():
 
 @on_only
 def test_class_changes_update_queries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -205,7 +205,7 @@ def test_class_changes_update_queries():
 
 @on_only
 def test_detached_element_class_list():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {

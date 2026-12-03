@@ -12,9 +12,9 @@ face. JS-side only; no new Python surface.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://create.test/"
@@ -24,16 +24,16 @@ BASE = "https://create.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("createElement", "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- existence + basic identity -------------------------------------------------
 
 @on_only
 def test_create_element_exists_and_tag_identity():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("typeof document.createElement") == "function"
         assert page.eval(
@@ -49,7 +49,7 @@ def test_create_element_exists_and_tag_identity():
 
 @on_only
 def test_initial_detached_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -64,7 +64,7 @@ def test_initial_detached_state():
 
 @on_only
 def test_initial_attribute_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -83,7 +83,7 @@ def test_initial_attribute_state():
 
 @on_only
 def test_set_attribute_id_class_on_detached():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -98,7 +98,7 @@ def test_set_attribute_id_class_on_detached():
 
 @on_only
 def test_text_content_write_on_detached():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             "const e = document.createElement('p'); e.textContent = 'hi'; e.textContent;"
@@ -109,7 +109,7 @@ def test_text_content_write_on_detached():
 
 @on_only
 def test_detached_not_visible_to_queries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='real'></div></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -127,7 +127,7 @@ def test_detached_not_visible_to_queries():
 
 @on_only
 def test_created_script_is_detached_and_inert():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -147,25 +147,25 @@ def test_created_script_is_detached_and_inert():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         el = page.eval("document.createElement('div')")  # JSValue, current gen
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)  # new generation
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     el = page.eval("document.createElement('div')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()
 
 
@@ -173,7 +173,7 @@ def test_stale_after_dispose():
 
 @on_only
 def test_no_out_of_scope_creation_or_tree_surface():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         assert page.eval("typeof document.createElementNS") == "function"
         for member in ("createTextNode", "createComment",

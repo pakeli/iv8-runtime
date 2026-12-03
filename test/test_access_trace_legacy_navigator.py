@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-legacy-navigator.test/"
@@ -23,7 +23,7 @@ def _events(page):
 
 @on_only
 def test_legacy_navigator_reads_and_java_enabled_call_are_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -38,8 +38,10 @@ def test_legacy_navigator_reads_and_java_enabled_call_are_traced():
                  event["operation"]) for event in events] == [
             ("window", "window", "navigator", "get"),
             ("navigator", "navigator", "plugins", "get"),
+            ("plugin_array", "PluginArray", "length", "get"),
             ("window", "window", "navigator", "get"),
             ("navigator", "navigator", "mimeTypes", "get"),
+            ("mime_type_array", "MimeTypeArray", "length", "get"),
             ("window", "window", "navigator", "get"),
             ("navigator", "navigator", "javaEnabled", "call"),
         ]
@@ -49,12 +51,12 @@ def test_legacy_navigator_reads_and_java_enabled_call_are_traced():
                          if event["object_type"] == "navigator"}
         assert len(navigator_ids) == 1
         # The shared native method dispatches through the actual Navigator host.
-        assert events[5]["object_id"] == events[1]["object_id"]
+        assert events[-1]["object_id"] == events[1]["object_id"]
 
 
 @on_only
 def test_legacy_navigator_keeps_identity_shape_and_read_only_behavior():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("navigator.plugins === navigator.plugins") is True
         assert page.eval("navigator.mimeTypes === navigator.mimeTypes") is True
@@ -65,12 +67,12 @@ def test_legacy_navigator_keeps_identity_shape_and_read_only_behavior():
             [Array.isArray(navigator.plugins),
              Object.isFrozen(navigator.plugins),
              navigator.plugins.length,
-             Object.getPrototypeOf(navigator.plugins) === Array.prototype,
+             Object.getPrototypeOf(navigator.plugins) === PluginArray.prototype,
              Array.isArray(navigator.mimeTypes),
              Object.isFrozen(navigator.mimeTypes),
              navigator.mimeTypes.length].join('|');
             """
-        ) == "true|true|0|true|true|true|0"
+        ) == "false|false|0|true|false|false|0"
         assert page.eval(
             """
             (() => {
@@ -92,7 +94,7 @@ def test_legacy_navigator_keeps_identity_shape_and_read_only_behavior():
         ) == "0,0,true"
 
         page.eval("delete navigator.javaEnabled")
-        with pytest.raises(iv8.JSError, match="Illegal invocation"):
+        with pytest.raises(liv8.JSError, match="Illegal invocation"):
             page.eval("const detached = navigator.javaEnabled; detached();")
         begin_debug_capture(page)
         assert page.eval(
@@ -108,7 +110,7 @@ def test_legacy_navigator_keeps_identity_shape_and_read_only_behavior():
 
 @on_only
 def test_legacy_navigator_selection_and_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page, select_types=["window"])
         page.eval("navigator.plugins; navigator.javaEnabled();",

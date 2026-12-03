@@ -319,7 +319,7 @@ std::string describe_js_type(v8::Local<v8::Value> value) {
 bool try_convert_primitive(v8::Isolate* isolate, v8::Local<v8::Context> context,
                            v8::Local<v8::Value> value, py::object& out) {
     if (value->IsUndefined()) {
-        out = py::module_::import("iv8").attr("JSUndefined");
+        out = py::module_::import("liv8").attr("JSUndefined");
         return true;
     }
     if (value->IsNull()) {
@@ -374,7 +374,7 @@ py::object to_python_deep(v8::Isolate* isolate, v8::Local<v8::Context> context,
     }
 
     py::object js_undefined_singleton =
-        py::module_::import("iv8").attr("JSUndefined");
+        py::module_::import("liv8").attr("JSUndefined");
     return materialize_py_node(root, js_undefined_singleton);
 }
 

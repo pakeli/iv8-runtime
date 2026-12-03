@@ -8,9 +8,9 @@ mutation stay out of scope. Elements invalidate with the page generation.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 DOC = (
@@ -29,14 +29,14 @@ def _loaded(page):
 
 def test_no_python_node_element_surface():
     for name in ("Node", "Element", "Document", "document"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 # --- nodeType / nodeName --------------------------------------------------------
 
 @on_only
 def test_node_type_and_name():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.body.nodeType") == 1          # ELEMENT_NODE
         assert page.eval("document.body.nodeName") == "BODY"
@@ -48,7 +48,7 @@ def test_node_type_and_name():
 
 @on_only
 def test_text_content_minimal_aggregate():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.getElementById('para').textContent") == "hello"
         # Naive aggregate: descendant text with tags stripped, no normalization.
@@ -61,7 +61,7 @@ def test_text_content_minimal_aggregate():
 
 @on_only
 def test_parent_node():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.getElementById('para').parentNode.id") == "main"
         assert page.eval("document.getElementById('main').parentNode.tagName") == "BODY"
@@ -71,7 +71,7 @@ def test_parent_node():
 
 @on_only
 def test_child_nodes_and_children():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.documentElement.children.length") == 2
         assert page.eval("document.documentElement.children[0].tagName") == "HEAD"
@@ -87,7 +87,7 @@ def test_child_nodes_and_children():
 
 @on_only
 def test_get_and_has_attribute():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         el = "document.getElementById('main')"
         assert page.eval(f"{el}.getAttribute('id')") == "main"
@@ -106,7 +106,7 @@ def test_get_and_has_attribute():
 
 @on_only
 def test_id_and_class_name():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.getElementById('main').id") == "main"
         assert page.eval("document.getElementById('main').className") == "box wide"
@@ -118,14 +118,14 @@ def test_id_and_class_name():
 
 @on_only
 def test_retained_node_invalidated_after_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         el = page.eval("document.getElementById('main')", to_py=False)  # JSValue
         assert el.context_alive
         page.load(html="<html><body><span id='x'></span></body></html>",
                   base_url="https://two.test/")
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             _ = el.type_name
         # New generation reflects the new tree.
         assert page.eval("document.getElementById('x').tagName") == "SPAN"
@@ -134,11 +134,11 @@ def test_retained_node_invalidated_after_load():
 
 @on_only
 def test_node_after_dispose_uses_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     _loaded(page)
     el = page.eval("document.getElementById('main')", to_py=False)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("document.getElementById('main')")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         _ = el.type_name

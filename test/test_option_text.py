@@ -12,9 +12,9 @@ Assertions use .text / .value / .id / .tagName only (never wrapper identity).
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://optiontext.test/"
@@ -24,8 +24,8 @@ BASE = "https://optiontext.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLOptionElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "text")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "text")
 
 
 # --- .text only on <option> -----------------------------------------------------
@@ -36,7 +36,7 @@ def test_text_only_on_option():
             "<option id='op'>x</option></select>"
             "<div id='dv'></div><input id='in'>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('op').text") == "string"
         for nid in ("se", "dv", "in"):
@@ -51,7 +51,7 @@ def test_initial_text():
             "<option id='full'>abc</option>"
             "<option id='empty'></option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementById('full').text") == "abc"
         assert page.eval("document.getElementById('empty').text") == ""
@@ -63,7 +63,7 @@ def test_initial_text():
 @on_only
 def test_text_live_after_textcontent():
     html = "<html><body><select><option id='op'>old</option></select></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -85,7 +85,7 @@ def test_relationship_with_value():
             "<option id='noval'>hello</option>"
             "<option id='withval' value='v'>hello</option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -110,7 +110,7 @@ def test_textcontent_change_value_follows_only_without_attr():
             "<option id='noval'>a</option>"
             "<option id='withval' value='v'>a</option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -132,7 +132,7 @@ def test_textcontent_change_value_follows_only_without_attr():
 @on_only
 def test_text_is_read_only():
     html = "<html><body><select><option id='op'>keep</option></select></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # assigning .text is a no-op (not writable); the getter still reflects text.
         page.eval("document.getElementById('op').text = 'changed';")
@@ -143,7 +143,7 @@ def test_text_is_read_only():
 
 @on_only
 def test_detached_option():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -163,7 +163,7 @@ def test_detached_option():
 def test_tree_editing_does_not_change_text():
     html = ("<html><body><select id='s1'><option id='op'>t</option></select>"
             "<select id='s2'></select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -182,7 +182,7 @@ def test_tree_editing_does_not_change_text():
 @on_only
 def test_script_unaffected_and_inert():
     html = "<html><body><select><option id='op'>v</option></select></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -204,7 +204,7 @@ def test_script_unaffected_and_inert():
 
 @on_only
 def test_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><select><option id='op'>one</option></select></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('op').text") == "one"
@@ -219,8 +219,8 @@ def test_repeated_load():
 def test_failed_load_keeps_text():
     html = ("<html><body><select><option id='op'>kept</option></select>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval("document.getElementById('op').text") == "kept"
@@ -230,25 +230,25 @@ def test_failed_load_keeps_text():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><select><option id='op'>t</option></select></body></html>",
                   base_url=BASE)
         el = page.eval("document.getElementById('op')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><select><option id='op'>t</option></select></body></html>",
               base_url=BASE)
     el = page.eval("document.getElementById('op')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

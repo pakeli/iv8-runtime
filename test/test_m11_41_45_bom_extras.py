@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-41.test/"
@@ -18,15 +18,15 @@ def _load(page):
 def test_no_new_python_surface():
     for name in ("visualViewport", "matchMedia", "storage", "permissions",
                  "plugins", "mimeTypes", "javaEnabled"):
-        assert not hasattr(iv8, name)
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8, name)
+        assert not hasattr(liv8.Page, name)
 
 
 # --- M11-41 visual viewport and window flags -----------------------------------
 
 @on_only
 def test_visual_viewport_and_window_flags_are_static_metadata():
-    with iv8.Page(environment=VIEWPORT) as page:
+    with liv8.Page(environment=VIEWPORT) as page:
         _load(page)
         assert page.eval("typeof visualViewport") == "object"
         assert page.eval("visualViewport.width") == 800
@@ -52,7 +52,7 @@ def test_visual_viewport_and_window_flags_are_static_metadata():
 
 @on_only
 def test_visual_viewport_and_window_flags_are_read_only():
-    with iv8.Page(environment=VIEWPORT) as page:
+    with liv8.Page(environment=VIEWPORT) as page:
         _load(page)
         assert page.eval(
             """
@@ -78,7 +78,7 @@ def test_visual_viewport_and_window_flags_are_read_only():
 
 @on_only
 def test_match_media_evaluates_bounded_queries():
-    with iv8.Page(environment=VIEWPORT) as page:
+    with liv8.Page(environment=VIEWPORT) as page:
         _load(page)
         assert page.eval(
             """
@@ -113,7 +113,7 @@ def test_match_media_evaluates_bounded_queries():
 
 @on_only
 def test_match_media_list_is_static_and_has_noop_listeners():
-    with iv8.Page(environment=VIEWPORT) as page:
+    with liv8.Page(environment=VIEWPORT) as page:
         _load(page)
         assert page.eval(
             """
@@ -134,7 +134,7 @@ def test_match_media_list_is_static_and_has_noop_listeners():
 
 @on_only
 def test_match_media_is_read_only():
-    with iv8.Page(environment=VIEWPORT) as page:
+    with liv8.Page(environment=VIEWPORT) as page:
         _load(page)
         assert page.eval(
             "matchMedia = null; matchMedia('screen').matches"
@@ -155,7 +155,7 @@ def test_match_media_is_read_only():
 
 @on_only
 def test_storage_manager_is_deterministic_and_promise_based():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof navigator.storage") == "object"
         for name in ("estimate", "persisted", "persist"):
@@ -195,7 +195,7 @@ def test_storage_manager_is_deterministic_and_promise_based():
 
 @on_only
 def test_permissions_query_returns_static_prompt_statuses():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof navigator.permissions") == "object"
         page.eval("""
@@ -227,15 +227,17 @@ def test_permissions_query_returns_static_prompt_statuses():
 # --- M11-45 legacy navigator metadata -----------------------------------------
 
 @on_only
-def test_legacy_navigator_metadata_is_empty_and_read_only():
-    with iv8.Page() as page:
+def test_default_plugin_collections_are_native_empty_and_read_only():
+    with liv8.Page() as page:
         _load(page)
-        assert page.eval("Array.isArray(navigator.plugins)") is True
+        assert page.eval("Array.isArray(navigator.plugins)") is False
         assert page.eval("navigator.plugins.length") == 0
-        assert page.eval("Object.isFrozen(navigator.plugins)") is True
-        assert page.eval("Array.isArray(navigator.mimeTypes)") is True
+        assert page.eval("Object.isFrozen(navigator.plugins)") is False
+        assert page.eval("navigator.plugins instanceof PluginArray") is True
+        assert page.eval("Array.isArray(navigator.mimeTypes)") is False
         assert page.eval("navigator.mimeTypes.length") == 0
-        assert page.eval("Object.isFrozen(navigator.mimeTypes)") is True
+        assert page.eval("Object.isFrozen(navigator.mimeTypes)") is False
+        assert page.eval("navigator.mimeTypes instanceof MimeTypeArray") is True
         assert page.eval("navigator.javaEnabled()") is False
         assert page.eval(
             """

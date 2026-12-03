@@ -13,9 +13,9 @@ Assertions use .id / .method / .action / .enctype / .target / .noValidate / .val
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m7.test/"
@@ -26,7 +26,7 @@ URLENC = "application/x-www-form-urlencoded"
 # --- (1) Python / top-level surface is not exceeded (both build modes) ----------
 
 def test_python_top_level_frozen():
-    assert set(iv8.__all__) == {
+    assert set(liv8.__all__) == {
         "__version__", "_v8_version", "_v8_commit", "_v8_linked",
         "_v8_runtime_version", "JSContext", "JSContextDisposedError",
         "JSContextBusyError", "JSConversionError", "JSError", "JSUndefined",
@@ -34,21 +34,21 @@ def test_python_top_level_frozen():
     }
     for name in ("Document", "Element", "HTMLFormElement", "HTMLInputElement",
                  "FormData"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_has_no_form_surface():
     # none of the M7 form members leaked onto the Python Page object
     for attr in ("submit", "requestSubmit", "method", "action", "enctype",
                  "target", "noValidate"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
     for attr in ("load", "eval", "dispose", "ready_state", "run_timers",
                  "run_jobs"):
-        assert hasattr(iv8.Page, attr)
+        assert hasattr(liv8.Page, attr)
 
 
 def test_jserror_fields_frozen():
-    err = iv8.JSError("n", "m", "s", "r", 1, 2)
+    err = liv8.JSError("n", "m", "s", "r", 1, 2)
     assert set(vars(err)) == {
         "name", "message", "stack", "resource_name", "line", "column",
     }
@@ -58,7 +58,7 @@ def test_jserror_fields_frozen():
 
 @on_only
 def test_m7_capabilities_present():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form>"
                        "<div id='d'></div></body></html>", base_url=BASE)
         # entry points are callable methods ...
@@ -78,7 +78,7 @@ def test_m7_capabilities_present():
 
 @on_only
 def test_frozen_items_absent():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         # M11-32 adds form-level checkValidity()/reportValidity(); the form itself
         # still has no willValidate/validity, and M11-18 adds the encoding alias.
@@ -114,7 +114,7 @@ def test_mixed_page_cooperation():
         "  <textarea id='ta'>tv</textarea>"
         "</form></body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
 
         # metadata seeded + normalized from the attributes.
@@ -196,7 +196,7 @@ def test_mixed_page_cooperation():
 
 @on_only
 def test_repeated_failed_dispose_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body>"
                        "<form id='f' method='post' action='/one' novalidate></form>"
                        "</body></html>", base_url=BASE)
@@ -206,7 +206,7 @@ def test_repeated_failed_dispose_contract():
             " document.getElementById('f').noValidate].join(',')") == "post,/one,true"
 
         # Failed load: no rollback; the failed tree's seeded metadata is what reads.
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body>"
                      "<form id='f' method='get' action='/kept' enctype='text/plain'></form>"
@@ -226,10 +226,10 @@ def test_repeated_failed_dispose_contract():
         assert page.eval("document.getElementById('f').enctype") == "multipart/form-data"
         assert page.eval("document.getElementById('f').method") == "get"   # back to default
 
-    p = iv8.Page()
+    p = liv8.Page()
     p.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
     p.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         p.eval("document.getElementById('f').submit()")
 
 
@@ -239,7 +239,7 @@ def test_repeated_failed_dispose_contract():
 def test_text_content_boundary_not_regressed():
     html = ("<html><body><div id='root'>TEXT"
             "<span id='a'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """

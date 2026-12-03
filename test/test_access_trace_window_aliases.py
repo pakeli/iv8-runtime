@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-window-aliases.test/"
@@ -23,7 +23,7 @@ def _events(page):
 
 @on_only
 def test_window_alias_defaults_are_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -55,7 +55,7 @@ def test_window_alias_defaults_are_traced():
 
 @on_only
 def test_window_aliases_keep_replaceable_and_read_only_behavior():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -83,14 +83,14 @@ def test_window_aliases_keep_replaceable_and_read_only_behavior():
         ]
 
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("'use strict'; window.top = {};", name="probe.js")
         assert [(event["member"], event["operation"]) for event in _events(page)] == [("window", "get")]
 
 
 @on_only
 def test_window_alias_descriptor_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -116,7 +116,7 @@ def test_window_alias_descriptor_shape():
 
 @on_only
 def test_window_alias_selection_and_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page, select_types=["window"])
         page.eval("window.parent = null; window.parent;", name="probe.js")

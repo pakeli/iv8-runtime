@@ -11,9 +11,9 @@ dataset / attributes collection / toggleAttribute / setAttributeNS.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://attr-mut.test/"
@@ -23,9 +23,9 @@ BASE = "https://attr-mut.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("setAttribute", "removeAttribute", "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- general attribute write -----------------------------------------------------
@@ -33,7 +33,7 @@ def test_no_new_python_surface():
 @on_only
 def test_set_general_attribute():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -53,7 +53,7 @@ def test_set_general_attribute():
 @on_only
 def test_set_attribute_name_case_insensitive():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -71,7 +71,7 @@ def test_set_attribute_name_case_insensitive():
 @on_only
 def test_remove_general_attribute():
     html = "<html><body><div id='d' data-x='v' title='t'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -92,7 +92,7 @@ def test_remove_general_attribute():
 @on_only
 def test_id_set_and_remove_sync_queries():
     html = "<html><body><div id='old'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # setAttribute('id') syncs .id / getAttribute / hasAttribute / queries.
         assert page.eval(
@@ -126,7 +126,7 @@ def test_id_set_and_remove_sync_queries():
 @on_only
 def test_class_set_and_remove_sync_queries():
     html = "<html><body><div id='d' class='a'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -158,7 +158,7 @@ def test_class_set_and_remove_sync_queries():
 @on_only
 def test_detached_attribute_mutation_and_attach():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -185,7 +185,7 @@ def test_detached_attribute_mutation_and_attach():
 @on_only
 def test_script_attribute_mutation_is_inert():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -213,7 +213,7 @@ def test_runtime_overrides_parsed_attributes():
     html = ("<html><body>"
             "<div id='d' data-x='old' title='oldt'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -233,25 +233,25 @@ def test_runtime_overrides_parsed_attributes():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('d')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('d')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()
 
 
@@ -260,7 +260,7 @@ def test_stale_after_dispose():
 @on_only
 def test_no_out_of_scope_attribute_surface():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         # M11-10 brings toggleAttribute / classList into scope; M11-12 adds the

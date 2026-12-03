@@ -86,7 +86,7 @@ void interface_constructor(const v8::FunctionCallbackInfo<v8::Value>& info) {
         name == "ClipboardItem" || name == "MediaMetadata" ||
         name == "PresentationRequest" || name == "DOMRect" ||
         name == "DOMRectReadOnly" || name == "Observable" ||
-        name == "AbortController" || name == "PerformanceMark" ||
+        name == "AbortController" || name == "PerformanceMark" || name == "PerformanceObserver" ||
         name == "TaskController" || name == "TaskPriorityChangeEvent";
     if (!info.IsConstructCall()) {
         const auto message = constructible
@@ -112,11 +112,11 @@ void interface_constructor(const v8::FunctionCallbackInfo<v8::Value>& info) {
     v8::Local<v8::Value> result;
     if (!factory.As<v8::Function>()->Call(context, info.This(), 2, factory_arguments)
             .ToLocal(&result)) return;
-    if (name == "DOMError" || name == "DOMException" ||
+    if (name == "XMLHttpRequest" || name == "DOMError" || name == "DOMException" ||
         name == "ClipboardItem" || name == "MediaMetadata" ||
         name == "PresentationRequest" || name == "DOMRect" ||
         name == "DOMRectReadOnly" || name == "Observable" ||
-        name == "AbortController" || name == "PerformanceMark" ||
+        name == "AbortController" || name == "PerformanceMark" || name == "PerformanceObserver" ||
         name == "TaskController" || name == "TaskPriorityChangeEvent") {
         // V8 has already obtained NewTarget.prototype when allocating This.
         // Reuse it without executing a Proxy's prototype getter a second time.
@@ -306,7 +306,7 @@ v8::Local<v8::Object> web_interface_prototype(
     const int length = name == "TaskPriorityChangeEvent" ? 2 :
         (name == "Worker" || name == "DOMError" ||
          name == "ClipboardItem" || name == "PresentationRequest" ||
-         name == "Observable" || name == "PerformanceMark" ? 1 : 0);
+         name == "Observable" || name == "PerformanceMark" || name == "PerformanceObserver" ? 1 : 0);
     if (!v8::Function::New(context, &interface_constructor, string(isolate, name), length)
             .ToLocal(&constructor)) return {};
     constructor->SetName(string(isolate, name));

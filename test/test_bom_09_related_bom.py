@@ -11,10 +11,10 @@ import time
 
 import pytest
 
-import iv8
+import liv8
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires V8-linked build"
+    not getattr(liv8, "_v8_linked", False), reason="requires V8-linked build"
 )
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "bom_09"
@@ -38,7 +38,7 @@ def test_bom_09_probe_matches_chrome_158_fixtures(fixture_name, base_url):
     probe_bytes = PROBE_PATH.read_bytes()
     assert hashlib.sha256(probe_bytes).hexdigest() == fixture["probe_sha256"]
 
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<!doctype html><html><head></head><body></body></html>", base_url)
         page.eval(probe_bytes.decode("utf-8"), name="probe.js")
         page.run_until_idle(max_steps=50)
@@ -51,7 +51,7 @@ def test_bom_09_probe_matches_chrome_158_fixtures(fixture_name, base_url):
 
 
 def test_performance_edge_cases_and_deterministic_profile():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://perf-bom09.test/")
         result = json.loads(
             page.eval(
@@ -182,7 +182,7 @@ def test_performance_edge_cases_and_deterministic_profile():
 
 
 def test_scheduler_cancellation_recursion_and_illegal_receivers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://sched-bom09.test/")
         page.eval(
             """
@@ -231,7 +231,7 @@ def test_scheduler_cancellation_recursion_and_illegal_receivers():
 
 
 def test_console_context_create_task_and_monitoring(caplog):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://console-bom09.test/")
         page.watch_apis(
             [
@@ -308,7 +308,7 @@ def test_console_context_create_task_and_monitoring(caplog):
 def test_review_regressions_all_7_findings():
     # Finding #1 [P1]: to_py=True and JSValue.to_py() release the Python GIL
     # while executing JS property getters.
-    with iv8.JSContext() as ctx_slow:
+    with liv8.JSContext() as ctx_slow:
         slow_source = """
         ({
           get value() {
@@ -325,7 +325,7 @@ def test_review_regressions_all_7_findings():
                 nonlocal companion_elapsed
                 t0 = time.perf_counter()
                 time.sleep(0.02)
-                with iv8.JSContext() as ctx_fast:
+                with liv8.JSContext() as ctx_fast:
                     assert ctx_fast.eval("40 + 2", to_py=True) == 42
                 companion_elapsed = time.perf_counter() - t0
 
@@ -342,7 +342,7 @@ def test_review_regressions_all_7_findings():
             assert companion_elapsed is not None
             assert companion_elapsed < 0.18, companion_elapsed
 
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://review-bom09.test/")
 
         # Finding #2 [P1]: DataCloneError thrown (never swallowed) for mark,
@@ -444,7 +444,7 @@ def test_review_regressions_all_7_findings():
 
     # Finding #6 [P2] & #7 [P2]: fresh page with Array.prototype[Symbol.iterator]
     # replaced BEFORE first EventCounts iterator call, plus console metadata check.
-    with iv8.Page() as fresh_page:
+    with liv8.Page() as fresh_page:
         fresh_page.load("<html><body></body></html>", "https://fresh-bom09.test/")
         meta = fresh_page.eval(
             """
@@ -529,7 +529,7 @@ def test_review_regressions_all_7_findings():
 
 
 def test_codex_second_pass_regressions():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://bom09-codex.test/")
         _run_codex_second_pass_regressions(page)
 
@@ -567,7 +567,7 @@ def _run_codex_second_pass_regressions(page):
     assert delay_res["maxSafe"] == {
         "ok": False,
         "isString": True,
-        "name": iv8.JSUndefined,
+        "name": liv8.JSUndefined,
         "val": "pre-aborted",
     }
 
@@ -763,8 +763,8 @@ def _run_codex_second_pass_regressions(page):
 
     # 5. [P2] Ephemeral PerformanceMark / PerformanceMeasure native entries & long
     # names are deterministically reclaimed with their JS wrappers on GC.
-    assert not hasattr(iv8.Page, "collect_garbage_for_testing")
-    assert not hasattr(iv8.Page, "ephemeral_host_object_count")
+    assert not hasattr(liv8.Page, "collect_garbage_for_testing")
+    assert not hasattr(liv8.Page, "ephemeral_host_object_count")
     page.eval("performance.clearMarks(); performance.clearMeasures();")
     page._native.collect_garbage_for_testing()
     assert page._native.ephemeral_host_object_count() == 0

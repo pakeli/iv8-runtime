@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://xml-http-request.test/page/"
 HTML = "<html><head></head><body></body></html>"
 HANDLERS = ["onloadstart", "onprogress", "onabort", "onerror", "onload", "ontimeout", "onloadend"]
@@ -59,7 +59,7 @@ def chrome_reference():
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -125,7 +125,7 @@ def test_xhr_upload_inheritance_identity_and_subclass_brands(xhr_page, chrome_re
     assert actual["derived"] == reference["localErrors"]["subclass"]["returned"]
     assert actual["instances"] == [True] * 5
     for name in ("XMLHttpRequest", "XMLHttpRequestEventTarget", "XMLHttpRequestUpload"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_fresh_fields_and_handler_defaults_match_chrome(xhr_page, chrome_reference):
@@ -159,7 +159,7 @@ def test_readonly_fields_and_constants_preserve_browser_flags_and_assignment_rul
 def test_native_request_methods_are_inert_placeholders(xhr_page, method, arguments, expected):
     result = xhr_page.eval("xhr[" + json.dumps(method) + "](" + arguments + ")")
     if expected == "undefined":
-        assert result is iv8.JSUndefined
+        assert result is liv8.JSUndefined
     else:
         assert result == expected
     assert evaluate(xhr_page, "[xhr.readyState,xhr.status,xhr.statusText,xhr.responseURL,xhr.response,xhr.responseText,xhr.responseXML]") == [
@@ -325,7 +325,7 @@ def test_reload_dispose_and_pages_keep_configuration_handlers_and_upload_isolate
     page = xhr_page
     xhr_handle, upload_handle = page.eval("xhr"), page.eval("upload")
     page.eval("xhr.timeout=17;xhr.withCredentials=true;xhr.onload=()=>{};upload.onprogress={};")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         assert evaluate(other, "(()=>{const request=new XMLHttpRequest();return [request.timeout,request.withCredentials,request.onload,request.upload.onprogress]})()") == [0, False, None, None]
         page.load(HTML, BASE)
@@ -333,5 +333,5 @@ def test_reload_dispose_and_pages_keep_configuration_handlers_and_upload_isolate
         assert evaluate(page, "(()=>{const request=new XMLHttpRequest();return [request.timeout,request.withCredentials,request.onload,request.upload.onprogress]})()") == [0, False, None, None]
     page.dispose()
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("new XMLHttpRequest()")

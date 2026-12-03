@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-match-media.test/"
@@ -24,7 +24,7 @@ def _events(page):
 
 @on_only
 def test_match_media_result_reads_and_method_calls_are_traced():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -64,7 +64,7 @@ def test_match_media_result_reads_and_method_calls_are_traced():
 
 @on_only
 def test_match_media_identity_cache_independence_and_missing_probe():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -105,7 +105,7 @@ def test_match_media_identity_cache_independence_and_missing_probe():
 
 @on_only
 def test_match_media_shape_and_selection_generation():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         assert page.eval(
             "matchMedia.toString().indexOf('[native code]') >= 0") is False

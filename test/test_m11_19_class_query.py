@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-19.test/"
@@ -34,7 +34,7 @@ def _setup(page):
 
 @on_only
 def test_document_multi_token_intersection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval(
             "Array.from(document.getElementsByClassName('a b')).map(e => e.id).join(',')"
@@ -50,7 +50,7 @@ def test_document_multi_token_intersection():
 
 @on_only
 def test_document_empty_and_case_sensitive():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for query in ("", "   ", "a z", "missing"):
             assert page.eval(
@@ -62,7 +62,7 @@ def test_document_empty_and_case_sensitive():
 
 @on_only
 def test_element_query_is_descendant_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval(
             "Array.from(root.getElementsByClassName('a b')).map(e => e.id).join(',')"
@@ -81,7 +81,7 @@ def test_element_query_is_descendant_only():
 
 @on_only
 def test_class_query_is_live_and_excludes_detached():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (() => {
@@ -100,7 +100,7 @@ def test_class_query_is_live_and_excludes_detached():
 
 @on_only
 def test_class_query_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("Array.isArray(document.getElementsByClassName('a'))") is False
         assert page.eval("Array.isArray(root.getElementsByClassName('a'))") is False
@@ -108,4 +108,4 @@ def test_class_query_shape():
             "typeof document.getElementsByClassName('a').item") == "function"
         assert page.eval(
             "typeof root.getElementsByClassName") == "function"
-        assert not hasattr(iv8.Page, "getElementsByClassName")
+        assert not hasattr(liv8.Page, "getElementsByClassName")

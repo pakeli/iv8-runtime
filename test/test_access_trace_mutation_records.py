@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build")
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build")
 BASE = "https://mutation-fields.test/page/"
 HTML = ('<html><head></head><body><div id="target" data-seed="before">'
         '<span id="left">old</span><span id="right">next</span></div>'
@@ -41,7 +41,7 @@ def bind_nodes(page):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         bind_nodes(value)
         yield value
@@ -196,7 +196,7 @@ def test_take_records_call_keeps_materialization_internal_and_arrays_ordinary(pa
     begin_debug_capture(page)
     value = page.eval("mutation_record=mutation_take.call(mutation_observer)[0]",
                       name="mutation-take.js")
-    assert isinstance(value, iv8.JSValue) and value.context_alive
+    assert isinstance(value, liv8.JSValue) and value.context_alive
     report = read_debug_capture(page, clear=False)
     call, = report["events"]
     assert (call["object_type"], call["label"], call["member"], call["operation"]) == (
@@ -337,7 +337,7 @@ def test_record_generations_and_pages_keep_buffers_values_and_lifetimes_isolated
     begin_debug_capture(page, select_types=["host_object"])
     assert page.eval("mutation_record.type") == "attributes"
     first, = record_events(page)
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         bind_nodes(other)
         cache_attribute(other)
@@ -415,7 +415,7 @@ def test_inherited_bound_native_setter_is_user_work_without_diagnostic_getter_re
 
 def test_inherited_throwing_setter_preserves_baseline_error_and_later_field_behavior():
     for enabled in (False, True):
-        with iv8.Page() as page:
+        with liv8.Page() as page:
             page.load(HTML, BASE)
             bind_nodes(page)
             queue_attribute(page)

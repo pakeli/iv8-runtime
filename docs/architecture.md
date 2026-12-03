@@ -10,7 +10,7 @@
 
 ## 1. Purpose
 
-M1 establishes a small, stable Python-to-V8 execution kernel. It is intentionally narrower than iv8 and does not emulate a browser.
+M1 establishes a small, stable Python-to-V8 execution kernel. It is intentionally narrower than the complete liv8 runtime and does not emulate a browser.
 
 M1 provides:
 
@@ -51,11 +51,15 @@ STPyV8 is the historical interoperability reference for the project. Its useful 
 
 ## 4. Layered Model
 
+Package-name update (`2026-12-03`, version `0.0.2`): Python callers and the wheel
+distribution use `liv8`. The native C++ namespace and `include/iv8/` paths remain
+`iv8`; ownership, lifecycle and the pinned V8 configuration are unchanged.
+
 ```text
 Python user code
     |
     v
-python/iv8 public package
+python/liv8 public package
     |
     v
 pybind11 binding layer
@@ -103,7 +107,7 @@ iv8-runtime/
 │       ├── context_host.cpp
 │       ├── value_converter.cpp
 │       └── js_exception.cpp
-├── python/iv8/
+├── python/liv8/
 │   ├── __init__.py
 │   ├── context.py
 │   └── errors.py
@@ -207,7 +211,7 @@ The concrete implementation may adjust locker placement, but it must document th
 
 Primitive conversions:
 
-- `undefined` becomes the `iv8.JSUndefined` singleton;
+- `undefined` becomes the `liv8.JSUndefined` singleton;
 - `null` becomes Python `None`;
 - boolean becomes `bool`;
 - exact integral Numbers become `int`;
@@ -273,7 +277,7 @@ Required behavior:
 - stable singleton identity;
 - readable `repr` and `str`;
 - false boolean value;
-- importable as `iv8.JSUndefined`.
+- importable as `liv8.JSUndefined`.
 
 ### 7.3 Complex Results
 

@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 ROOTS = (
     "history", "location", "navigator", "document", "screen", "console",
     "performance", "crypto", "localStorage", "sessionStorage", "visualViewport", "scheduler",
@@ -24,7 +24,7 @@ HTML = "<html><head></head><body></body></html>"
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -43,7 +43,7 @@ def test_each_root_read_is_completed_and_remains_readable_after_stop(page, name)
     page.watch_apis(["window." + name])
     begin_debug_capture(page)
     handle = page.eval("window[" + json.dumps(name) + "]", name=name + "-entry.js")
-    assert isinstance(handle, iv8.JSValue) and handle.context_alive
+    assert isinstance(handle, liv8.JSValue) and handle.context_alive
     end_debug_capture(page)
     recorded = events(page)
     assert [(record["object_type"], record["label"], record["member"], record["operation"]) for record in recorded] == [
@@ -251,7 +251,7 @@ def test_root_configuration_survives_reload_and_is_independent_between_pages(pag
     begin_debug_capture(page, select_types=["window"])
     page.eval("navigator", name="first-root.js")
     first, = root_reads(events(page), "navigator")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.eval("navigator;history;location")
         assert read_debug_capture(other)["events"] == [] and other.read_watch_api_hits() == []
     page.load(HTML, BASE)

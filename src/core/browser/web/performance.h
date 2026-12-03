@@ -23,6 +23,8 @@ struct PerformanceEntryRecord {
 
 struct PerformanceStore {
     std::vector<PerformanceEntryRecord> entries;
+    std::vector<v8::Global<v8::Object>> observers;
+    bool observer_task_queued = false;
     std::uint32_t resource_timing_buffer_size = 250;
 
     void release_v8_handles() noexcept {
@@ -30,6 +32,8 @@ struct PerformanceStore {
             entry.wrapper.Reset();
         }
         entries.clear();
+        observers.clear();
+        observer_task_queued = false;
     }
 };
 

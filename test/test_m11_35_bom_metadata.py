@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-35.test/"
@@ -17,14 +17,14 @@ def _load(page, base=BASE):
 def test_no_new_python_surface():
     for name in ("isSecureContext", "maxTouchPoints", "pdfViewerEnabled",
                  "doNotTrack", "connection", "orientation"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 # --- window ---------------------------------------------------------------------
 
 @on_only
 def test_window_metadata_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof window.name") == "string"
         assert page.eval("window.name") == ""
@@ -36,7 +36,7 @@ def test_window_metadata_defaults():
 
 @on_only
 def test_window_name_is_mutable_and_persists_across_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("window.name = 'first'")
         assert page.eval("window.name") == "first"
@@ -44,14 +44,14 @@ def test_window_name_is_mutable_and_persists_across_load():
         assert page.eval("window.name") == "123"
         _load(page)
         assert page.eval("window.name") == "123"
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert other.eval("window.name") == ""
 
 
 @on_only
 def test_window_metadata_is_read_only_where_required():
     env = {"screenX": 12, "screenY": 34}
-    with iv8.Page(environment=env) as page:
+    with liv8.Page(environment=env) as page:
         _load(page)
         assert page.eval("window.screenLeft") == 12
         assert page.eval("window.screenTop") == 34
@@ -67,7 +67,7 @@ def test_window_metadata_is_read_only_where_required():
 
 @on_only
 def test_secure_context_is_derived_from_the_base_url():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://example.test/")
         assert page.eval("isSecureContext") is True
         page.load("<html><body></body></html>", "http://example.test/")
@@ -82,7 +82,7 @@ def test_secure_context_is_derived_from_the_base_url():
 
 @on_only
 def test_screen_metadata_defaults_and_orientation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("screen.availLeft") == 0
         assert page.eval("screen.availTop") == 0
@@ -98,7 +98,7 @@ def test_screen_metadata_overrides_and_portrait_orientation():
         "screenAvailLeft": 10,
         "screenAvailTop": 20,
     }
-    with iv8.Page(environment=env) as page:
+    with liv8.Page(environment=env) as page:
         _load(page)
         assert page.eval("screen.availLeft") == 10
         assert page.eval("screen.availTop") == 20
@@ -108,7 +108,7 @@ def test_screen_metadata_overrides_and_portrait_orientation():
 
 @on_only
 def test_screen_metadata_is_read_only():
-    with iv8.Page(environment={"screenAvailLeft": 10,
+    with liv8.Page(environment={"screenAvailLeft": 10,
                                "screenAvailTop": 20}) as page:
         _load(page)
         assert page.eval(
@@ -124,7 +124,7 @@ def test_screen_metadata_is_read_only():
 
 @on_only
 def test_navigator_metadata_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("navigator.maxTouchPoints") == 0
         assert page.eval("navigator.pdfViewerEnabled") is False
@@ -146,7 +146,7 @@ def test_navigator_metadata_flat_overrides():
         "connectionDownlink": 1.5,
         "connectionSaveData": True,
     }
-    with iv8.Page(environment=env) as page:
+    with liv8.Page(environment=env) as page:
         _load(page)
         assert page.eval("navigator.maxTouchPoints") == 5
         assert page.eval("navigator.pdfViewerEnabled") is True
@@ -171,7 +171,7 @@ def test_navigator_metadata_nested_overrides():
         },
         "screen": {"availLeft": 4, "availTop": 6},
     }
-    with iv8.Page(environment=env) as page:
+    with liv8.Page(environment=env) as page:
         _load(page)
         assert page.eval("navigator.maxTouchPoints") == 2
         assert page.eval("navigator.connection.effectiveType") == "2g"
@@ -181,7 +181,7 @@ def test_navigator_metadata_nested_overrides():
 
 @on_only
 def test_navigator_metadata_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """

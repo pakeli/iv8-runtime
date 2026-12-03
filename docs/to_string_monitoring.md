@@ -7,10 +7,11 @@ post-M11 structured trace slice, not an extension of the historical M9 watch API
 
 ## Native entry and observable contract
 
-Install once during each generation's bootstrap, before user scripts, independent
-of whether tracing is enabled. Direct calls, cached-before-start aliases,
-call/apply/bind/Reflect.apply use the same entries. Start/stop never reinstalls
-over a user's replacement. Replacing/deleting either prototype member retains
+Updated `2026-11-29`: install only for `Page(mode="debug")`, before user scripts
+and once per generation. Default/explicit prod preserves V8's original builtin
+functions without Proxy wrapping. Direct calls, aliases cached after debug Page
+construction, and call/apply/bind/Reflect.apply use the same entries. Resetting
+debug capture never reinstalls over a user's replacement. Replacing/deleting either prototype member retains
 ordinary JS semantics; saved monitoring aliases still work in their generation.
 
 Each retained call uses `host_object`, label `Function.prototype` or
@@ -66,12 +67,14 @@ user Proxies remain untouched. Names, lengths, own keys, descriptors,
 constructability and ECMAScript results follow the Chrome fixture. The two
 stringifiers ignore their extra arguments; those are logged without coercion.
 
-This is an explicit monitoring interposition: the exposed entries internally are
+In debug this is an explicit monitoring interposition: the exposed entries are
 runtime-owned Proxies over the original builtins. Inspector can expose their
 Target/Handler/subtype; a future pristine cross-Realm stringifier could expose
 that kind too. Do not claim unchanged builtin identity/internal kind or complete
 cross-Realm transparency. Page currently provides no cross-Realm bridge. An
 engine-level hook preserving these internals would be a separate V8 build change.
+Prod does not install these observers. Mode-specific installation and verification
+are recorded in `docs/debug_only_to_string.md`.
 
 ## Provenance, lifecycle and acceptance
 

@@ -13,9 +13,9 @@ Python surface.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://el-query.test/"
@@ -25,10 +25,10 @@ BASE = "https://el-query.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("querySelector", "querySelectorAll", "getElementsByTagName",
                  "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- methods exist ---------------------------------------------------------------
@@ -36,7 +36,7 @@ def test_no_new_python_surface():
 @on_only
 def test_element_query_methods_exist():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"typeof {el}.querySelector") == "function"
@@ -51,7 +51,7 @@ def test_subtree_includes_root_self():
     html = ("<html><body>"
             "<div id='root' class='r'><span id='c' class='r'></span></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -73,7 +73,7 @@ def test_element_query_selector():
     html = ("<html><body><div id='root'>"
             "<p id='a' class='x'></p><span id='b' class='x'></span>"
             "</div><p id='outside' class='x'></p></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -97,7 +97,7 @@ def test_element_query_selector_all():
     html = ("<html><body><div id='root'>"
             "<p id='a' class='x'></p><span id='b'></span><p id='c' class='x'></p>"
             "</div><p id='outside' class='x'></p></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "document.getElementById('root').querySelectorAll('.x').map(e => e.id).join(',')"
@@ -120,7 +120,7 @@ def test_element_get_elements_by_tag_name():
     html = ("<html><body><div id='root'>"
             "<p id='a'></p><div id='inner'><p id='b'></p></div>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "Array.from(document.getElementById('root').getElementsByTagName('p')).map(e => e.id).join(',')"
@@ -139,7 +139,7 @@ def test_element_get_elements_by_tag_name():
 @on_only
 def test_detached_subtree_queries():
     html = "<html><body></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -165,7 +165,7 @@ def test_detached_subtree_queries():
 @on_only
 def test_queries_reflect_tree_edits():
     html = ("<html><body><div id='root'><span id='s'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementById('root').querySelectorAll('span').length") == 1
         page.eval("document.getElementById('root').removeChild(document.getElementById('s'))")
@@ -179,7 +179,7 @@ def test_document_queries_unchanged():
     html = ("<html><body>"
             "<div id='a' class='x'></div><div id='b' class='x'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.querySelector('.x').id") == "a"
         assert page.eval("document.querySelectorAll('.x').map(e => e.id).join(',')") == "a,b"
@@ -197,7 +197,7 @@ def test_script_in_subtree_is_queryable_but_inert():
     html = ("<html><body><div id='root'>"
             "<script id='s' type='application/json'>{}</script>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -216,7 +216,7 @@ def test_script_in_subtree_is_queryable_but_inert():
 @on_only
 def test_shape_guard():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         # (matches arrived in M4-B-3, closest in M4-B-4 — see test_matches.py /

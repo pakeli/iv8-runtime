@@ -7,11 +7,11 @@ import json
 
 import pytest
 
-import iv8
-from iv8._trace_format import format_access_trace
+import liv8
+from liv8._trace_format import format_access_trace
 
 
-on_only = pytest.mark.skipif(not iv8._v8_linked, reason="requires a V8-linked build")
+on_only = pytest.mark.skipif(not liv8._v8_linked, reason="requires a V8-linked build")
 
 
 def _event(**changes):
@@ -168,17 +168,27 @@ def test_throwing_operations_show_exception_without_duplicate_prefix_or_newline(
     ("delete", "DELETE document.cookie -> true"),
     ("own_keys", "KEYS document -> true"),
     ("define_property", "DEFINE document.cookie"),
-    ("get_method", "METHOD document.cookie"),
+    ("get_method", "METHOD document.cookie -> <Function>"),
 ])
 def test_other_operations_remain_identifiable(operation, expected):
     assert format_access_trace(_report(_event(operation=operation, return_summary="boolean:true"))) == expected
 
 
-def test_missing_probe_is_distinct_from_captured_undefined():
+def test_missing_probe_and_captured_undefined_show_the_same_js_value():
     event = _event(operation="get_probe", resolution="missing")
-    assert format_access_trace(_report(event)) == "GET document.cookie -> <missing>"
+    assert format_access_trace(_report(event)) == "GET document.cookie -> undefined"
     assert format_access_trace(_report(_event(value_summary="undefined"))) == \
         "GET document.cookie -> undefined"
+
+
+@pytest.mark.parametrize("resolution", [None, "", "unknown"])
+def test_unresolved_probe_does_not_invent_an_undefined_value(resolution):
+    event = _event(operation="get_probe")
+    del event["value_summary"]
+    if resolution is not None:
+        event["resolution"] = resolution
+    assert format_access_trace(_report(event)) == \
+        "GET document.cookie -> <value not recorded>"
 
 
 def test_empty_trace_and_batch_warning():
@@ -315,7 +325,7 @@ def test_receiver_rendering_does_not_modify_the_captured_event_or_report():
 
 @on_only
 def test_native_cookie_user_workflow_and_raw_compatibility():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         page.eval("document.cookie; document.cookie = 'a=1'; document.cookie")
         expected = '\n'.join([
@@ -337,19 +347,19 @@ def test_native_cookie_user_workflow_and_raw_compatibility():
 
 @on_only
 def test_native_calls_missing_and_method_reference():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         page.eval("hostProbe.add(2, 3); hostProbe.echo(null); document.notThere; hostProbe.echo;")
         assert read_debug_capture(page, format="text").splitlines() == [
             "CALL hostProbe.add(2, 3) -> 5", "CALL hostProbe.echo(null) -> null",
             "GET window.document -> <HTMLDocument>",
-            "GET document.notThere -> <missing>", "METHOD hostProbe.echo",
+            "GET document.notThere -> undefined", "METHOD hostProbe.echo -> <Function>",
         ]
 
 
 @on_only
 def test_native_complete_strings_unicode_escapes_and_real_ellipsis():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         values = ["a" * 67, "a" * 64 + "...", "值" * 21 + "😀", "x" * 5000,
                   ("汉🙂\n\t\\\0" * 600) + "..."]
@@ -365,7 +375,7 @@ def test_native_complete_strings_unicode_escapes_and_real_ellipsis():
 
 @on_only
 def test_native_throw_is_readable_and_formatting_does_not_execute_getters():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.reads = 0; globalThis.payload = {get danger() { reads++; return 1; }}")
         begin_debug_capture(page)
         page.eval("hostProbe.echo(payload)")
@@ -373,7 +383,7 @@ def test_native_throw_is_readable_and_formatting_does_not_execute_getters():
             "CALL hostProbe.echo(<Object>) -> <Object>"
         assert page.eval("reads") == 0
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("hostProbe.add({valueOf() {throw new RangeError('log\\nboom')}}, 2)")
         output = read_debug_capture(page, format="text")
         assert "CALL hostProbe.add(<Object>, 2) !! RangeError:" in output
@@ -383,7 +393,7 @@ def test_native_throw_is_readable_and_formatting_does_not_execute_getters():
 
 @on_only
 def test_native_batch_and_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     try:
         begin_debug_capture(page)
         page.eval("document.cookie; document.cookie;")
@@ -395,5 +405,5 @@ def test_native_batch_and_dispose():
         ]
     finally:
         page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         read_debug_capture(page, format="text")

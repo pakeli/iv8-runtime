@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 
 import pytest
-import iv8
+import liv8
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, '_v8_linked', False), reason='requires V8')
+pytestmark = pytest.mark.skipif(not getattr(liv8, '_v8_linked', False), reason='requires V8')
 BASE = 'http://epub-named.test/'
 HTML = '<html><head></head><body></body></html>'
 
@@ -19,7 +19,7 @@ def evaluate(page, script):
 @pytest.mark.parametrize('trace', [False, True])
 @pytest.mark.parametrize('tag', ['input', 'button', 'select', 'textarea'])
 def test_form_control_names_override_inherited_properties(trace, tag):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         if trace:
             begin_debug_capture(page)
         page.load(HTML, BASE)
@@ -48,7 +48,7 @@ def test_form_control_names_override_inherited_properties(trace, tag):
 
 
 def test_named_form_definition_and_assignment_follow_browser():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         result = evaluate(page, '''
             const form = document.createElement('form');
@@ -71,7 +71,7 @@ def test_named_form_definition_and_assignment_follow_browser():
 
 
 def test_form_past_names_follow_ownership():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval('''(() => {
             const form = document.createElement('form');
@@ -86,7 +86,7 @@ def test_form_past_names_follow_ownership():
 
 
 def test_window_named_lookup_tracks_live_tree_and_global_overrides():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval('''(() => {
             const node = document.createElement('div'); node.id = 'epubItem';
@@ -105,7 +105,7 @@ def test_window_named_lookup_tracks_live_tree_and_global_overrides():
 
 
 def test_window_named_collisions_and_duplicates():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval('''(() => {
             const builtin = window.document;
@@ -126,7 +126,7 @@ def test_window_named_collisions_and_duplicates():
 
 def test_window_properties_prototype_matches_chrome_fixture():
     reference = json.loads((Path(__file__).parent / 'fixtures/epub_named_properties/chrome.json').read_text())
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         result = evaluate(page, '''
             const named = Object.getPrototypeOf(Window.prototype);
             return {tag:Object.prototype.toString.call(named), ownKeys:Reflect.ownKeys(named).map(String),
@@ -136,7 +136,7 @@ def test_window_properties_prototype_matches_chrome_fixture():
 
 
 def test_window_named_lookup_is_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body><div id="epubNamed"></div></body></html>', BASE)
         begin_debug_capture(page)
         assert page.eval('window.epubNamed === document.getElementById("epubNamed")')
@@ -148,7 +148,7 @@ def test_window_named_lookup_is_traced():
 
 @pytest.mark.parametrize('move', [False, True])
 def test_form_past_names_drop_at_ownership_change(move):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval("""(() => {
             const form = document.createElement('form');
@@ -164,7 +164,7 @@ def test_form_past_names_drop_at_ownership_change(move):
 
 
 def test_form_past_name_enumeration_preserves_access_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         result = evaluate(page, """
             const form = document.createElement('form');
@@ -182,7 +182,7 @@ def test_form_past_name_enumeration_preserves_access_order():
 
 
 def test_window_named_elements_preserve_inherited_builtins():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval("""(() => {
             for (const name of ['addEventListener','hasOwnProperty','constructor']) {
@@ -196,7 +196,7 @@ def test_window_named_elements_preserve_inherited_builtins():
 
 
 def test_duplicate_named_controls_follow_nearest_form_owner():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval('''(() => {
             const outer = document.createElement('form');
@@ -221,7 +221,7 @@ def test_duplicate_named_controls_follow_nearest_form_owner():
 
 @pytest.mark.parametrize('trace', [False, True])
 def test_history_and_named_properties_coexist_in_one_page(trace):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         if trace:
             begin_debug_capture(page)
         page.load(f'''<html><body>
@@ -254,7 +254,7 @@ def test_history_and_named_properties_coexist_in_one_page(trace):
 
 @pytest.mark.parametrize('trace', [False, True])
 def test_reload_resets_history_and_form_past_names_together(trace):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         if trace:
             begin_debug_capture(page)
         page.load('''<html><body>
@@ -287,7 +287,7 @@ def test_reload_resets_history_and_form_past_names_together(trace):
 
 @pytest.mark.parametrize('trace', [False, True])
 def test_independent_pages_isolate_history_and_named_ownership(trace):
-    with iv8.Page() as first, iv8.Page() as second:
+    with liv8.Page() as first, liv8.Page() as second:
         if trace:
             begin_debug_capture(first)
             begin_debug_capture(second)
@@ -318,7 +318,7 @@ def test_independent_pages_isolate_history_and_named_ownership(trace):
 
 
 def test_history_and_named_lookup_survive_access_trace_toggle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('''<html><body>
             <form id="traceForm"><input name="action"></form>
         </body></html>''', BASE)

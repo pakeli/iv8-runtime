@@ -7,9 +7,9 @@ the placeholder RuntimeError (JSValue arrives in Phase 7).
 
 import pytest
 
-import iv8
+import liv8
 
-on_only = pytest.mark.skipif(not iv8._v8_linked, reason="V8-linked build only")
+on_only = pytest.mark.skipif(not liv8._v8_linked, reason="V8-linked build only")
 
 
 # --- supported recursive structures -----------------------------------------
@@ -17,7 +17,7 @@ on_only = pytest.mark.skipif(not iv8._v8_linked, reason="V8-linked build only")
 
 @on_only
 def test_empty_and_nested_arrays():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("[]", to_py=True) == []
         assert ctx.eval("[1, 2, 3]", to_py=True) == [1, 2, 3]
         assert ctx.eval("[[1], [2, [3]]]", to_py=True) == [[1], [2, [3]]]
@@ -25,7 +25,7 @@ def test_empty_and_nested_arrays():
 
 @on_only
 def test_empty_and_nested_plain_objects():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("({})", to_py=True) == {}
         assert ctx.eval("({a: 1, b: 2})", to_py=True) == {"a": 1, "b": 2}
         assert ctx.eval("({a: {b: {c: 3}}})", to_py=True) == {"a": {"b": {"c": 3}}}
@@ -33,20 +33,20 @@ def test_empty_and_nested_plain_objects():
 
 @on_only
 def test_mixed_structure_matches_contract_example():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         result = ctx.eval("({name: 'iv8', values: [1, 2, 3]})", to_py=True)
         assert result == {"name": "iv8", "values": [1, 2, 3]}
 
 
 @on_only
 def test_primitives_under_to_py_true():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("42", to_py=True) == 42
         assert ctx.eval("'x'", to_py=True) == "x"
         assert ctx.eval("null", to_py=True) is None
-        assert ctx.eval("undefined", to_py=True) is iv8.JSUndefined
+        assert ctx.eval("undefined", to_py=True) is liv8.JSUndefined
         assert ctx.eval("10n", to_py=True) == 10
-        assert ctx.eval("[undefined, null]", to_py=True) == [iv8.JSUndefined, None]
+        assert ctx.eval("[undefined, null]", to_py=True) == [liv8.JSUndefined, None]
 
 
 # --- string-key-only object semantics ---------------------------------------
@@ -54,7 +54,7 @@ def test_primitives_under_to_py_true():
 
 @on_only
 def test_only_string_keys_symbol_keys_ignored():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         result = ctx.eval(
             "(() => { const o = {a: 1}; o[Symbol('s')] = 2; return o; })()",
             to_py=True,
@@ -68,22 +68,22 @@ def test_only_string_keys_symbol_keys_ignored():
 
 @on_only
 def test_self_referential_array_raises():
-    with iv8.JSContext() as ctx:
-        with pytest.raises(iv8.JSConversionError):
+    with liv8.JSContext() as ctx:
+        with pytest.raises(liv8.JSConversionError):
             ctx.eval("(() => { const a = []; a.push(a); return a; })()", to_py=True)
 
 
 @on_only
 def test_self_referential_object_raises():
-    with iv8.JSContext() as ctx:
-        with pytest.raises(iv8.JSConversionError):
+    with liv8.JSContext() as ctx:
+        with pytest.raises(liv8.JSConversionError):
             ctx.eval("(() => { const o = {}; o.self = o; return o; })()", to_py=True)
 
 
 @on_only
 def test_indirect_cycle_across_multiple_objects_raises():
-    with iv8.JSContext() as ctx:
-        with pytest.raises(iv8.JSConversionError):
+    with liv8.JSContext() as ctx:
+        with pytest.raises(liv8.JSConversionError):
             ctx.eval(
                 "(() => { const a={}, b={}, c={}; a.b=b; b.c=c; c.a=a; return a; })()",
                 to_py=True,
@@ -100,7 +100,7 @@ def _nested_arrays(n: int) -> str:
 
 @on_only
 def test_depth_at_limit_succeeds():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         # 65 arrays occupy depths 0..64 (all <= 64): allowed. The innermost is [].
         value = ctx.eval(_nested_arrays(65), to_py=True)
         assert isinstance(value, list)
@@ -115,9 +115,9 @@ def test_depth_at_limit_succeeds():
 
 @on_only
 def test_depth_beyond_limit_raises():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         # 66 arrays put a container at depth 65 (> 64): rejected.
-        with pytest.raises(iv8.JSConversionError):
+        with pytest.raises(liv8.JSConversionError):
             ctx.eval(_nested_arrays(66), to_py=True)
 
 
@@ -137,17 +137,17 @@ def test_depth_beyond_limit_raises():
     ],
 )
 def test_unsupported_types_raise_conversion_error_with_type(expr, type_name):
-    with iv8.JSContext() as ctx:
-        with pytest.raises(iv8.JSConversionError) as info:
+    with liv8.JSContext() as ctx:
+        with pytest.raises(liv8.JSConversionError) as info:
             ctx.eval(expr, to_py=True)
         assert type_name in str(info.value)
 
 
 @on_only
 def test_throwing_getter_raises_conversion_error_not_js_error():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         expr = "({ get x() { throw new Error('nope'); } })"
-        with pytest.raises(iv8.JSConversionError):
+        with pytest.raises(liv8.JSConversionError):
             ctx.eval(expr, to_py=True)
 
 
@@ -158,14 +158,14 @@ def test_throwing_getter_raises_conversion_error_not_js_error():
 def test_complex_result_under_to_py_false_returns_jsvalue():
     # As of Phase 7 the to_py=False complex path returns a JSValue wrapper and
     # must NOT raise JSConversionError (which is a to_py=True concept).
-    with iv8.JSContext() as ctx:
-        assert isinstance(ctx.eval("({a: 1})", to_py=False), iv8.JSValue)
-        assert isinstance(ctx.eval("[1, 2, 3]", to_py=False), iv8.JSValue)
+    with liv8.JSContext() as ctx:
+        assert isinstance(ctx.eval("({a: 1})", to_py=False), liv8.JSValue)
+        assert isinstance(ctx.eval("[1, 2, 3]", to_py=False), liv8.JSValue)
 
 
 # --- both build modes -------------------------------------------------------
 
 
 def test_jsconversionerror_is_exception_not_runtimeerror():
-    assert issubclass(iv8.JSConversionError, Exception)
-    assert not issubclass(iv8.JSConversionError, RuntimeError)
+    assert issubclass(liv8.JSConversionError, Exception)
+    assert not issubclass(liv8.JSConversionError, RuntimeError)

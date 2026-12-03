@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-values.test/"
@@ -25,7 +25,7 @@ def _events(page):
 
 @on_only
 def test_getter_values_and_call_arguments_returns():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -56,7 +56,7 @@ def test_getter_values_and_call_arguments_returns():
 
 @on_only
 def test_primitive_object_and_special_value_summaries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -93,7 +93,7 @@ def test_primitive_object_and_special_value_summaries():
 
 @on_only
 def test_setter_value_and_read_back_summaries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -126,7 +126,7 @@ def test_setter_value_and_read_back_summaries():
 
 @on_only
 def test_all_arguments_and_full_string_values_are_captured():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         long_value = "a" * 100
@@ -152,7 +152,7 @@ def test_all_arguments_and_full_string_values_are_captured():
 
 @on_only
 def test_late_arguments_are_summarized_without_proxy_or_error_getters():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""globalThis.summary_reads=0;
             const trap=()=>{summary_reads++;throw Error('must not inspect');};
@@ -175,12 +175,12 @@ def test_late_arguments_are_summarized_without_proxy_or_error_getters():
 @pytest.mark.parametrize("payload", [("桥😀\\\n" * 1200) + "...", "\0" * 1024],
                          ids=["large-unicode", "escaped-size-exceeds-original-size"])
 def test_script_bootstrap_bridge_keeps_full_strings_and_every_argument(payload):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""globalThis.post_alias=postMessage;globalThis.bridge_reads=0;
             globalThis.bridge_poison=new Proxy({},{get(){bridge_reads++;throw Error('must not inspect');}});""")
         begin_debug_capture(page)
-        assert page.eval("post_alias(" + json.dumps(payload) + ",'*',null,3,4,5,6,7,8,9,10,bridge_poison)") is iv8.JSUndefined
+        assert page.eval("post_alias(" + json.dumps(payload) + ",'*',null,3,4,5,6,7,8,9,10,bridge_poison)") is liv8.JSUndefined
         report = read_debug_capture(page, clear=False)
         record, = report["events"]
         assert (record["label"], record["member"], record["operation"]) == ("window", "postMessage", "call")
@@ -201,10 +201,10 @@ def test_script_bootstrap_bridge_keeps_full_strings_and_every_argument(payload):
 
 @on_only
 def test_thrown_call_and_nested_completion_stay_attached_to_the_event():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval(
                 "hostProbe.add({valueOf() { throw new Error('boom'); }}, 1);",
                 name="probe.js"
@@ -238,7 +238,7 @@ def test_thrown_call_and_nested_completion_stay_attached_to_the_event():
 
 @on_only
 def test_native_callbacks_have_summaries_and_probes_do_not():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("performance.now; performance.now(); navigator.notThere;", name="probe.js")
@@ -266,7 +266,7 @@ def test_native_callbacks_have_summaries_and_probes_do_not():
 
 @on_only
 def test_native_getters_have_value_summaries():
-    with iv8.Page(environment={"innerWidth": 800, "innerHeight": 600}) as page:
+    with liv8.Page(environment={"innerWidth": 800, "innerHeight": 600}) as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -293,10 +293,10 @@ def test_native_getters_have_value_summaries():
 
 @on_only
 def test_native_callback_exception_metadata_is_safe_and_attached():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("crypto.getRandomValues([]);", name="throw.js")
         events = _events(page)
         call = [event for event in events

@@ -7,9 +7,9 @@ or the Python API.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://storage.test/"
@@ -22,14 +22,14 @@ def _setup(page):
 
 def test_no_new_python_surface():
     for name in ("localStorage", "sessionStorage", "Storage"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("localStorage", "sessionStorage", "storage"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_global_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("typeof localStorage") == "object"
         assert page.eval("typeof sessionStorage") == "object"
@@ -45,7 +45,7 @@ def test_global_shape():
 
 @on_only
 def test_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("localStorage.getItem('missing')") is None
         assert page.eval("localStorage.length") == 0
@@ -56,7 +56,7 @@ def test_defaults():
 
 @on_only
 def test_string_coercion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem(1, 2);
@@ -74,7 +74,7 @@ def test_string_coercion():
 
 @on_only
 def test_overwrite_keeps_insertion_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem('a', '1');
@@ -89,7 +89,7 @@ def test_overwrite_keeps_insertion_order():
 
 @on_only
 def test_remove_item():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem('a', '1');
@@ -104,7 +104,7 @@ def test_remove_item():
 
 @on_only
 def test_clear():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem('a', '1');
@@ -118,7 +118,7 @@ def test_clear():
 
 @on_only
 def test_key_order_and_bounds():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem('x', '1');
@@ -135,7 +135,7 @@ def test_key_order_and_bounds():
 
 @on_only
 def test_length_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("localStorage.setItem('a', '1');")
         assert page.eval("""
@@ -155,7 +155,7 @@ def test_length_is_read_only():
 
 @on_only
 def test_stores_are_independent():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem('a', 'local');
@@ -171,7 +171,7 @@ def test_stores_are_independent():
 
 @on_only
 def test_storage_survives_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             localStorage.setItem('a', 'local');
@@ -187,7 +187,7 @@ def test_storage_survives_load():
 
 @on_only
 def test_storage_globals_are_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -207,7 +207,7 @@ def test_storage_globals_are_read_only():
 
 @on_only
 def test_detached_method_requires_storage_receiver():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (() => {

@@ -9,9 +9,9 @@ See docs/m3_summary.md for the authoritative boundary.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m3.test/"
@@ -21,7 +21,7 @@ BASE = "https://m3.test/"
 
 def test_python_top_level_frozen():
     # No new top-level object/API leaked in M3 — exactly the M1 set + Page.
-    assert set(iv8.__all__) == {
+    assert set(liv8.__all__) == {
         "__version__", "_v8_version", "_v8_commit", "_v8_linked",
         "_v8_runtime_version", "JSContext", "JSContextDisposedError",
         "JSContextBusyError", "JSConversionError", "JSError", "JSUndefined",
@@ -29,7 +29,7 @@ def test_python_top_level_frozen():
     }
     for name in ("Document", "Element", "Node", "HTMLCollection", "NodeList",
                  "Event", "EventTarget", "Window", "Browser", "Tab", "Session"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_has_no_out_of_scope_surface():
@@ -38,12 +38,12 @@ def test_page_has_no_out_of_scope_surface():
                  "dispatchEvent", "add_event_listener", "dispatch_event", "on",
                  "last_error", "scripts", "current_script", "getElementById",
                  "querySelector", "querySelectorAll"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 def test_jserror_fields_frozen():
     # No new JSError field was added across M3.
-    err = iv8.JSError("n", "m", "s", "r", 1, 2)
+    err = liv8.JSError("n", "m", "s", "r", 1, 2)
     assert set(vars(err)) == {
         "name", "message", "stack", "resource_name", "line", "column",
     }
@@ -53,7 +53,7 @@ def test_jserror_fields_frozen():
 
 @on_only
 def test_js_document_surface_not_exceeded():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div><script id='s'>0;</script></body></html>",
                   base_url=BASE)
         # (M4-A-1 added document.querySelectorAll / getElementsByTagName / head;
@@ -76,7 +76,7 @@ def test_js_document_surface_not_exceeded():
 
 @on_only
 def test_js_element_surface_not_exceeded():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d' data-x='1'></div></body></html>",
                   base_url=BASE)
         # (M4-A-4 added element.removeAttribute; M11-12 adds hasAttributes /
@@ -116,7 +116,7 @@ def test_main_line_contract():
         "<script type='application/json'>{ \"k\": 1 }</script>"             # inline, NOT run
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE,
                   resources={BASE + "lib.js": "globalThis.libRan = 1;"})
 
@@ -150,8 +150,8 @@ def test_inline_error_naming_locatable():
             "<script>globalThis.a = 1;</script>"          # inline #1
             "<script>throw new Error('x');</script>"       # inline #2
             "</body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE)
         assert info.value.resource_name == BASE + "#inline-script-2"
 
@@ -160,7 +160,7 @@ def test_inline_error_naming_locatable():
 
 @on_only
 def test_repeated_and_failed_load_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><script>globalThis.v = 'first';</script></body></html>",
                   base_url=BASE)
         assert page.ready_state == "complete"
@@ -169,7 +169,7 @@ def test_repeated_and_failed_load_contract():
 
         # Failed load: replaces the generation, runs up to the throw (no rollback),
         # then stays "loading" on both surfaces.
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body><script>globalThis.v2 = 'ran'; throw new Error('x');</script></body></html>",
                 base_url=BASE)
@@ -193,7 +193,7 @@ def test_current_tree_semantics_intact():
     html = ("<html><body><div id='d'>"
             "<script id='s'>globalThis.ran = 1;</script>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.scripts.length") == 1
         # M2-8 targeted mutation detaches the <script> subtree -> document.scripts

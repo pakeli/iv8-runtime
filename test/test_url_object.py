@@ -17,9 +17,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://url.test/"
@@ -29,16 +29,16 @@ BASE = "https://url.test/"
 
 def test_no_new_python_surface():
     for name in ("URL", "URLSearchParams", "Document", "Element"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("URL", "URLSearchParams"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- global present --------------------------------------------------------------
 
 @on_only
 def test_url_global_present():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("typeof URL") == "function"
         assert page.eval("typeof globalThis.URL") == "function"
@@ -48,7 +48,7 @@ def test_url_global_present():
 
 @on_only
 def test_absolute_fields():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -63,7 +63,7 @@ def test_absolute_fields():
 
 @on_only
 def test_absolute_with_port():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # host keeps the port; hostname drops it (consistent with decompose_url)
         assert page.eval(
@@ -80,7 +80,7 @@ def test_absolute_with_port():
 
 @on_only
 def test_absolute_path_against_base():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             "new URL('/p?q=1#h', 'https://a.com/base').href"
@@ -89,7 +89,7 @@ def test_absolute_path_against_base():
 
 @on_only
 def test_directory_relative_against_base():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # base ends in '/', so "rel" merges into that directory
         assert page.eval(
@@ -103,7 +103,7 @@ def test_directory_relative_against_base():
 
 @on_only
 def test_query_and_fragment_relative():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # '?...' replaces the query (keeps base path); '#...' keeps path+query
         assert page.eval(
@@ -120,7 +120,7 @@ def test_query_and_fragment_relative():
 
 @on_only
 def test_absolute_input_ignores_base():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             "new URL('https://real.com/x', 'https://ignored.com/base').href"
@@ -131,7 +131,7 @@ def test_absolute_input_ignores_base():
 
 @on_only
 def test_string_coercion_of_args():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # a URL object as base -> String(base) === base.href
         assert page.eval(
@@ -148,7 +148,7 @@ def test_string_coercion_of_args():
 
 @on_only
 def test_fields_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -165,7 +165,7 @@ def test_fields_read_only():
 
 @on_only
 def test_to_string_and_to_json():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -185,7 +185,7 @@ def test_to_string_and_to_json():
 @on_only
 def test_consistency_with_location():
     url = "https://loc.example/dir/page?x=1#h"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=url)
         # a URL built from location.href decomposes identically to location itself
         assert page.eval(
@@ -204,20 +204,20 @@ def test_consistency_with_location():
 
 @on_only
 def test_relative_without_base_throws():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         for expr in ("new URL('not a url')", "new URL('/path')",
                      "new URL('rel', 'also-not-absolute')"):
-            with pytest.raises(iv8.JSError) as ei:
+            with pytest.raises(liv8.JSError) as ei:
                 page.eval(expr)
             assert ei.value.name == "TypeError"
 
 
 @on_only
 def test_requires_new():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
-        with pytest.raises(iv8.JSError) as ei:
+        with pytest.raises(liv8.JSError) as ei:
             page.eval("URL('https://a.com/')")
         assert ei.value.name == "TypeError"
 
@@ -226,7 +226,7 @@ def test_requires_new():
 
 @on_only
 def test_searchparams_snapshot_but_no_setters_or_extra_parts():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # M11-15 links URL.searchParams to the standalone URLSearchParams global as
         # a SNAPSHOT; URL still exposes no port / username / password or setters.
@@ -247,7 +247,7 @@ def test_searchparams_snapshot_but_no_setters_or_extra_parts():
 
 @on_only
 def test_repeated_load_reinstalls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new URL('https://a.com/1').pathname") == "/1"
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
@@ -262,11 +262,11 @@ def test_repeated_load_reinstalls():
 
 @on_only
 def test_dispose_stale():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     assert page.eval("new URL('https://a.com/x').pathname") == "/x"
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("new URL('https://a.com/x')")
 
 
@@ -281,7 +281,7 @@ def test_dispose_stale():
      "https://url.test/a/../b?x=%2f#part"),
 ])
 def test_minimal_reference_merges_preserve_existing_strings(reference, base, expected):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("new URL(" + json.dumps(reference) + ", " +
                          json.dumps(base) + ").href") == expected
 
@@ -293,9 +293,9 @@ def test_url_argument_coercion_errors_propagate():
         "new URL('https://url.test/', {toString() {"
         " throw new RangeError('url coercion'); }})",
     ]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for expression in expressions:
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(expression)
             assert info.value.name == "RangeError"
             assert info.value.message == "url coercion"
@@ -310,7 +310,7 @@ def test_url_views_share_decomposition_after_page_reload():
         ("http://localhost:8080/next?y=2#new", "localhost",
          "http://localhost:8080"),
     ]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for address, hostname, origin in addresses:
             page.load("<html><body></body></html>", address)
             assert page.eval("document.URL") == address

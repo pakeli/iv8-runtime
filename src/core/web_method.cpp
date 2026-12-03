@@ -5,6 +5,8 @@
 namespace iv8 {
 
 int web_method_length(std::string_view receiver, std::string_view name) {
+    if (receiver == "PerformanceObserver") return 0;
+    if (receiver == "PerformanceObserverEntryList") return name == "getEntries" ? 0 : 1;
     if (receiver == "StorageManager" || receiver == "storage_manager") return 0;
     if (receiver == "FileSystemHandle") return name == "isSameEntry" ? 1 : 0;
     if (receiver == "FileSystemDirectoryHandle") {

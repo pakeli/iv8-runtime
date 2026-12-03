@@ -12,9 +12,9 @@ Assertions use .length / .id / .tagName only (never wrapper/collection identity)
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://docchildren.test/"
@@ -24,8 +24,8 @@ BASE = "https://docchildren.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "Node", "HTMLCollection"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "children")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "children")
 
 
 # --- present, and a plain Array --------------------------------------------------
@@ -33,7 +33,7 @@ def test_no_new_python_surface():
 @on_only
 def test_children_is_a_plain_array():
     html = "<html><body></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("Array.isArray(document.children)") is True
         for member in ("item", "namedItem"):
@@ -44,7 +44,7 @@ def test_children_is_a_plain_array():
 
 @on_only
 def test_fresh_document_empty():
-    with iv8.Page() as page:  # no load(): blank generation
+    with liv8.Page() as page:  # no load(): blank generation
         assert page.eval("Array.isArray(document.children)") is True
         assert page.eval("document.children.length") == 0
 
@@ -55,7 +55,7 @@ def test_fresh_document_empty():
 def test_order_multiple_roots():
     # Two top-level elements (no <html> wrapper) become two document roots.
     html = "<div id='a'></div><div id='b'></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -74,7 +74,7 @@ def test_order_multiple_roots():
 @on_only
 def test_consistency_with_document_surface():
     html = "<html><head></head><body></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -94,7 +94,7 @@ def test_consistency_with_document_surface():
 @on_only
 def test_edits_under_tree_do_not_change_document_children():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -114,7 +114,7 @@ def test_edits_under_tree_do_not_change_document_children():
 @on_only
 def test_detached_subtree_absent():
     html = "<html><body></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -138,7 +138,7 @@ def test_script_root_visible_but_inert():
     # document-child script that stays inert we use type="module" (non-executable
     # per M3-10). It is still a document root, so it shows up in document.children.
     html = "<script type='module' id='m'>globalThis.ran = 1;</script>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -157,23 +157,23 @@ def test_script_root_visible_but_inert():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         el = page.eval("document.children[0]")   # the <html> element, retained
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     el = page.eval("document.children[0]")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

@@ -13,9 +13,9 @@ target and gains no Python event API.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 DOC = (
@@ -35,18 +35,18 @@ def test_no_python_event_surface():
     # The event model is JS-only: no Python top-level types, and no Python event
     # methods on Page (Page is not an event target in M3-3).
     for name in ("Event", "EventTarget", "CustomEvent"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("addEventListener", "removeEventListener", "dispatchEvent",
                  "add_event_listener", "remove_event_listener", "dispatch_event",
                  "on"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- Event object ---------------------------------------------------------------
 
 @on_only
 def test_event_constructible_and_minimal():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof Event") == "function"
         assert page.eval("new Event('click').type") == "click"
         # Coercion of the type argument, and null target/currentTarget until
@@ -58,7 +58,7 @@ def test_event_constructible_and_minimal():
 
 @on_only
 def test_event_available_on_fresh_page_and_after_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("new Event('a').type") == "a"  # fresh (blank) generation
         _loaded(page)
         assert page.eval("new Event('b').type") == "b"  # after a load
@@ -68,7 +68,7 @@ def test_event_available_on_fresh_page_and_after_load():
 
 @on_only
 def test_document_listener_fires_on_dispatch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -82,7 +82,7 @@ def test_document_listener_fires_on_dispatch():
 
 @on_only
 def test_element_listener_fires_on_dispatch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -97,7 +97,7 @@ def test_element_listener_fires_on_dispatch():
 
 @on_only
 def test_dispatch_event_returns_true():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             "document.dispatchEvent(new Event('x'));"
@@ -108,7 +108,7 @@ def test_dispatch_event_returns_true():
 
 @on_only
 def test_remove_event_listener_stops_delivery():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -125,7 +125,7 @@ def test_remove_event_listener_stops_delivery():
 
 @on_only
 def test_remove_unknown_listener_is_noop():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # Removing something never added must not throw and must not affect others.
         assert page.eval(
@@ -144,7 +144,7 @@ def test_remove_unknown_listener_is_noop():
 
 @on_only
 def test_listeners_fire_in_registration_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -160,7 +160,7 @@ def test_listeners_fire_in_registration_order():
 
 @on_only
 def test_duplicate_listener_registered_once():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -178,7 +178,7 @@ def test_duplicate_listener_registered_once():
 
 @on_only
 def test_target_and_current_target_set_during_dispatch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -194,7 +194,7 @@ def test_target_and_current_target_set_during_dispatch():
 
 @on_only
 def test_listener_only_fires_for_its_type():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -210,7 +210,7 @@ def test_listener_only_fires_for_its_type():
 
 @on_only
 def test_no_bubbling_between_parent_and_child():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # A listener on the parent is NOT invoked by a dispatch of a DEFAULT event
         # on the child: `new Event(type)` has bubbles === false, so it fires only on
@@ -232,7 +232,7 @@ def test_no_bubbling_between_parent_and_child():
 
 @on_only
 def test_throwing_listener_does_not_block_others():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # dispatchEvent completes; the second listener still runs even though the
         # first throws (the error is swallowed, not surfaced).
@@ -251,7 +251,7 @@ def test_throwing_listener_does_not_block_others():
 
 @on_only
 def test_element_listeners_keyed_on_backing_node():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # Each getElementById returns a fresh wrapper, but listeners live on the
         # backing element, so a dispatch through another wrapper still fires them.
@@ -269,7 +269,7 @@ def test_element_listeners_keyed_on_backing_node():
 
 @on_only
 def test_load_resets_listeners_and_document_still_works():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         page.eval("globalThis.__n = 0; document.addEventListener('e', () => { __n++; });")
         _loaded(page)  # new generation: old globals + listeners gone

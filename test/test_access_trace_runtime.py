@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-trace.test/"
@@ -30,7 +30,7 @@ def _events(page, **matches):
 
 @on_only
 def test_native_property_gets_and_bracket_access():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("navigator.userAgent; navigator['language'];", name="probe.js")
@@ -53,7 +53,7 @@ def test_native_property_gets_and_bracket_access():
 
 @on_only
 def test_element_set_and_get_keep_behavior():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -76,7 +76,7 @@ def test_element_set_and_get_keep_behavior():
 
 @on_only
 def test_read_only_assignment_is_not_faked_as_a_set():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("navigator.userAgent = 'changed';", name="probe.js")
@@ -85,7 +85,7 @@ def test_read_only_assignment_is_not_faked_as_a_set():
         assert page.eval("navigator.userAgent") == "Mozilla/5.0 (compatible; iv8)"
 
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("'use strict'; navigator.userAgent = 'changed';",
                       name="probe.js")
         assert not [
@@ -95,7 +95,7 @@ def test_read_only_assignment_is_not_faked_as_a_set():
 
 @on_only
 def test_native_method_calls_and_throwing_call_enter():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -114,7 +114,7 @@ def test_native_method_calls_and_throwing_call_enter():
             "document", "document", "element", "document", "location", "console"]
 
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("document.body.appendChild(1);", name="probe.js")
         calls = [
             event for event in read_debug_capture(page)["events"]
@@ -125,7 +125,7 @@ def test_native_method_calls_and_throwing_call_enter():
 
 @on_only
 def test_method_reference_read_is_not_a_call():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("const fn = document.querySelector; typeof fn;",
@@ -138,7 +138,7 @@ def test_method_reference_read_is_not_a_call():
 
 @on_only
 def test_element_object_id_tracks_native_backing_not_js_wrapper():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -161,7 +161,7 @@ def test_element_object_id_tracks_native_backing_not_js_wrapper():
 
 @on_only
 def test_generation_and_load_lifecycle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         # The test collector retains emitted batches across mode reloads.
         begin_debug_capture(page)
@@ -182,7 +182,7 @@ def test_generation_and_load_lifecycle():
 
 @on_only
 def test_source_attribution_excludes_runtime_and_keeps_html_eval_and_callbacks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         page.load(
             "<html><body><script>navigator.userAgent;</script></body></html>",
@@ -219,7 +219,7 @@ def test_source_attribution_excludes_runtime_and_keeps_html_eval_and_callbacks()
 
 @on_only
 def test_debug_emission_is_unfiltered_and_exceeds_the_old_manual_default():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("for(let index=0;index<6001;index++) navigator.userAgent;", name="probe.js")
@@ -233,7 +233,7 @@ def test_debug_emission_is_unfiltered_and_exceeds_the_old_manual_default():
 
 @on_only
 def test_old_channels_and_new_trace_coexist():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_apis(["document.querySelector"])
         page.watch_reflect_get(enabled=True)
@@ -259,7 +259,7 @@ def test_old_channels_and_new_trace_coexist():
 
 @on_only
 def test_multiple_pages_and_read_does_not_execute_js():
-    with iv8.Page() as first, iv8.Page() as second:
+    with liv8.Page() as first, liv8.Page() as second:
         _load(first)
         _load(second)
         begin_debug_capture(first)

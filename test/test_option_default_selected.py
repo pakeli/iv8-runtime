@@ -13,9 +13,9 @@ Assertions use .defaultSelected / .selected / .value / .id / .tagName only.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://defaultselected.test/"
@@ -25,8 +25,8 @@ BASE = "https://defaultselected.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLOptionElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "defaultSelected")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "defaultSelected")
 
 
 # --- .defaultSelected only on <option> ------------------------------------------
@@ -36,7 +36,7 @@ def test_default_selected_only_on_option():
     html = ("<html><body><select id='se'>"
             "<option id='op' value='a'></option></select>"
             "<div id='dv'></div><input id='in'></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('op').defaultSelected") == "boolean"
         for nid in ("se", "dv", "in"):
@@ -51,7 +51,7 @@ def test_initial_baseline():
     html = ("<html><body><select>"
             "<option id='on' value='a' selected></option>"
             "<option id='off' value='b'></option></select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementById('on').defaultSelected") is True
         assert page.eval("document.getElementById('off').defaultSelected") is False
@@ -67,7 +67,7 @@ def test_multiple_preselected_default():
             "<option id='o2' value='b' selected></option>"
             "<option id='o3' value='c' selected></option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -86,7 +86,7 @@ def test_multiple_preselected_default():
 def test_read_only_and_independent_of_live_selected():
     html = ("<html><body><select><option id='op' value='a' selected></option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -111,7 +111,7 @@ def test_reset_restores_selected_and_select_value():
             "<option id='o1' value='a'></option>"
             "<option id='o2' value='b' selected></option>"
             "</select></form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -135,7 +135,7 @@ def test_reset_restores_selected_and_select_value():
 def test_attribute_edits_do_not_change_default():
     html = ("<html><body><select><option id='op' value='a' selected></option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -156,7 +156,7 @@ def test_attribute_edits_do_not_change_default():
 
 @on_only
 def test_detached_option():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -175,7 +175,7 @@ def test_detached_option():
 def test_tree_editing_does_not_change_default():
     html = ("<html><body><select id='s1'><option id='op' value='a' selected></option></select>"
             "<select id='s2'></select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -195,7 +195,7 @@ def test_tree_editing_does_not_change_default():
 def test_script_unaffected_and_inert():
     html = ("<html><body><select><option id='op' value='a' selected></option>"
             "</select></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -217,7 +217,7 @@ def test_script_unaffected_and_inert():
 
 @on_only
 def test_repeated_load_rebaselines():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=("<html><body><select><option id='op' value='a' selected></option>"
                         "</select></body></html>"), base_url=BASE)
         assert page.eval("document.getElementById('op').defaultSelected") is True
@@ -232,8 +232,8 @@ def test_repeated_load_rebaselines():
 def test_failed_load_keeps_baseline():
     html = ("<html><body><select><option id='op' value='a' selected></option></select>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval("document.getElementById('op').defaultSelected") is True
@@ -243,25 +243,25 @@ def test_failed_load_keeps_baseline():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><select><option id='op' value='a'></option></select></body></html>",
                   base_url=BASE)
         el = page.eval("document.getElementById('op')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><select><option id='op' value='a'></option></select></body></html>",
               base_url=BASE)
     el = page.eval("document.getElementById('op')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

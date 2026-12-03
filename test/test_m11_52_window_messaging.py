@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-52.test/"
@@ -14,12 +14,12 @@ EMPTY = "<html><body></body></html>"
 
 def test_no_new_python_surface():
     for attr in ("postMessage", "MessageEvent", "onmessage"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 @on_only
 def test_api_shape_and_hidden_natives_are_removed():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             "[typeof window.postMessage, typeof MessageEvent,"
@@ -32,7 +32,7 @@ def test_api_shape_and_hidden_natives_are_removed():
 
 @on_only
 def test_message_event_constructor_defaults_and_fields():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -56,14 +56,14 @@ def test_message_event_constructor_defaults_and_fields():
             })();
             """
         ) == "m|||||0|message|1|https://origin.test|id-1|true|2|true|x|true|true|false|false"
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("MessageEvent('m')")
         assert info.value.name == "TypeError"
 
 
 @on_only
 def test_post_message_is_async_and_clones_the_message():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -101,7 +101,7 @@ def test_post_message_is_async_and_clones_the_message():
 
 @on_only
 def test_target_origin_matrix():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             f"""
@@ -125,7 +125,7 @@ def test_target_origin_matrix():
 
 @on_only
 def test_post_message_runs_listeners_then_onmessage_and_is_fifo():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -153,7 +153,7 @@ def test_post_message_runs_listeners_then_onmessage_and_is_fifo():
 
 @on_only
 def test_transfer_and_argument_validation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             "(() => { window.__n = 0;"
@@ -165,20 +165,20 @@ def test_transfer_and_argument_validation():
         for js in ("postMessage('x', '*', [{}])",
                    "postMessage('x', '*', {})",
                    "postMessage()"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(js)
             assert info.value.name == "TypeError"
 
 
 @on_only
 def test_uncloneable_messages_throw_type_error_and_do_not_deliver():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         page.eval("window.__n = 0; window.onmessage = () => { __n += 1; }")
         for js in ("postMessage(function () {}, '*')",
                    "postMessage(Symbol('x'), '*')",
                    "postMessage(window, '*')"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(js)
             assert info.value.name == "TypeError"
         page.run_timers()
@@ -187,7 +187,7 @@ def test_uncloneable_messages_throw_type_error_and_do_not_deliver():
 
 @on_only
 def test_captured_originals_survive_page_overrides():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         assert page.eval(
             """
@@ -214,7 +214,7 @@ def test_captured_originals_survive_page_overrides():
 
 @on_only
 def test_post_message_is_watchable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(EMPTY, BASE)
         page.watch_apis(["window.postMessage"])
         page.eval("postMessage('x', '*')")

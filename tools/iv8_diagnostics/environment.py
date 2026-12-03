@@ -8,7 +8,7 @@ import math
 import re
 from collections.abc import Mapping
 
-from iv8.page import (
+from liv8.page import (
     _DEFAULT_ENVIRONMENT,
     _INT_KEYS,
     _NESTED_ENVIRONMENT,

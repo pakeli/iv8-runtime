@@ -11,9 +11,9 @@ no new Python surface, no specialized HTMLInputElement.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://inputvalue.test/"
@@ -23,8 +23,8 @@ BASE = "https://inputvalue.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLInputElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "value")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "value")
 
 
 # --- .value only on <input> -----------------------------------------------------
@@ -36,7 +36,7 @@ def test_value_only_on_input():
             "<div id='dv'></div><textarea id='ta'></textarea>"
             "<select id='se'></select><button id='bt'></button>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('in').value") == "string"
         # (textarea 'ta' gained .value in M5-4, select 'se' in M5-5, button 'bt' in
@@ -53,7 +53,7 @@ def test_initial_value():
             "<input id='withval' value='abc'>"
             "<input id='noval'>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementById('withval').value") == "abc"
         assert page.eval("document.getElementById('noval').value") == ""
@@ -66,7 +66,7 @@ def test_initial_value():
 @on_only
 def test_assignment_and_coercion():
     html = "<html><body><input id='in'></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -88,7 +88,7 @@ def test_assignment_and_coercion():
 @on_only
 def test_decoupled_from_attribute():
     html = "<html><body><input id='in' value='init'></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -109,7 +109,7 @@ def test_decoupled_from_attribute():
 
 @on_only
 def test_detached_input():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -129,7 +129,7 @@ def test_detached_input():
 def test_tree_editing_does_not_change_value():
     html = ("<html><body><form id='f'></form>"
             "<input id='in' value='keep'></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -151,7 +151,7 @@ def test_tree_editing_does_not_change_value():
 @on_only
 def test_script_unaffected_and_inert():
     html = "<html><body><input id='in' value='v'></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -173,7 +173,7 @@ def test_script_unaffected_and_inert():
 
 @on_only
 def test_repeated_load_reseeds():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><input id='in' value='one'></body></html>", base_url=BASE)
         assert page.eval("document.getElementById('in').value") == "one"
         page.eval("document.getElementById('in').value = 'mutated';")
@@ -187,8 +187,8 @@ def test_repeated_load_reseeds():
 def test_failed_load_keeps_seeded_value():
     html = ("<html><body><input id='in' value='kept'>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval("document.getElementById('in').value") == "kept"
@@ -198,23 +198,23 @@ def test_failed_load_keeps_seeded_value():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><input id='in'></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('in')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><input id='in'></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('in')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

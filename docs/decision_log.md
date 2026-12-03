@@ -1,11 +1,117 @@
 # Decision Log
 
-Last reviewed: `2026-11-28`
+## 2026-12-03 — Rename the Python distribution/import to liv8
+
+User-requested packaging change: ship `liv8 0.0.2` under `python/liv8`, with the native extension and bundled licenses in `liv8/`. Native exception translation and undefined conversion import the same package. Existing callers must update imports; no compatibility alias or new runtime functionality is added. Preserve C++ names, browser-visible defaults, logger names and historical evidence. Update the M1 contract and architecture before implementation, then build and verify an isolated installed wheel. Local macOS arm64/CPython 3.11.18 verification passed: 52 focused passed, 1 skipped; 3747 passed, 2 skipped full. Wheel metadata and isolated installation match 0.0.2; cross-platform release verification pending. See `docs/liv8_package_rename.md`.
+
+Last reviewed: `2026-12-02`
 
 This file records project-level decisions that are easy to lose when work moves
 between machines or chat sessions.
 
 ## Confirmed Decisions
+
+### Increment package versions and record every build's changes (2026-12-02)
+
+After installing the PerformanceObserver build, the user requested distinct
+version numbers for future changed builds and a record of each version's
+changes. Use `pyproject.toml` as the single package-version source and root
+`CHANGELOG.md` as the version index. Start the next changed build at 0.0.2;
+later builds increment from their actual latest version. Record concrete changes,
+test status, source identity, artifact hashes and installation receipts. Preserve
+existing 0.0.1 artifacts with their original hashes rather than inventing earlier
+version numbers. This documentation change establishes the rule and current
+baseline; it does not create a new runtime build.
+
+### Repair the first recorded ISBNdb execution blocker (2026-12-02)
+
+Show raw logs and browser differences before modifying the runtime, as the user
+requested. Add real native PerformanceObserver/EntryList behavior over the
+existing mark/measure store; do not mask the missing constructor with a no-op
+JavaScript object or claim unsupported resource timings. Active registrations
+root observers; callbacks and entry-list contents use V8 private properties so
+disconnected callback cycles can be collected. Deliver through an internal
+low-priority Page task and preserve callbacks' exceptions in async diagnostics.
+
+macOS arm64/CPython 3.11.18 acceptance: 46 focused passed and 3744 passed,
+2 skipped full. Success is limited to the API contract and advancing the same
+captured scripts to their next blockers. Browser manual verification passed,
+but its early CDP buffer was truncated; iv8 has not completed verification.
+Source, wheel, fixture and trace evidence: `docs/performance_observer.md`.
+
+### Implement native navigator plugin and MIME collections (`2026-11-29`)
+
+The user authorizes navigator.plugins and related collections. Replace frozen
+arrays with PluginArray/MimeTypeArray and native Plugin/MimeType entries, driven
+by the existing pdfViewerEnabled flag (default false). Chrome 158 captures use
+real PDF-enabled/disabled profile preferences and verify native shape, lookup,
+identity, mutation and Proxy/alternate-receiver behavior. Preserve original
+Array.values iterator identity and illegal interface constructors.
+
+Use a default-preserving HostObject template hook for native exotic collections;
+MimeType remains an ordinary platform object so freezing works. Plugin MIME
+wrappers use the existing ephemeral GC path. Truthy refresh records the current
+URL as a reload intent without executing navigation, consistent with existing
+Page boundaries. No new logging control or diagnostic classification is added.
+
+Local Python 3.11 acceptance: 181 passed/1 skipped focused, 43 move-audit passed,
+**3712 passed/2 skipped** full. Scope, browser references and artifact evidence:
+`docs/plugin_collections.md`. Cross-platform release verification remains pending.
+
+### Expose Plugin; keep collection behavior as separate work (`2026-11-29`)
+
+The user requests the Plugin native interface and an implementation explanation
+for navigator.plugins/PluginArray. Match the captured Chrome 158 constructor,
+prototype getters/methods, descriptors, branding and original Array.values
+iterator. Plugin remains an illegal public constructor; do not fabricate plugin
+instances or change navigator.plugins/mimeTypes in this slice. The future native
+collection work must include measured indexed/named lookup, Plugin entries and
+MimeType/MimeTypeArray cross-links and identities. PDF-disabled behavior remains
+unverified, and no actual plugin loading or PDF engine is planned here.
+
+New interface tests: old wheel 11 failed, new wheel 11 passed. Local Python 3.11
+checks: 155 focused, 43 move-audit, **3684 passed / 2 skipped** full. Scope,
+browser evidence, future collection plan and wheel hashes: `docs/plugin_interface.md`.
+
+### Install intrinsic toString observers only in debug (`2026-11-29`)
+
+The user selects mode-dependent installation instead of a V8 engine patch.
+Default/explicit prod leaves Function.prototype.toString and
+Object.prototype.toString untouched; debug installs their existing observers
+before any user code and once per generation. Preserve real results, exceptions,
+cached debug aliases and user replacements. Private capture stop does not mean a
+public transition to prod and does not dismantle existing observers. Installation
+failures propagate on initial enable and reload under the context guard.
+
+Direct Inspector probes verify native functions in prod and Proxy entries in
+debug before/after load. New tests fail 8/12 on the old wheel; local Python 3.11
+acceptance is 154 focused passed and **3673 passed, 2 skipped** full. Boundary and
+artifact evidence: `docs/debug_only_to_string.md`. Cross-platform release remains
+pending; Python JSValue printing is outside this change.
+
+### Reuse V8's selected XHR constructor prototype (`2026-11-29`)
+
+The user requests fixing the confirmed second `newTarget.prototype` read in XHR
+construction. Add only XMLHttpRequest to the existing `info.This()->GetPrototype()`
+path. Chrome 158 confirms single-read behavior, first-object selection, first-error
+identity and non-object fallback to `Object.prototype`; preserve the native brand
+and Upload identity. Leave request-method placeholders and other constructors in
+their existing scope. New regressions fail 10/12 on the old wheel and pass 12/12
+after repair; 183 existing focused tests and the full **3661 passed, 2 skipped**
+suite pass on macOS arm64 / Python 3.11. Scope/reference/build evidence:
+`docs/xhr_new_target.md`. Cross-platform release validation remains pending.
+
+### Log API activity and iv8 values without added diagnosis (`2026-11-28`)
+
+The user declines missing-API diagnosis and asks only to record APIs accessed or
+called by JavaScript and print the current iv8 environment's values. Commit the
+already validated constructor-mode work first (`c1a2ec8`), then simplify output.
+Confirmed absent property reads display `undefined`; known method references
+display `<Function>`. Existing API behavior, captured return values, exceptions
+and safe native object-type labels remain intact. Unrecorded results must not be
+invented as `undefined`. Withdraw the missing/unsupported classification proposal;
+no new report API or diagnostic framework is part of this task. Scope and build
+evidence: `docs/mode_output_values.md`.
 
 ### Configure logging only at Page construction (`2026-11-28`)
 
@@ -60,9 +166,10 @@ private batches with a tool aggregate limit distinct from native capacity.
 Migrate native monitoring tests to test-only observers; preserve true behavior
 checks rather than restoring removed methods through monkeypatches.
 Local full suite: 3594 passed, 2 skipped; V8-free smoke: 11 passed, 1 skipped.
-Cross-platform release validation for this removal is pending. Next improve
-observation/diagnosis accuracy; broader API execution follows demonstrated
-script blockers. Contracts/results: `docs/mode_only_logging.md` and
+Cross-platform release validation for this removal is pending. The subsequent
+user direction above withdraws the diagnosis proposal and keeps logs to API
+activity and runtime values; broader API execution follows selected concrete
+script needs. Contracts/results: `docs/mode_only_logging.md` and
 `docs/mode_only_logging_report.md`.
 
 ### Restore ordinary hosted macOS CI without weakening platform gates (`2026-11-28`)

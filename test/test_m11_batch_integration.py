@@ -6,9 +6,9 @@ Blob surface, and the Page Python API gained no new members.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-batch.test/"
@@ -19,13 +19,13 @@ DOC = ("<html><body><div id='root' class='a b'>"
 def test_no_new_python_surface():
     for name in ("localStorage", "sessionStorage", "Blob", "FileReader",
                  "CustomEvent", "classList", "toggleAttribute"):
-        assert not hasattr(iv8, name)
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_jscontext_has_no_browser_surface():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         surface = ctx.eval("""
             [typeof window, typeof document, typeof localStorage,
              typeof CustomEvent, typeof Blob, typeof Event].join(',')
@@ -35,7 +35,7 @@ def test_jscontext_has_no_browser_surface():
 
 @on_only
 def test_m11_batch_end_to_end():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
 
         # M11-6 / M11-9 / M11-10 / M11-5 cooperation:

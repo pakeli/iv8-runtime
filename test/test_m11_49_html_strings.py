@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-49.test/"
@@ -19,7 +19,7 @@ def _load(page, html, base=BASE):
 @on_only
 def test_inner_html_getter_setter_and_attribute_order():
     html = "<div id='host'><span id='a' class='c'>A</span>tail</div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval("document.getElementById('host').innerHTML") == \
             '<span id="a" class="c">A</span>tail'
@@ -44,7 +44,7 @@ def test_inner_html_getter_setter_and_attribute_order():
 
 @on_only
 def test_entity_decoding_and_serialization_escaping():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<html><body></body></html>")
         assert page.eval(
             """
@@ -74,7 +74,7 @@ def test_entity_decoding_and_serialization_escaping():
 def test_loaded_document_entities_and_outer_html():
     html = ("<div id='d' data-x='a&amp;b' title='q&quot;r'>"
             "x &lt; y &amp; z</div>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -91,7 +91,7 @@ def test_loaded_document_entities_and_outer_html():
 
 @on_only
 def test_inner_html_initializes_controls_and_keeps_scripts_inert():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<div id='host'></div>")
         assert page.eval(
             """
@@ -117,7 +117,7 @@ def test_inner_html_initializes_controls_and_keeps_scripts_inert():
 @on_only
 def test_outer_html_getter_and_setter():
     html = "<div id='host'><span id='a'>A</span></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -143,7 +143,7 @@ def test_outer_html_getter_and_setter():
 @on_only
 def test_insert_adjacent_html_element_and_text():
     html = "<div id='host'><span id='ref'>R</span></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -163,15 +163,15 @@ def test_insert_adjacent_html_element_and_text():
             """
         ) == ('<b>bb</b><span id="ref">T<i>ab</i>R<u>be</u><s id="el"></s>'
               '</span><em>ae</em>|true')
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("document.getElementById('ref').insertAdjacentHTML("
                       "'nope', '<b>x</b>')")
         assert info.value.name == "SyntaxError"
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("document.createElement('div').insertAdjacentHTML("
                       "'beforebegin', '<b>x</b>')")
         assert info.value.name == "TypeError"
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("document.getElementById('ref').insertAdjacentElement("
                       "'beforeend', document.createTextNode('x'))")
         assert info.value.name == "TypeError"
@@ -180,7 +180,7 @@ def test_insert_adjacent_html_element_and_text():
 @on_only
 def test_append_and_prepend_accept_strings_nodes_and_fragments():
     html = "<div id='host'><b id='b'>B</b></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -205,7 +205,7 @@ def test_append_and_prepend_accept_strings_nodes_and_fragments():
 @on_only
 def test_before_after_replace_with_and_replace_children():
     html = "<div id='host'><b id='b'>B</b></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -233,7 +233,7 @@ def test_before_after_replace_with_and_replace_children():
 @on_only
 def test_variadic_string_conversion_and_child_node_methods():
     html = "<div id='host'>t</div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -249,14 +249,14 @@ def test_variadic_string_conversion_and_child_node_methods():
             })();
             """
         ) == "tnullundefined5trueo|N!nullundefined5trueo|N|function"
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("document.getElementById('host').append(Symbol('x'))")
         assert info.value.name == "TypeError"
 
 
 @on_only
 def test_script_style_raw_and_title_textarea_escaping():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<html><body></body></html>")
         assert page.eval(
             """
@@ -278,7 +278,7 @@ def test_script_style_raw_and_title_textarea_escaping():
 @on_only
 def test_inner_html_and_append_mutation_records():
     html = "<div id='host'><b id='b'>B</b>tail</div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -317,7 +317,7 @@ def test_inner_html_and_append_mutation_records():
 @on_only
 def test_outer_html_setter_mutation_record_order():
     html = "<div id='host'><span id='a'>A</span></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -349,7 +349,7 @@ def test_outer_html_setter_mutation_record_order():
     ("&#x; &#; &AMP; &unknown; &amp", "&#x; &#; &AMP; &unknown; &amp"),
 ])
 def test_bounded_entity_numeric_and_literal_edges(encoded, expected):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("(() => { const element = document.createElement('div');"
                          " element.innerHTML = " + json.dumps(encoded) + ";"
                          " return element.textContent; })()") == expected
@@ -357,7 +357,7 @@ def test_bounded_entity_numeric_and_literal_edges(encoded, expected):
 
 @on_only
 def test_entity_decoding_is_single_pass():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""
             (() => {
               const element = document.createElement('div');
@@ -370,7 +370,7 @@ def test_entity_decoding_is_single_pass():
 
 @on_only
 def test_text_and_attribute_escaping_keep_distinct_rules():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""
             (() => {
               const element = document.createElement('div');
@@ -389,7 +389,7 @@ def test_loaded_entities_preserve_raw_text_and_rcdata_consumers():
             "<script>window.entityRaw = '&amp;';</script></head>"
             "<body><div id='entity' data-x='&lt;&amp;'>&amp;</div>"
             "<textarea id='area'>&lt;&amp;</textarea></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval("""
             JSON.stringify([
