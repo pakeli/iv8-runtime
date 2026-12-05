@@ -13,9 +13,9 @@ Assertions use .id / .value / .checked / typeof / return-value only.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://formrequestsubmit.test/"
@@ -25,8 +25,8 @@ BASE = "https://formrequestsubmit.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLFormElement", "FormData"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "requestSubmit")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "requestSubmit")
 
 
 # --- .requestSubmit only on <form>, absent on non-form --------------------------
@@ -36,7 +36,7 @@ def test_request_submit_only_on_form():
     html = ("<html><body><form id='f'></form>"
             "<input id='in'><button id='bt'></button><div id='dv'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('f').requestSubmit") == "function"
         # non-form elements (incl. controls) get no .requestSubmit
@@ -49,17 +49,17 @@ def test_request_submit_only_on_form():
 
 @on_only
 def test_no_arg_call_returns_undefined():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         result = page.eval("document.getElementById('f').requestSubmit()")
-        assert result is iv8.JSUndefined
+        assert result is liv8.JSUndefined
 
 
 # --- attached & detached forms are both callable --------------------------------
 
 @on_only
 def test_attached_and_detached_callable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'><input id='i'></form></body></html>",
                   base_url=BASE)
         # attached
@@ -95,7 +95,7 @@ def test_live_state_unchanged():
             "<select id='se'><option id='o1' value='a'>A</option>"
             "<option id='o2' value='b'>B</option></select>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -122,7 +122,7 @@ def test_default_baselines_unchanged():
             "<input id='ck' type='checkbox' checked>"
             "<textarea id='ta'>t0</textarea>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -144,7 +144,7 @@ def test_default_baselines_unchanged():
 @on_only
 def test_no_auto_event_listeners():
     html = "<html><body><form id='f'><input id='i'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -166,7 +166,7 @@ def test_no_auto_event_listeners():
 @on_only
 def test_no_navigation_network_formdata_surface():
     html = "<html><body><form id='f'><input id='i'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # calling it does not add form submission machinery
         assert page.eval(
@@ -189,7 +189,7 @@ def test_no_navigation_network_formdata_surface():
 @on_only
 def test_result_matches_submit():
     html = "<html><body><form id='f'><input id='i' value='x'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -208,7 +208,7 @@ def test_result_matches_submit():
 @on_only
 def test_script_in_form_inert():
     html = "<html><body><form id='f'><input id='i'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -233,7 +233,7 @@ def test_no_submitter_semantics():
     html = ("<html><body><form id='f'>"
             "<button id='b1'></button><button id='b2'></button>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # requestSubmit(submitter) is not supported this phase: the no-arg call is
         # the only contract, and it neither records a submitter nor exposes one.
@@ -254,12 +254,12 @@ def test_no_submitter_semantics():
 
 @on_only
 def test_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
-        assert page.eval("document.getElementById('f').requestSubmit()") is iv8.JSUndefined
+        assert page.eval("document.getElementById('f').requestSubmit()") is liv8.JSUndefined
         page.load(html="<html><body><form id='g'></form></body></html>", base_url=BASE)
         assert page.eval("typeof document.getElementById('g').requestSubmit") == "function"
-        assert page.eval("document.getElementById('g').requestSubmit()") is iv8.JSUndefined
+        assert page.eval("document.getElementById('g').requestSubmit()") is liv8.JSUndefined
 
 
 # --- failed load keeps the current (failed) tree's form callable ----------------
@@ -268,34 +268,34 @@ def test_repeated_load():
 def test_failed_load_keeps_form_callable():
     html = ("<html><body><form id='f'></form>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
-        assert page.eval("document.getElementById('f').requestSubmit()") is iv8.JSUndefined
+        assert page.eval("document.getElementById('f').requestSubmit()") is liv8.JSUndefined
 
 
 # --- stale rules -----------------------------------------------------------------
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('f')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('f')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

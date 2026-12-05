@@ -10,10 +10,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://api-references.test/"
 HTML = "<html><head></head><body></body></html>"
 METHODS = [("CSS", "escape"), ("indexedDB", "open"), ("caches", "keys")]
@@ -23,7 +23,7 @@ CONSTRUCTORS = ["Document", "EventTarget", "Text", "DOMParser", "Navigator"]
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -48,7 +48,7 @@ def test_known_method_reference_reads_record_get_without_a_call(page, owner, mem
     page.watch_apis([owner + "." + member])
     begin_debug_capture(page)
     handle = page.eval("apiOwner[" + json.dumps(member) + "]", name="api-reference.js")
-    assert isinstance(handle, iv8.JSValue) and handle.context_alive
+    assert isinstance(handle, liv8.JSValue) and handle.context_alive
     record, = method_reads(page, owner, member)
     assert record["outcome"] == "returned" and record["value_summary"] == "function"
     assert record["source_kind"] == "eval" and record["resource_name"] == "api-reference.js"
@@ -164,7 +164,7 @@ def test_generic_constructor_errors_are_completed_and_preserved(page, name, expr
     page.eval("globalThis.cachedCtor=window[" + json.dumps(name) + "]")
     page.watch_apis(["window." + name])
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval(expression, name="generic-construct-error.js")
     assert error.value.name == "TypeError"
     record, = constructor_events(page, name, "call")

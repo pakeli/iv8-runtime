@@ -1,0 +1,96 @@
+# 版本变更记录
+
+按版本记录用户可见的修改、验证结果和对应产物，最新版本在前。
+
+从 2026-12-02 起，修改 iv8 代码后重新编译，必须先递增
+`pyproject.toml` 中的包版本号，再更新本文件。当前增量修复默认递增末位：
+`0.0.1 → 0.0.2 → 0.0.3`。构建前标明待验证，测试和安装后补齐实际结果。
+包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
+
+## 0.0.2 — 2026-12-03 Python 包名迁移为 liv8
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；跨平台发布验证待完成。
+
+2026-12-05 提交前复核：205 个构建输入仍与本版源码清单一致，复用既有 wheel，
+没有重新编译或安装。针对性 **250 passed**；全量 **3747 passed, 2 skipped**；
+move audit **83 passed**。详见[复核记录](docs/liv8_package_rename.md#提交-master-前复核--2026-12-05)。
+
+2026-12-03 追加 Windows x64 / CPython 3.11.9 构建：**构建、安装和产物核验通过**。
+全部 205 个构建输入与本版 macOS 产物的源码清单一致，沿用 `0.0.2`。
+针对性检查 **52 passed, 1 skipped**；发布检查 **1372 passed**；全量 **3745 passed, 4 skipped**。
+
+- Windows wheel：`liv8-0.0.2-cp311-cp311-win_amd64.whl`，位于 `data/windows-cp311-2026-12-03/dist/`。
+- SHA-256：`78ff3f57516b00876c922b541bcc09d3ce637f04b4cc8b57936c4bbb69b1a992`。
+- 固定源码提交：`a36893f3165951b47b90da13c664d282da9a760a`；[源码/提交清单](data/windows-cp311-2026-12-03/build-source.json)。
+- Actions run：[47080405918](https://github.com/pakeli/iv8-runtime/actions/runs/47080405918)；artifact `15706621536`。
+- 安装目标：GitHub Windows runner 的 `C:\hostedtoolcache\windows\Python\3.11.9\x64`；
+  [安装收据](data/windows-cp311-2026-12-03/installation.json)，临时 CI 环境无需旧包备份。
+- 完整证据见 [Windows 构建报告](docs/liv8_windows_cp311.md)；其他 ABI/Linux 验证仍待完成。
+
+- 发布包名和 Python 导入入口由 `iv8` 改为 `liv8`；调用方改用
+  `import liv8` / `from liv8 import Page, JSContext`，不提供旧名兼容别名。
+- 原生扩展及 V8/加密依赖许可证安装到 `liv8/`；异常翻译和 `JSUndefined`
+  转换通过新包名解析，版本从 `liv8` 分发元数据读取。
+- 同步测试、开发工具、CI 导入检查及当前使用文档；保留现有浏览器环境默认值、
+  `iv8.console` logger、C++ 命名空间及历史构建证据。
+- 运行时能力和未实现边界不变。本版包含工作区已有功能变更，源于历史
+  `0.0.1` 当前安装基线；不会覆盖旧 wheel 或替换用户既有环境中的 `iv8`。
+- 本地针对性检查：**52 passed, 1 skipped**；全量离线回归：**3747 passed, 2 skipped**。
+- wheel：`liv8-0.0.2-cp311-cp311-macosx_11_0_arm64.whl`，位于 `data/liv8-rename-2026-12-03/dist/`；
+  SHA-256：`c37845826abb23b28abe26fabdb24f15e62d8fd4ec7641acf52b1b815142dbb6`。
+- Git 基线：`c1a2ec89fbae47f8b8aff194b9f9fc4976275e72`，含未提交变更；
+  [源码/工作树清单](data/liv8-rename-2026-12-03/source-manifest.json) 和
+  [最终验证清单](data/liv8-rename-2026-12-03/verification-manifest.json) 区分构建输入与验证记录。
+- macOS 产物仅安装至新建测试环境 `data/liv8-rename-2026-12-03/venv`，无需旧包备份；
+  [安装收据](data/liv8-rename-2026-12-03/installation.json) 记录版本、V8 和 14 个包内文件逐字节校验。
+- 源码、产物、安装和验证详情见 [迁移报告](docs/liv8_package_rename.md)。
+
+## 0.0.1 — 2026-12-02 当前安装基线
+
+状态：macOS arm64 / Python 3.11.18 本地验证并安装；本次变更的跨平台发布验证待完成。
+
+### 本次新增与修复
+
+- 新增原生 `PerformanceObserver` 和 `PerformanceObserverEntryList`，修复 ISBNdb
+  父页面、验证 iframe 初始化时因缺少构造器而中断的问题。
+- 接入既有 `performance.mark/measure` 时间线，支持异步批次回调、buffered、
+  takeRecords、disconnect、条目筛选与排序、回调异常记录、Page/代际隔离和 GC。
+- 支持类型明确为 `mark/measure`。同一脚本回放已越过原中断点；验证 iframe
+  随后停在缺少 `body.attachShadow`，父页面进入浏览器不支持分支。
+- 详细范围与证据：[PerformanceObserver 修复记录](docs/performance_observer.md)。
+
+### 已包含的近期变化
+
+以下为本次构建继承的既有实现，并非本次新增：
+
+- [原生 Plugin/MimeType 集合](docs/plugin_collections.md)：由 PDF 配置选择空集合或 PDF 插件集合。
+- [仅 debug 模式安装 toString 监控](docs/debug_only_to_string.md)。
+- [XHR NewTarget.prototype 重复读取修复](docs/xhr_new_target.md)。
+- [日志显示实际返回值](docs/mode_output_values.md)，包括缺失属性的 undefined 和方法引用。
+- 更早的能力及验证历史见 [当前状态](docs/current_status.md)；原始 M1 发布说明保留在
+  [release_notes_v0.0.1.md](docs/release_notes_v0.0.1.md)。
+
+### 验证与限制
+
+- 本地针对性回归：**46 passed**。
+- 本地全量回归：**3744 passed, 2 skipped**。
+- 安装后：17 个 wheel 文件逐字节匹配；观察器回调、原有插件集合和 46 项针对性检查通过。
+- iv8 尚未完成 Cloudflare 验证；Shadow DOM、iframe 子环境、Blob URL/Worker 和网络生命周期仍有缺口。
+
+### 源码与构建
+
+| 项目 | 记录 |
+|---|---|
+| Git 基线 | `c1a2ec89fbae47f8b8aff194b9f9fc4976275e72`，含未提交变更，不能仅用该提交标识本次实现 |
+| 源码及验证清单 | `/Users/lil/Desktop/iv8-test/isbndb/reverse-records/verification-manifest.json` |
+| V8 | `15.0.245.19` |
+| wheel | `iv8-0.0.1-cp311-cp311-macosx_11_0_arm64.whl` |
+| wheel 目录 | `data/isbndb-performance-observer-2026-12-02/dist/` |
+| SHA-256 | `67b800cf3b08a10a58a655ec4a94192404aca2b234dc80ca8e02047668ad4ebd` |
+| 安装时间 | `2026-12-02 23:35`，Asia/Shanghai |
+| 安装环境 | `/Users/lil/miniconda3/envs/iv8-test` |
+| 安装记录 | `/Users/lil/Desktop/iv8-test/isbndb/reverse-records/installation.json` |
+| 旧版备份 | `/Users/lil/Desktop/iv8-test/isbndb/reverse-records/install-backup-20261202-233518` |
+
+历史上多个不同构建共用了 `0.0.1`，所以旧包还需要用日期和 SHA-256 区分。
+本条只确认上述哈希对应的当前安装基线；保留旧产物的原始版本号和各自记录。

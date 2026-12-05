@@ -5,30 +5,30 @@ frozen version metadata. No runtime (V8) behavior is exercised.
 """
 
 
-def test_import_iv8():
-    import iv8
+def test_import_liv8():
+    import liv8
 
-    assert iv8 is not None
+    assert liv8 is not None
 
 
 def test_package_version_is_non_empty_string():
-    import iv8
+    import liv8
 
-    assert isinstance(iv8.__version__, str)
-    assert iv8.__version__
+    assert isinstance(liv8.__version__, str)
+    assert liv8.__version__
 
 
 def test_v8_version_metadata_present():
-    import iv8
+    import liv8
 
-    assert isinstance(iv8._v8_version, str)
-    assert iv8._v8_version
-    assert isinstance(iv8._v8_commit, str)
-    assert iv8._v8_commit
+    assert isinstance(liv8._v8_version, str)
+    assert liv8._v8_version
+    assert isinstance(liv8._v8_commit, str)
+    assert liv8._v8_commit
 
 
 def test_native_module_imported():
     # The pure-Python package must be backed by the compiled extension.
-    import iv8._core as core
+    import liv8._core as core
 
     assert hasattr(core, "_v8_version")

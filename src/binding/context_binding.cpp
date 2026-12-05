@@ -13,7 +13,7 @@ namespace py = pybind11;
 // _core module. Kept thin: all lifecycle/guard logic lives in iv8::ContextHost.
 void register_context(py::module_& module) {
     // Translate the native lifecycle errors into the public Python exceptions
-    // defined in iv8.errors. Imported lazily at throw time to avoid import
+    // defined in liv8.errors. Imported lazily at throw time to avoid import
     // ordering issues during module initialization.
     py::register_exception_translator([](std::exception_ptr p) {
         try {
@@ -21,17 +21,17 @@ void register_context(py::module_& module) {
                 std::rethrow_exception(p);
             }
         } catch (const iv8::ContextDisposedError& e) {
-            py::object errors = py::module_::import("iv8.errors");
+            py::object errors = py::module_::import("liv8.errors");
             PyErr_SetString(errors.attr("JSContextDisposedError").ptr(), e.what());
         } catch (const iv8::ContextBusyError& e) {
-            py::object errors = py::module_::import("iv8.errors");
+            py::object errors = py::module_::import("liv8.errors");
             PyErr_SetString(errors.attr("JSContextBusyError").ptr(), e.what());
         } catch (const iv8::ConversionError& e) {
-            py::object errors = py::module_::import("iv8.errors");
+            py::object errors = py::module_::import("liv8.errors");
             PyErr_SetString(errors.attr("JSConversionError").ptr(), e.what());
         } catch (const iv8::JsEvalError& e) {
             const iv8::JsErrorData& d = e.data();
-            py::object errors = py::module_::import("iv8.errors");
+            py::object errors = py::module_::import("liv8.errors");
             py::object line = d.has_line ? py::cast(d.line) : py::none();
             py::object column = d.has_column ? py::cast(d.column) : py::none();
             py::object error = errors.attr("JSError")(

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "presence_03_window"
@@ -16,7 +16,7 @@ PROBE = (FIXTURES / "probe.js").read_text(encoding="utf-8")
 REFERENCE = json.loads((FIXTURES / "chrome.json").read_text(encoding="utf-8"))
 BASE = "https://presence-03-window.test/"
 HTML = "<html><head></head><body></body></html>"
-on_only = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+on_only = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 SYNC_UNSUPPORTED = (
     "open()", "getComputedStyle(document.body)", "getSelection()", "find('text')",
     "fetchLater('https://presence-03-window.test/never-sent')",
@@ -40,9 +40,9 @@ def test_window_reference_is_pinned_and_contains_only_the_49_ordinary_names():
 
 @pytest.fixture(scope="module", params=[False, True], ids=["untraced", "traced"])
 def snapshot(request):
-    if not getattr(iv8, "_v8_linked", False):
+    if not getattr(liv8, "_v8_linked", False):
         pytest.skip("requires V8")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         if request.param:
             begin_debug_capture(page)
@@ -51,9 +51,9 @@ def snapshot(request):
 
 @pytest.fixture
 def page():
-    if not getattr(iv8, "_v8_linked", False):
+    if not getattr(liv8, "_v8_linked", False):
         pytest.skip("requires V8")
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -103,11 +103,11 @@ def test_namespace_state_is_generation_owned_and_pages_are_independent(page):
     old_namespace = page.eval("chrome")
     assert old_namespace.context_alive
     page.eval("chrome.presenceOnlyMarker = 7")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert other.eval("chrome.presenceOnlyMarker === undefined")
     page.load(HTML, BASE)
     assert old_namespace.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         _ = old_namespace.type_name
     assert page.eval("chrome.presenceOnlyMarker === undefined")
     names = json.dumps(list(REFERENCE["members"]))
@@ -129,7 +129,7 @@ def test_prefixed_animation_frame_aliases_share_existing_queue(page):
 @on_only
 @pytest.mark.parametrize("expression", SYNC_UNSUPPORTED)
 def test_backend_operations_fail_explicitly_without_starting_work(page, expression):
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval(expression)
     assert error.value.name == "NotSupportedError"
     assert page.read_navigation_requests()["requests"] == []
@@ -151,7 +151,7 @@ def test_async_backend_operations_reject_through_promise(page, expression):
 @on_only
 @pytest.mark.parametrize("name", ["captureEvents", "releaseEvents", "close", "requestResize"])
 def test_bounded_noop_methods_do_not_close_or_navigate(page, name):
-    assert page.eval(name + "()") is iv8.JSUndefined
+    assert page.eval(name + "()") is liv8.JSUndefined
     assert page.eval("window.closed") is False
     assert page.eval("1+1") == 2
     assert page.read_navigation_requests()["requests"] == []

@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build")
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build")
 FIXTURES = Path(__file__).parent / "fixtures" / "bom_02"
 REFERENCES = {
     mode: json.loads((FIXTURES / name).read_text(encoding="utf-8"))
@@ -45,7 +45,7 @@ def event_keys(records):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, "https://vibration.test/page/")
         yield value
 
@@ -65,7 +65,7 @@ def test_reference_hash_conditions_and_synchronous_profiles_are_consistent():
 @pytest.mark.parametrize("mode", ["secure", "insecure"])
 def test_vibrate_shape_matches_native_browser_descriptor(mode):
     base = ("https" if mode == "secure" else "http") + "://vibration.test/page/"
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, base)
         actual = evaluate(value, """
             const descriptor=Object.getOwnPropertyDescriptor(Navigator.prototype,'vibrate');
@@ -85,7 +85,7 @@ def test_vibrate_shape_matches_native_browser_descriptor(mode):
 @pytest.mark.parametrize("name", list(SOURCES))
 def test_scalar_and_sequence_conversions_match_browser_effects_and_exception_identity(mode, name):
     base = ("https" if mode == "secure" else "http") + "://vibration.test/page/"
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, base)
         assert observe_case(value, name, SOURCES[name]) == REFERENCES[mode]["result"]["vibration"][name]
 
@@ -170,7 +170,7 @@ def test_synchronous_failures_complete_trace_and_still_reach_watch(page, express
     page.eval("globalThis.vibrationNavigator=navigator;globalThis.vibrationMethod=Navigator.prototype.vibrate;")
     page.watch_apis(["navigator.vibrate"])
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval(expression, name="vibration-error.js")
     assert caught.value.name == "TypeError"
     record, = read_debug_capture(page, clear=False)["events"]
@@ -244,20 +244,20 @@ def test_reload_configuration_isolation_and_no_trusted_activation(page):
     end_debug_capture(page)
     page.eval("window.dispatchEvent(new MouseEvent('click'))")
     assert page.eval("navigator.vibrate(1)===false&&!navigator.userActivation.hasBeenActive")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert read_debug_capture(other)["events"] == [] and other.read_watch_api_hits() == []
 
 
 def test_debug_outputs_native_return_and_original_conversion_failure_and_prod_is_quiet(capsys):
-    with iv8.Page(mode="debug") as value:
+    with liv8.Page(mode="debug") as value:
         value.load(HTML, "https://vibration.test/")
         assert capsys.readouterr().out == ""
         assert value.eval("navigator.vibrate([1,2,3])") is False
         assert capsys.readouterr().out.count("CALL navigator.vibrate(<Array>) -> false") == 1
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             value.eval("navigator.vibrate(Symbol('bad'))")
         assert "CALL navigator.vibrate(<Symbol>) !! TypeError" in capsys.readouterr().out
-    with iv8.Page(mode="prod") as value:
+    with liv8.Page(mode="prod") as value:
         value.load(HTML, "https://vibration.test/")
         assert value.eval("navigator.vibrate(1)") is False
         assert capsys.readouterr().out == ""

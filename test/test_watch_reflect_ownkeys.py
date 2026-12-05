@@ -15,9 +15,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://reflectownkeys.test/"
@@ -33,29 +33,29 @@ _STD_ALL = {
 # --- API-shape guard (both build modes) -----------------------------------------
 
 def test_surface_shape():
-    assert callable(getattr(iv8.Page, "watch_reflect_ownkeys", None))
-    assert callable(getattr(iv8.Page, "read_reflect_ownkeys_hits", None))
+    assert callable(getattr(liv8.Page, "watch_reflect_ownkeys", None))
+    assert callable(getattr(liv8.Page, "read_reflect_ownkeys_hits", None))
     # the M9 lines are untouched
     for attr in ("watch_apis", "read_watch_api_hits", "watch_reflect_get",
                  "read_reflect_get_hits", "watch_reflect_has",
                  "read_reflect_has_hits"):
-        assert hasattr(iv8.Page, attr)
+        assert hasattr(liv8.Page, attr)
     # no new top-level object / exception; __all__ unchanged
-    assert set(iv8.__all__) == _STD_ALL
+    assert set(liv8.__all__) == _STD_ALL
     # (watch_object_keys arrived in M10-2)
     for name in ("watch_reflect_get_own_property_descriptor",
                  "watch_function_to_string"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 # --- not enabled -> no record ----------------------------------------------------
 
 @on_only
 def test_not_enabled_no_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("Reflect.ownKeys({x: 1}).length") == 1
         assert page.read_reflect_ownkeys_hits() == []
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=False)
         assert page.eval("Reflect.ownKeys({x: 1}).length") == 1
         assert page.read_reflect_ownkeys_hits() == []
@@ -65,7 +65,7 @@ def test_not_enabled_no_record():
 
 @on_only
 def test_records_reflect_ownkeys():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True)
         assert page.eval("Reflect.ownKeys({x: 1, y: 2}).length") == 2  # delegation OK
         hits = page.read_reflect_ownkeys_hits()
@@ -79,7 +79,7 @@ def test_records_reflect_ownkeys():
 
 @on_only
 def test_multiple_hits_stable_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True)
         page.eval("Reflect.ownKeys({a: 1})", name="s1")
         page.eval("Reflect.ownKeys({b: 1})", name="s2")
@@ -93,7 +93,7 @@ def test_multiple_hits_stable_order():
 
 @on_only
 def test_read_clears():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True)
         page.eval("Reflect.ownKeys({x: 1})")
         assert len(page.read_reflect_ownkeys_hits()) == 1
@@ -104,7 +104,7 @@ def test_read_clears():
 
 @on_only
 def test_channels_independent():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.watch_reflect_get(enabled=True)
         page.watch_reflect_has(enabled=True)
@@ -134,7 +134,7 @@ def test_channels_independent():
 
 @on_only
 def test_break_false_no_pause():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.devtools_url()
         page._native.devtools_dispatch(
@@ -149,7 +149,7 @@ def test_break_false_no_pause():
 
 @on_only
 def test_break_true_pauses_with_attached_session():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.devtools_url()
         page._native.devtools_dispatch(
@@ -165,7 +165,7 @@ def test_break_true_pauses_with_attached_session():
 
 @on_only
 def test_break_true_no_session_records_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True, break_on_hit=True)
         assert page.eval("Reflect.ownKeys({x: 1}).length") == 1
         assert len(page.read_reflect_ownkeys_hits()) == 1
@@ -175,7 +175,7 @@ def test_break_true_no_session_records_only():
 
 @on_only
 def test_config_persists_across_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True)
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.eval("Reflect.ownKeys({x: 1})")
@@ -189,9 +189,9 @@ def test_config_persists_across_load():
 
 @on_only
 def test_failed_load_no_rollback():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body><script>"
                      "Reflect.ownKeys({x: 1}); throw new Error('boom');"
@@ -207,7 +207,7 @@ def test_failed_load_no_rollback():
 
 @on_only
 def test_no_js_global():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_ownkeys(enabled=True)
         for g in ("watchReflectOwnKeys", "reflectOwnKeysHits", "__reflectOwnKeys__"):
             assert page.eval(f"typeof globalThis.{g}") == "undefined"
@@ -218,12 +218,12 @@ def test_no_js_global():
 
 @on_only
 def test_dispose_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.watch_reflect_ownkeys(enabled=True)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.watch_reflect_ownkeys(enabled=True)
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.read_reflect_ownkeys_hits()
 
 
@@ -231,7 +231,7 @@ def test_dispose_error_path():
 
 @on_only
 def test_bad_arg_types():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         with pytest.raises(TypeError):
             page.watch_reflect_ownkeys(enabled="yes")
         with pytest.raises(TypeError):

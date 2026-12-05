@@ -5,7 +5,7 @@ the current phase) or any browser API. They protect against accidental scope
 expansion. See docs/test_plan.md §13 and docs/architecture.md §2.
 """
 
-import iv8
+import liv8
 
 # Symbols that must NOT exist. The full M1 public surface (JSContext, the
 # lifecycle errors, JSUndefined, JSError, JSConversionError, JSValue) is now
@@ -23,10 +23,10 @@ _FORBIDDEN = [
 
 
 def test_no_runtime_or_browser_symbols_exported():
-    present = [name for name in _FORBIDDEN if hasattr(iv8, name)]
+    present = [name for name in _FORBIDDEN if hasattr(liv8, name)]
     assert present == [], f"unexpected symbols leaked into iv8: {present}"
 
 
 def test_no_callback_registration_api():
     for name in ("register", "register_callback", "expose", "bind_python"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)

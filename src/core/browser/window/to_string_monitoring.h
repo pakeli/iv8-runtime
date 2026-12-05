@@ -5,7 +5,8 @@
 namespace iv8::browser {
 
 // Observe calls while delegating raw receivers to the original V8 intrinsics.
-// Install once before user scripts so cached aliases share the same boundary.
+// Install only for debug, once before user scripts in each generation. Prod
+// retains V8's original builtins; cached debug aliases share the same boundary.
 bool install_to_string_monitoring(v8::Isolate* isolate,
     v8::Local<v8::Context> context);
 

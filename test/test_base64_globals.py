@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://base64.test/"
@@ -24,16 +24,16 @@ BASE = "https://base64.test/"
 
 def test_no_new_python_surface():
     for name in ("atob", "btoa", "Buffer", "FormData"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("atob", "btoa"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- globals present -------------------------------------------------------------
 
 @on_only
 def test_globals_present():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("typeof atob") == "function"
         assert page.eval("typeof btoa") == "function"
@@ -44,7 +44,7 @@ def test_globals_present():
 
 @on_only
 def test_btoa_basic():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("btoa('abc')") == "YWJj"
         # padding cases
@@ -57,7 +57,7 @@ def test_btoa_basic():
 
 @on_only
 def test_atob_basic():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("atob('YWJj')") == "abc"
         assert page.eval("atob('YQ==')") == "a"
@@ -69,7 +69,7 @@ def test_atob_basic():
 
 @on_only
 def test_empty_round_trip():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("btoa('')") == ""
         assert page.eval("atob('')") == ""
@@ -80,7 +80,7 @@ def test_empty_round_trip():
 
 @on_only
 def test_round_trips():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -96,7 +96,7 @@ def test_round_trips():
 
 @on_only
 def test_btoa_eight_bit_bytes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # \x00 and \xff encode/round-trip correctly
         assert page.eval(r"btoa('\x00')") == "AA=="
@@ -121,10 +121,10 @@ def test_btoa_eight_bit_bytes():
 
 @on_only
 def test_btoa_rejects_wide_chars():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         for expr in (r"btoa('Ā')", r"btoa('é€')", r"btoa('abc￿')"):
-            with pytest.raises(iv8.JSError) as ei:
+            with pytest.raises(liv8.JSError) as ei:
                 page.eval(expr)
             assert ei.value.name == "TypeError"
         # a Latin-1 char (<= 0xFF) is fine: 'é' is U+00E9 -> byte 0xE9
@@ -135,12 +135,12 @@ def test_btoa_rejects_wide_chars():
 
 @on_only
 def test_atob_rejects_malformed():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # '!' is not a Base64 alphabet char; 'YWJ' has length % 4 == ... (3 -> ok),
         # but a single leftover char (length % 4 == 1) is invalid.
         for expr in ("atob('!!!!')", "atob('YWJj=')", "atob('A')", "atob('=')"):
-            with pytest.raises(iv8.JSError) as ei:
+            with pytest.raises(liv8.JSError) as ei:
                 page.eval(expr)
             assert ei.value.name == "TypeError"
 
@@ -149,7 +149,7 @@ def test_atob_rejects_malformed():
 
 @on_only
 def test_atob_ignores_whitespace():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # spaces / tabs / newlines / CR inside the input are ignored
         assert page.eval("atob('YW Jj')") == "abc"
@@ -161,7 +161,7 @@ def test_atob_ignores_whitespace():
 
 @on_only
 def test_string_coercion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # btoa(123) -> btoa("123"); atob back is "123"
         assert page.eval("btoa(123)") == page.eval("btoa('123')")
@@ -172,7 +172,7 @@ def test_string_coercion():
 
 @on_only
 def test_repeated_load_reinstalls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("btoa('abc')") == "YWJj"
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
@@ -185,11 +185,11 @@ def test_repeated_load_reinstalls():
 
 @on_only
 def test_dispose_stale():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     assert page.eval("btoa('abc')") == "YWJj"
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("btoa('abc')")
 
 
@@ -201,7 +201,7 @@ def test_dispose_stale():
     ("YR==", "a"),
 ])
 def test_forgiving_base64_keeps_padding_and_whitespace_rules(encoded, expected):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("atob(" + json.dumps(encoded) + ")") == expected
 
 
@@ -210,8 +210,8 @@ def test_forgiving_base64_keeps_padding_and_whitespace_rules(encoded, expected):
     "=AAA", "YQ=", "YQ===", "_w==", "YQ==\u00a0",
 ])
 def test_invalid_padding_alphabet_and_non_ascii_whitespace_raise(encoded):
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("atob(" + json.dumps(encoded) + ")")
         assert info.value.name == "TypeError"
         assert page.eval("atob('YQ==')") == "a"
@@ -219,9 +219,9 @@ def test_invalid_padding_alphabet_and_non_ascii_whitespace_raise(encoded):
 
 @on_only
 def test_base64_coercion_errors_propagate_and_context_remains_usable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for function_name in ("atob", "btoa"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(function_name + "({toString() {"
                           " throw new RangeError('base64 coercion'); }})")
             assert info.value.name == "RangeError"

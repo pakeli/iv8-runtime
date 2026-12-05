@@ -11,9 +11,9 @@ change: the `resources` parameter.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://html-scripts.test/"
@@ -24,14 +24,14 @@ BASE = "https://html-scripts.test/"
 def test_resources_param_present_no_new_surface():
     # resources is just a Page.load parameter; no new top-level object/exception.
     import inspect
-    assert "resources" in inspect.signature(iv8.Page.load).parameters
+    assert "resources" in inspect.signature(liv8.Page.load).parameters
     for name in ("Resource", "ResourceMap", "Loader", "Browser"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 @on_only
 def test_bad_resources_type_raises_type_error_before_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE)
         with pytest.raises(TypeError):
             page.load(html="<html></html>", base_url=BASE, resources="not-a-mapping")
@@ -45,7 +45,7 @@ def test_bad_resources_type_raises_type_error_before_load():
 
 @on_only
 def test_single_inline_script_runs():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(
             html="<html><body><script>globalThis.k = 7;</script></body></html>",
             base_url=BASE,
@@ -62,7 +62,7 @@ def test_multiple_inline_scripts_run_in_document_order():
         "<script>o.push('b');</script>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.o.join(',')") == "a,b"
 
@@ -71,7 +71,7 @@ def test_multiple_inline_scripts_run_in_document_order():
 def test_inline_script_with_angle_brackets_not_misparsed():
     # Raw-text handling: '<' / '>' inside inline JS must not be parsed as tags.
     html = "<html><body><script>globalThis.n = (1 < 2) && (3 > 2) ? 5 : 0;</script></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.n") == 5
 
@@ -81,7 +81,7 @@ def test_inline_script_with_angle_brackets_not_misparsed():
 @on_only
 def test_script_src_resolved_from_resources():
     html = "<html><head><script src='app.js'></script></head></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={
             BASE + "app.js": "globalThis.fromExternal = 42;",
         })
@@ -96,7 +96,7 @@ def test_script_src_absolute_and_root_relative_resolution():
         "<script src='https://cdn.test/lib.js'></script>"
         "</head></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={
             BASE + "root.js": "globalThis.r = 1;",
             "https://cdn.test/lib.js": "globalThis.l = 2;",
@@ -117,7 +117,7 @@ def test_inline_and_external_interleaved_order():
         "<script src='e2.js'></script>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={
             BASE + "e1.js": "o.push('e1');",
             BASE + "e2.js": "o.push('e2');",
@@ -130,7 +130,7 @@ def test_inline_and_external_interleaved_order():
 @on_only
 def test_html_scripts_run_before_m31_scripts():
     html = "<html><body><script>globalThis.o = ['html'];</script></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE,
                   scripts=[{"name": "host", "code": "o.push('m31');"}])
         assert page.eval("globalThis.o.join(',')") == "html,m31"
@@ -141,8 +141,8 @@ def test_html_scripts_run_before_m31_scripts():
 @on_only
 def test_missing_script_src_resource_raises_jserror():
     html = "<html><head><script src='missing.js'></script></head></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as excinfo:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as excinfo:
             page.load(html=html, base_url=BASE, resources={})
         # resource_name points at the resolved absolute URL; not silently skipped.
         assert excinfo.value.resource_name == BASE + "missing.js"
@@ -157,8 +157,8 @@ def test_missing_resource_no_rollback_earlier_effects_persist():
         "<script src='missing.js'></script>"
         "</body></html>"
     )
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE, resources={})
         # No rollback: the earlier inline script's effect persists; page usable.
         assert page.eval("globalThis.ran") == 1
@@ -169,8 +169,8 @@ def test_missing_resource_no_rollback_earlier_effects_persist():
 @on_only
 def test_inline_script_error_raises_jserror():
     html = "<html><body><script>throw new Error('boom');</script></body></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.ready_state == "loading"
 
@@ -178,8 +178,8 @@ def test_inline_script_error_raises_jserror():
 @on_only
 def test_external_script_error_raises_jserror_with_url_resource_name():
     html = "<html><head><script src='bad.js'></script></head></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as excinfo:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as excinfo:
             page.load(html=html, base_url=BASE, resources={
                 BASE + "bad.js": "throw new Error('x');",
             })
@@ -198,7 +198,7 @@ def test_lifecycle_events_fire_after_html_scripts():
         "globalThis.beforeDispatch = seen.slice();"
         "</script></body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # During the script, no lifecycle event had fired yet...
         assert page.eval("globalThis.beforeDispatch.length") == 0
@@ -215,8 +215,8 @@ def test_failed_html_script_load_dispatches_no_lifecycle():
         "<script>throw new Error('boom');</script>"
         "</body></html>"
     )
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.n") == 0   # load event never fired
 
@@ -225,7 +225,7 @@ def test_failed_html_script_load_dispatches_no_lifecycle():
 
 @on_only
 def test_repeated_load_replaces_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(
             html="<html><body><script>globalThis.v = 'first';</script></body></html>",
             base_url=BASE,
@@ -244,7 +244,7 @@ def test_repeated_load_replaces_generation():
 
 @on_only
 def test_plain_load_without_scripts_still_works():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><p id='p'>x</p></body></html>", base_url=BASE)
         assert page.ready_state == "complete"
         assert page.eval("document.getElementById('p').tagName") == "P"

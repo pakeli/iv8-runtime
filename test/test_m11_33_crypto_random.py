@@ -6,9 +6,9 @@ import re
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-33.test/"
@@ -25,14 +25,14 @@ def _load(page):
 
 def test_no_new_python_surface():
     for name in ("crypto", "Crypto", "SubtleCrypto", "CryptoKey"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("crypto", "getRandomValues", "randomUUID"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_surface_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof crypto") == "object"
         assert page.eval("typeof crypto.getRandomValues") == "function"
@@ -47,7 +47,7 @@ def test_surface_shape():
 
 @on_only
 def test_native_crypto_methods_are_mutable_and_global_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         reference = json.loads((FIXTURES / "crypto-secure.json").read_text())["result"]
         for member in ("getRandomValues", "randomUUID"):
@@ -94,7 +94,7 @@ def test_native_crypto_methods_are_mutable_and_global_is_read_only():
 ])
 def test_crypto_random_uuid_and_subtle_follow_secure_context_reference(base_url, fixture_name):
     reference = json.loads((FIXTURES / fixture_name).read_text())["result"]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", base_url)
         observed = page.eval("""({
             subtlePresent: 'subtle' in crypto,
@@ -118,7 +118,7 @@ def test_crypto_random_uuid_and_subtle_follow_secure_context_reference(base_url,
 
 @on_only
 def test_get_random_values_fills_and_returns_the_same_view():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         result = page.eval(
             """
@@ -137,7 +137,7 @@ def test_get_random_values_fills_and_returns_the_same_view():
 
 @on_only
 def test_get_random_values_accepts_integer_typed_arrays():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -156,7 +156,7 @@ def test_get_random_values_accepts_integer_typed_arrays():
 
 @on_only
 def test_get_random_values_respects_the_view_byte_range():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -171,20 +171,20 @@ def test_get_random_values_respects_the_view_byte_range():
 
 @on_only
 def test_zero_length_view_is_unchanged():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("const z = new Uint8Array(0); crypto.getRandomValues(z) === z") is True
 
 
 @on_only
 def test_quota_is_65536_bytes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "const big = new Uint8Array(65536); "
             "crypto.getRandomValues(big) === big"
         ) is True
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("crypto.getRandomValues(new Uint8Array(65537))")
         reference = json.loads((FIXTURES / "digest_edges-secure.json").read_text())["result"]
         expected = reference["random"]["quota"]["error"]
@@ -194,7 +194,7 @@ def test_quota_is_65536_bytes():
 
 @on_only
 def test_non_integer_views_are_rejected():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         bad = (
             ("new ArrayBuffer(8)", "TypeError"),
@@ -207,17 +207,17 @@ def test_non_integer_views_are_rejected():
             ("undefined", "TypeError"),
         )
         for expression, exception_name in bad:
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(f"crypto.getRandomValues({expression})")
             assert info.value.name == exception_name, expression
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("crypto.getRandomValues()")
         assert info.value.name == "TypeError"
 
 
 @on_only
 def test_two_fills_differ():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -236,7 +236,7 @@ def test_two_fills_differ():
 
 @on_only
 def test_random_uuid_format_and_uniqueness():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         values = page.eval(
             "Array.from({length: 8}, () => crypto.randomUUID())", to_py=True
@@ -252,7 +252,7 @@ def test_random_uuid_format_and_uniqueness():
 
 @on_only
 def test_watch_apis_records_crypto_calls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_apis(["crypto.getRandomValues", "crypto.randomUUID"])
         page.eval("crypto.getRandomValues(new Uint8Array(4)); crypto.randomUUID();")
@@ -264,7 +264,7 @@ def test_watch_apis_records_crypto_calls():
 
 @on_only
 def test_crypto_is_present_after_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "typeof crypto.getRandomValues === 'function' && "

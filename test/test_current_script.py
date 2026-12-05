@@ -10,9 +10,9 @@ load). No new Python API, no new document/element/Page surface.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://current-script.test/"
@@ -23,22 +23,22 @@ BASE = "https://current-script.test/"
 def test_no_new_python_surface():
     # currentScript is JS-only: no Python document/element/Page mirror.
     for name in ("Document", "Element", "Node", "currentScript"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("current_script", "currentScript", "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- default / non-script contexts are null -------------------------------------
 
 @on_only
 def test_fresh_page_current_script_is_null():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("document.currentScript") is None
 
 
 @on_only
 def test_page_eval_current_script_is_null():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><p>x</p></body></html>", base_url=BASE)
         # A direct page.eval is not a document <script> -> null.
         assert page.eval("document.currentScript") is None
@@ -52,7 +52,7 @@ def test_inline_script_sees_itself():
             "globalThis.tag = document.currentScript.tagName;"
             "globalThis.wasSet = (document.currentScript !== null);"
             "</script></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.wasSet") is True
         assert page.eval("globalThis.tag") == "SCRIPT"
@@ -63,7 +63,7 @@ def test_inline_script_id_visible():
     html = ("<html><body>"
             "<script id='a'>globalThis.who = document.currentScript.id;</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.who") == "a"
 
@@ -73,7 +73,7 @@ def test_inline_script_id_visible():
 @on_only
 def test_external_script_sees_itself():
     html = "<html><head><script id='ext' src='app.js'></script></head></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={
             BASE + "app.js": (
                 "globalThis.tag = document.currentScript.tagName;"
@@ -95,7 +95,7 @@ def test_multiple_scripts_each_see_their_own_by_id():
         "<script id='s3'>seen.push(document.currentScript.id);</script>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.seen.join(',')") == "s1,s2,s3"
 
@@ -104,7 +104,7 @@ def test_multiple_scripts_each_see_their_own_by_id():
 
 @on_only
 def test_m31_scripts_current_script_is_null():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE, scripts=[
             {"name": "host", "code": "globalThis.cs = document.currentScript;"},
         ])
@@ -124,7 +124,7 @@ def test_lifecycle_handler_current_script_is_null():
         " () => rec.push(document.currentScript === null));"
         "</script></body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.rec.join(',')") == "true,true"
 
@@ -140,8 +140,8 @@ def test_failing_script_observes_itself_before_throw():
         "throw new Error('x');"
         "</script></body></html>"
     )
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         # The script saw its own currentScript before throwing...
         assert page.eval("globalThis.who") == "boom"
@@ -156,7 +156,7 @@ def test_repeated_load_no_stale_current_script():
     html = ("<html><body><script id='x'>"
             "globalThis.who = document.currentScript.id;"
             "</script></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.who") == "x"
         assert page.eval("document.currentScript") is None

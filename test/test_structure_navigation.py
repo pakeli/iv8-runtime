@@ -12,9 +12,9 @@ previous|nextSibling as element-only aliases.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://struct.test/"
@@ -24,10 +24,10 @@ BASE = "https://struct.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "Node"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("parentElement", "firstElementChild", "lastElementChild",
                  "childElementCount"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- the four properties exist on an element ------------------------------------
@@ -35,7 +35,7 @@ def test_no_new_python_surface():
 @on_only
 def test_properties_present():
     html = "<html><body><div id='d'><span id='c'></span></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         for prop in ("parentElement", "firstElementChild", "lastElementChild",
@@ -47,7 +47,7 @@ def test_properties_present():
 
 @on_only
 def test_detached_element_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -67,7 +67,7 @@ def test_detached_element_state():
 @on_only
 def test_attached_parent_element():
     html = "<html><body><div id='root'><span id='a'></span></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -87,7 +87,7 @@ def test_attached_parent_element():
 @on_only
 def test_append_updates_children():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -114,7 +114,7 @@ def test_remove_updates_children():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -137,7 +137,7 @@ def test_reorder_matches_siblings():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span><span id='c'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -162,7 +162,7 @@ def test_reorder_matches_siblings():
 
 @on_only
 def test_detached_subtree_navigation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -185,7 +185,7 @@ def test_detached_subtree_navigation():
 @on_only
 def test_script_child_but_inert():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -212,7 +212,7 @@ def test_consistency_with_existing_surface():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -236,25 +236,25 @@ def test_consistency_with_existing_surface():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('d')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('d')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()
 
 
@@ -264,7 +264,7 @@ def test_stale_after_dispose():
 def test_node_navigation_aliases_present():
     html = ("<html><body><div id='d'><span id='a'></span>"
             "<span id='b'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"{el}.firstChild.id") == "a"

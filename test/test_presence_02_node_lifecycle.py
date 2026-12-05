@@ -2,14 +2,14 @@
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 
 
 def test_clone_and_import_equality_includes_element_and_attribute_namespaces():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""(() => {
             const source = document.createElementNS('urn:element', 'item');
             source.setAttributeNS('urn:attribute', 'a:flag', 'original');
@@ -29,7 +29,7 @@ def test_clone_and_import_equality_includes_element_and_attribute_namespaces():
 
 
 def test_repeated_adoption_preserves_observer_records_handlers_and_cached_views():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://node-lifecycle.test/")
         page.eval("""
             const parser = new DOMParser();

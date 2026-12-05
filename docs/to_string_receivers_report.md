@@ -1,5 +1,9 @@
 # toString receiver logging repair
 
+Current installation update (`2026-11-29`): only debug installs the two monitoring
+Proxies; prod preserves V8's original functions. Current evidence is in
+`docs/debug_only_to_string.md`; the results below describe the earlier source.
+
 Date: `2026-11-17`. **Implemented and locally accepted; full release verification pending.**
 Boundary: [to_string_monitoring.md](to_string_monitoring.md), receiver update.
 

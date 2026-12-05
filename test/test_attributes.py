@@ -10,9 +10,9 @@ stay consistent. JS-side only; no new Python surface.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://attrs.test/"
@@ -22,10 +22,10 @@ BASE = "https://attrs.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "Node", "NamedNodeMap"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("get_attribute", "getAttribute", "attributes", "dataset",
                  "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- reading general attributes --------------------------------------------------
@@ -35,7 +35,7 @@ def test_reads_general_attributes():
     html = ("<html><body>"
             "<div id='d' data-x='42' title='hi' role='main'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"{el}.getAttribute('data-x')") == "42"
@@ -48,7 +48,7 @@ def test_reads_general_attributes():
 @on_only
 def test_attribute_name_is_case_insensitive():
     html = "<html><body><div id='d' data-x='v'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"{el}.getAttribute('DATA-X')") == "v"
@@ -59,7 +59,7 @@ def test_attribute_name_is_case_insensitive():
 @on_only
 def test_missing_attribute_null_and_false():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"{el}.getAttribute('data-x') === null") is True
@@ -70,7 +70,7 @@ def test_missing_attribute_null_and_false():
 def test_valueless_boolean_attribute_reads_empty_string():
     # A valueless attribute (e.g. `hidden`) is present with value "".
     html = "<html><body><div id='d' hidden></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"{el}.getAttribute('hidden')") == ""
@@ -80,7 +80,7 @@ def test_valueless_boolean_attribute_reads_empty_string():
 @on_only
 def test_duplicate_attribute_last_wins():
     html = "<html><body><div id='d' data-x='first' data-x='last'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementById('d').getAttribute('data-x')") == "last"
 
@@ -90,7 +90,7 @@ def test_duplicate_attribute_last_wins():
 @on_only
 def test_get_attribute_id_matches_dot_id():
     html = "<html><body><div id='main'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('main')"
         assert page.eval(f"{el}.getAttribute('id')") == page.eval(f"{el}.id") == "main"
@@ -99,7 +99,7 @@ def test_get_attribute_id_matches_dot_id():
 @on_only
 def test_get_attribute_class_matches_class_name():
     html = "<html><body><div id='d' class='box wide'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         assert page.eval(f"{el}.getAttribute('class')") == "box wide"
@@ -111,7 +111,7 @@ def test_get_attribute_class_matches_class_name():
 @on_only
 def test_set_attribute_id_syncs_read_side():
     html = "<html><body><div id='old'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # Note: getElementById hands out a fresh wrapper per call (wrapper identity
         # is not guaranteed), so verify the id sync via the queries themselves, not
@@ -130,7 +130,7 @@ def test_set_attribute_id_syncs_read_side():
 @on_only
 def test_set_attribute_class_syncs_read_side():
     html = "<html><body><div id='d' class='a'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -144,7 +144,7 @@ def test_set_attribute_class_syncs_read_side():
 @on_only
 def test_set_attribute_non_id_class_now_writable():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # M4-A-4: a non-id/class attribute is now written (was ignored in M2-8).
         assert page.eval(
@@ -165,7 +165,7 @@ def test_inline_current_script_reads_data_attr():
             "globalThis.dx = document.currentScript.getAttribute('data-x');"
             "globalThis.hi = document.currentScript.getAttribute('id');"
             "</script></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.dx") == "1"
         assert page.eval("globalThis.hi") == "a"
@@ -178,7 +178,7 @@ def test_external_current_script_reads_raw_src_not_resolved_url():
     html = ("<html><head>"
             "<script src='app.js' type='text/javascript'></script>"
             "</head></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={
             BASE + "app.js": (
                 "globalThis.rawSrc = document.currentScript.getAttribute('src');"
@@ -194,7 +194,7 @@ def test_external_current_script_reads_raw_src_not_resolved_url():
 
 @on_only
 def test_m31_scripts_current_script_still_null():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE, scripts=[
             {"name": "host", "code": "globalThis.cs = document.currentScript;"},
         ])
@@ -204,7 +204,7 @@ def test_m31_scripts_current_script_still_null():
 @on_only
 def test_no_attribute_surface_leak_in_page_eval():
     html = "<html><body><div id='d' data-x='v'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # PRES-02 adds live attribute/dataset views to the existing setters.
         el = "document.getElementById('d')"

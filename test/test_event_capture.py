@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://capture.test/"
@@ -21,14 +21,14 @@ def _setup(page):
 
 def test_no_new_python_surface():
     for name in ("EventTarget", "EventListener", "capture"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("addEventListener", "removeEventListener", "dispatchEvent"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_phase_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -55,7 +55,7 @@ def test_phase_order():
 
 @on_only
 def test_capture_runs_for_non_bubbling_event():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -81,7 +81,7 @@ def test_capture_runs_for_non_bubbling_event():
 
 @on_only
 def test_detached_subtree_captures_and_bubbles_internally():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -108,7 +108,7 @@ def test_detached_subtree_captures_and_bubbles_internally():
 
 @on_only
 def test_stop_propagation_in_capture():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -129,7 +129,7 @@ def test_stop_propagation_in_capture():
 
 @on_only
 def test_stop_immediate_propagation_in_capture():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -149,7 +149,7 @@ def test_stop_immediate_propagation_in_capture():
 
 @on_only
 def test_stop_propagation_at_target_keeps_target_listeners():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -173,7 +173,7 @@ def test_stop_propagation_at_target_keeps_target_listeners():
 
 @on_only
 def test_once():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -203,7 +203,7 @@ def test_once():
 
 @on_only
 def test_remove_listener_matches_capture_flag():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -221,7 +221,7 @@ def test_remove_listener_matches_capture_flag():
 
 @on_only
 def test_same_callback_with_different_capture_flags():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -238,7 +238,7 @@ def test_same_callback_with_different_capture_flags():
 
 @on_only
 def test_passive_suppresses_prevent_default():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -264,7 +264,7 @@ def test_passive_suppresses_prevent_default():
 
 @on_only
 def test_window_dispatch_is_at_target_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -284,7 +284,7 @@ def test_window_dispatch_is_at_target_only():
 
 @on_only
 def test_document_dispatch_phases():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -309,7 +309,7 @@ def test_document_dispatch_phases():
 
 @on_only
 def test_boolean_capture_option():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -328,7 +328,7 @@ def test_boolean_capture_option():
 
 @on_only
 def test_filereader_native_event_is_at_target():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.log = [];

@@ -1,0 +1,1405 @@
+{
+  "browser": "Google Chrome 158.0.8127.88",
+  "captured_at_utc": "2026-11-29T02:51:28.694652+00:00",
+  "probe_sha256": "24725bda3c7186a58678b9b2597ca82b4756b0fa3a7e182884796c62cca79a64",
+  "html_sha256": "ff94e9dffb64939af5b35aee9bc127763b381dfada1df2b2e408179d86b786a5",
+  "execution": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "profile": "fresh temporary headless profile",
+    "profile_path": "<temporary-profile>",
+    "preferences": {
+      "plugins": {
+        "always_open_pdf_externally": true
+      }
+    },
+    "origin": "data: (opaque origin)",
+    "network": "inline data: document; background networking and external DNS disabled; no XHR or business traffic",
+    "arguments": [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-domain-reliability",
+      "--disable-sync",
+      "--disable-extensions",
+      "--no-pings",
+      "--metrics-recording-only",
+      "--disable-crash-reporter",
+      "--safebrowsing-disable-auto-update",
+      "--disable-features=MediaRouter,OptimizationHints",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--no-proxy-server",
+      "--lang=en-US",
+      "--user-data-dir=<temporary-profile>",
+      "--dump-dom",
+      "data:text/html;charset=utf-8,<inline-probe>"
+    ],
+    "transport": "local Chrome CLI --dump-dom",
+    "timeout_seconds": 40
+  },
+  "result": {
+    "conditions": {
+      "pdfViewerEnabled": false
+    },
+    "interfaces": {
+      "Plugin": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "Plugin",
+            "length": 0,
+            "source": "function Plugin() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "Plugin",
+          "length": 0,
+          "source": "function Plugin() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "Plugin"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "name": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get name",
+              "length": 0,
+              "source": "function get name() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "filename": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get filename",
+              "length": 0,
+              "source": "function get filename() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "description": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get description",
+              "length": 0,
+              "source": "function get description() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "length": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get length",
+              "length": 0,
+              "source": "function get length() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "item": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "item",
+              "length": 1,
+              "source": "function item() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "namedItem": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "namedItem",
+              "length": 1,
+              "source": "function namedItem() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "Plugin",
+              "length": 0,
+              "source": "function Plugin() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "Plugin"
+          },
+          "Symbol(Symbol.iterator)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "values",
+              "length": 0,
+              "source": "function values() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          }
+        },
+        "prototypeKeys": [
+          "name",
+          "filename",
+          "description",
+          "length",
+          "item",
+          "namedItem",
+          "constructor",
+          "Symbol(Symbol.toStringTag)",
+          "Symbol(Symbol.iterator)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'Plugin': Illegal constructor"
+        }
+      },
+      "PluginArray": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "PluginArray",
+            "length": 0,
+            "source": "function PluginArray() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "PluginArray",
+          "length": 0,
+          "source": "function PluginArray() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "PluginArray"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object PluginArray]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "length": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get length",
+              "length": 0,
+              "source": "function get length() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "item": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "item",
+              "length": 1,
+              "source": "function item() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "namedItem": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "namedItem",
+              "length": 1,
+              "source": "function namedItem() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "refresh": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "refresh",
+              "length": 0,
+              "source": "function refresh() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "PluginArray",
+              "length": 0,
+              "source": "function PluginArray() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "PluginArray"
+          },
+          "Symbol(Symbol.iterator)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "values",
+              "length": 0,
+              "source": "function values() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          }
+        },
+        "prototypeKeys": [
+          "length",
+          "item",
+          "namedItem",
+          "refresh",
+          "constructor",
+          "Symbol(Symbol.toStringTag)",
+          "Symbol(Symbol.iterator)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'PluginArray': Illegal constructor"
+        }
+      },
+      "MimeTypeArray": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "MimeTypeArray",
+            "length": 0,
+            "source": "function MimeTypeArray() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "MimeTypeArray",
+          "length": 0,
+          "source": "function MimeTypeArray() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeTypeArray"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeTypeArray]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "length": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get length",
+              "length": 0,
+              "source": "function get length() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "item": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "item",
+              "length": 1,
+              "source": "function item() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "namedItem": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "namedItem",
+              "length": 1,
+              "source": "function namedItem() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "MimeTypeArray",
+              "length": 0,
+              "source": "function MimeTypeArray() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeTypeArray"
+          },
+          "Symbol(Symbol.iterator)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "values",
+              "length": 0,
+              "source": "function values() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          }
+        },
+        "prototypeKeys": [
+          "length",
+          "item",
+          "namedItem",
+          "constructor",
+          "Symbol(Symbol.toStringTag)",
+          "Symbol(Symbol.iterator)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'MimeTypeArray': Illegal constructor"
+        }
+      },
+      "MimeType": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "MimeType",
+            "length": 0,
+            "source": "function MimeType() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "MimeType",
+          "length": 0,
+          "source": "function MimeType() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeType"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "type": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get type",
+              "length": 0,
+              "source": "function get type() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "suffixes": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get suffixes",
+              "length": 0,
+              "source": "function get suffixes() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "description": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get description",
+              "length": 0,
+              "source": "function get description() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "enabledPlugin": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get enabledPlugin",
+              "length": 0,
+              "source": "function get enabledPlugin() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "MimeType",
+              "length": 0,
+              "source": "function MimeType() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeType"
+          }
+        },
+        "prototypeKeys": [
+          "type",
+          "suffixes",
+          "description",
+          "enabledPlugin",
+          "constructor",
+          "Symbol(Symbol.toStringTag)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'MimeType': Illegal constructor"
+        }
+      }
+    },
+    "collections": {
+      "PluginArray": {
+        "tag": "[object PluginArray]",
+        "prototypeIdentity": true,
+        "isArray": false,
+        "extensible": true,
+        "frozen": false,
+        "ownKeys": [],
+        "keys": [],
+        "ownSurface": {},
+        "entries": [],
+        "sameObject": true
+      },
+      "MimeTypeArray": {
+        "tag": "[object MimeTypeArray]",
+        "prototypeIdentity": true,
+        "isArray": false,
+        "extensible": true,
+        "frozen": false,
+        "ownKeys": [],
+        "keys": [],
+        "ownSurface": {},
+        "entries": [],
+        "sameObject": true
+      }
+    },
+    "lookups": {
+      "PluginArray": {
+        "index0": "<undefined>",
+        "index1": "<undefined>",
+        "index999": "<undefined>",
+        "knownName": "<undefined>",
+        "unknownName": "<undefined>",
+        "hasZero": false,
+        "has999": false,
+        "hasName": false,
+        "hasUnknown": false,
+        "itemMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'item' on 'PluginArray': 1 argument required, but only 0 present."
+        },
+        "namedMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'namedItem' on 'PluginArray': 1 argument required, but only 0 present."
+        },
+        "item999": {
+          "returned": null
+        },
+        "namedUnknown": {
+          "returned": null
+        },
+        "iteratorIdentity": true
+      },
+      "MimeTypeArray": {
+        "index0": "<undefined>",
+        "index1": "<undefined>",
+        "index999": "<undefined>",
+        "knownName": "<undefined>",
+        "unknownName": "<undefined>",
+        "hasZero": false,
+        "has999": false,
+        "hasName": false,
+        "hasUnknown": false,
+        "itemMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'item' on 'MimeTypeArray': 1 argument required, but only 0 present."
+        },
+        "namedMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'namedItem' on 'MimeTypeArray': 1 argument required, but only 0 present."
+        },
+        "item999": {
+          "returned": null
+        },
+        "namedUnknown": {
+          "returned": null
+        },
+        "iteratorIdentity": true
+      }
+    },
+    "conversions": {
+      "PluginArray": {
+        "item": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "one": {
+            "returned": null
+          },
+          "negative": {
+            "returned": null
+          },
+          "fraction": {
+            "returned": null
+          },
+          "wrap": {
+            "returned": null
+          },
+          "nan": {
+            "returned": null
+          },
+          "infinity": {
+            "returned": null
+          },
+          "string": {
+            "returned": null
+          },
+          "true": {
+            "returned": null
+          },
+          "bigint": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'PluginArray': Cannot convert a BigInt value to a number"
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'PluginArray': Cannot convert a Symbol value to a number"
+          }
+        },
+        "namedItem": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "known": {
+            "returned": null
+          },
+          "upper": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "bigint": {
+            "returned": null
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'namedItem' on 'PluginArray': Cannot convert a Symbol value to a string"
+          }
+        },
+        "itemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        },
+        "namedItemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        }
+      },
+      "MimeTypeArray": {
+        "item": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "one": {
+            "returned": null
+          },
+          "negative": {
+            "returned": null
+          },
+          "fraction": {
+            "returned": null
+          },
+          "wrap": {
+            "returned": null
+          },
+          "nan": {
+            "returned": null
+          },
+          "infinity": {
+            "returned": null
+          },
+          "string": {
+            "returned": null
+          },
+          "true": {
+            "returned": null
+          },
+          "bigint": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'MimeTypeArray': Cannot convert a BigInt value to a number"
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'MimeTypeArray': Cannot convert a Symbol value to a number"
+          }
+        },
+        "namedItem": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "known": {
+            "returned": null
+          },
+          "upper": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "bigint": {
+            "returned": null
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'namedItem' on 'MimeTypeArray': Cannot convert a Symbol value to a string"
+          }
+        },
+        "itemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        },
+        "namedItemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        }
+      }
+    },
+    "invalid_receivers": {
+      "PluginArray": {
+        "length": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "item": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "namedItem": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "refresh": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "MimeTypeArray": {
+        "length": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "item": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "namedItem": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      }
+    },
+    "identities": {
+      "pluginsStable": true,
+      "mimesStable": true
+    },
+    "prototype_shadow": {
+      "PluginArray": {
+        "value": "prototype shadow",
+        "hasOwn": false,
+        "descriptor": "<undefined>",
+        "ownKeys": [],
+        "objectKeys": [],
+        "namedItem": null,
+        "defineOwn": true,
+        "ownValue": "own shadow",
+        "ownProperty": true,
+        "restored": "<undefined>"
+      },
+      "MimeTypeArray": {
+        "value": "prototype shadow",
+        "hasOwn": false,
+        "descriptor": "<undefined>",
+        "ownKeys": [],
+        "objectKeys": [],
+        "namedItem": null,
+        "defineOwn": true,
+        "ownValue": "own shadow",
+        "ownProperty": true,
+        "restored": "<undefined>"
+      }
+    },
+    "refresh": {
+      "omitted": {
+        "returned": "<undefined>"
+      },
+      "false": {
+        "returned": "<undefined>"
+      },
+      "undefined": {
+        "returned": "<undefined>"
+      },
+      "null": {
+        "returned": "<undefined>"
+      },
+      "zero": {
+        "returned": "<undefined>"
+      },
+      "empty": {
+        "returned": "<undefined>"
+      }
+    },
+    "mutations": {
+      "PluginArray": {
+        "0": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "999": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "PDF Viewer": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "custom": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "length": {
+          "before": null,
+          "set": {
+            "returned": false
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "reflectPrevent": {
+          "returned": false
+        },
+        "objectPrevent": {
+          "name": "TypeError",
+          "message": "Cannot prevent extensions"
+        },
+        "seal": {
+          "name": "TypeError",
+          "message": "Cannot seal"
+        },
+        "freeze": {
+          "name": "TypeError",
+          "message": "Cannot freeze"
+        },
+        "extensible": true,
+        "frozen": false
+      },
+      "MimeTypeArray": {
+        "0": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "999": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "application/pdf": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "custom": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "length": {
+          "before": null,
+          "set": {
+            "returned": false
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "reflectPrevent": {
+          "returned": false
+        },
+        "objectPrevent": {
+          "name": "TypeError",
+          "message": "Cannot prevent extensions"
+        },
+        "seal": {
+          "name": "TypeError",
+          "message": "Cannot seal"
+        },
+        "freeze": {
+          "name": "TypeError",
+          "message": "Cannot freeze"
+        },
+        "extensible": true,
+        "frozen": false
+      }
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "browser": "Google Chrome 158.0.8127.88",
+  "captured_at_utc": "2026-11-29T02:56:33.582157+00:00",
+  "probe_sha256": "626b0732117d42942419a0cd1a3fc12388a3f1a9f50377dc5231eff7f8cdae95",
+  "execution": {
+    "profile": "fresh temporary headless profile per PDF mode",
+    "origin": "about:blank",
+    "transport": "private Chrome CDP pipe; single Runtime.evaluate call outside load handlers",
+    "network": "background networking disabled, external DNS blocked; no business requests",
+    "note": "Truthy refresh schedules browser reload. No repeated DOMContentLoaded callback is installed."
+  },
+  "probe": "JSON.stringify((()=>{\n  let effects=0;\n  const poison=new Proxy({},{get(){effects++;throw Error('coercion');}});\n  const result={};\n  for(const [name,value] of [['true',true],['one',1],['object',poison],['symbol',Symbol('x')]]) {\n    try{result[name]={isUndefined:navigator.plugins.refresh(value)===undefined};}\n    catch(error){result[name]={error:error.name,message:error.message};}\n  }\n  result.effects=effects;return result;\n})())",
+  "profiles": {
+    "enabled": {
+      "preferences": {
+        "plugins": {
+          "always_open_pdf_externally": false
+        }
+      },
+      "result": {
+        "true": {
+          "isUndefined": true
+        },
+        "one": {
+          "isUndefined": true
+        },
+        "object": {
+          "isUndefined": true
+        },
+        "symbol": {
+          "isUndefined": true
+        },
+        "effects": 0
+      },
+      "scheduled_reasons": [
+        "reload",
+        "reload",
+        "reload",
+        "reload"
+      ],
+      "requested_reasons": [
+        "reload",
+        "reload",
+        "reload",
+        "reload"
+      ],
+      "arguments": [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "--headless=new",
+        "--disable-gpu",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-domain-reliability",
+        "--disable-sync",
+        "--disable-extensions",
+        "--no-pings",
+        "--metrics-recording-only",
+        "--disable-crash-reporter",
+        "--safebrowsing-disable-auto-update",
+        "--disable-features=MediaRouter,OptimizationHints",
+        "--host-resolver-rules=MAP bom-fixture.invalid 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+        "--no-proxy-server",
+        "--lang=en-US",
+        "--user-data-dir=<temporary-profile>",
+        "--remote-debugging-pipe"
+      ]
+    },
+    "disabled": {
+      "preferences": {
+        "plugins": {
+          "always_open_pdf_externally": true
+        }
+      },
+      "result": {
+        "true": {
+          "isUndefined": true
+        },
+        "one": {
+          "isUndefined": true
+        },
+        "object": {
+          "isUndefined": true
+        },
+        "symbol": {
+          "isUndefined": true
+        },
+        "effects": 0
+      },
+      "scheduled_reasons": [
+        "reload",
+        "reload",
+        "reload",
+        "reload"
+      ],
+      "requested_reasons": [
+        "reload",
+        "reload",
+        "reload",
+        "reload"
+      ],
+      "arguments": [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "--headless=new",
+        "--disable-gpu",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-background-networking",
+        "--disable-component-update",
+        "--disable-domain-reliability",
+        "--disable-sync",
+        "--disable-extensions",
+        "--no-pings",
+        "--metrics-recording-only",
+        "--disable-crash-reporter",
+        "--safebrowsing-disable-auto-update",
+        "--disable-features=MediaRouter,OptimizationHints",
+        "--host-resolver-rules=MAP bom-fixture.invalid 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+        "--no-proxy-server",
+        "--lang=en-US",
+        "--user-data-dir=<temporary-profile>",
+        "--remote-debugging-pipe"
+      ]
+    }
+  }
+}

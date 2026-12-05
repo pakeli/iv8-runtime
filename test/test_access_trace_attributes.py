@@ -4,10 +4,10 @@ from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 
 HTML = """<html><body>
 <main id="first" data-seed="one" title="first"></main>
@@ -30,7 +30,7 @@ def _bind_containers(page):
 
 @pytest.fixture
 def attribute_page():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         _bind_containers(page)
         yield page

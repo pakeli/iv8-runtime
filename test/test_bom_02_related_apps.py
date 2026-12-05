@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build")
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build")
 BASE = "https://bom-related-apps.test/page/"
 HTML = "<html><head></head><body></body></html>"
 FIXTURES = Path(__file__).parent / "fixtures" / "bom_02"
@@ -63,7 +63,7 @@ def related_then_reference():
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -96,7 +96,7 @@ def test_related_method_native_shape_is_installed_before_navigator_access(page, 
 ])
 def test_method_exposure_uses_native_secure_generation_profile(url, secure, browser_reference, insecure_reference):
     reference = browser_reference if secure else insecure_reference
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, url)
         assert value.eval("isSecureContext") is secure
         assert evaluate(value, SHAPE_HELPERS + "return nativeShape();") == reference["shape"][METHOD]
@@ -118,7 +118,7 @@ def test_secure_insecure_reload_and_page_isolation_have_fresh_exposure(page):
         !Object.hasOwn(Navigator.prototype,'getInstalledRelatedApps')""")
     page.load(HTML, BASE)
     assert page.eval("typeof Navigator.prototype.getInstalledRelatedApps==='function'")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, "http://other-insecure.test/")
         assert other.eval("!('getInstalledRelatedApps' in navigator)")
         assert page.eval("typeof navigator.getInstalledRelatedApps==='function'")
@@ -356,7 +356,7 @@ def test_native_method_remains_writable_and_deletable_without_reinstallation(pag
 
 
 def test_debug_outputs_completed_call_and_prod_stays_quiet(capsys):
-    with iv8.Page(mode="debug") as value:
+    with liv8.Page(mode="debug") as value:
         value.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         value.eval("navigator.getInstalledRelatedApps()")
@@ -364,7 +364,7 @@ def test_debug_outputs_completed_call_and_prod_stays_quiet(capsys):
         assert output.count("CALL navigator.getInstalledRelatedApps() -> <Object>") == 1
         assert value.tick()
         assert capsys.readouterr().out == ""
-    with iv8.Page(mode="prod") as value:
+    with liv8.Page(mode="prod") as value:
         value.load(HTML, BASE)
         value.eval("navigator.getInstalledRelatedApps()")
         assert value.tick()

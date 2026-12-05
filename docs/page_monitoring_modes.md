@@ -21,6 +21,10 @@ page.load(html, base_url, scripts=None, resources=None)
   Readable trace lines are automatically printed to standard output after
   `load`, `eval`, and each manual event-loop pump. No manual start/read is needed.
 - Constructor `mode="prod"` (the default) leaves access logging disabled.
+  It preserves V8's original Function.prototype.toString and
+  Object.prototype.toString functions without monitoring Proxies. Debug installs
+  those observers before user code and after each reload; Inspector can identify
+  them as Proxies in debug. See `debug_only_to_string.md`.
   It does not enable or disable separately configured watch channels, Inspector,
   console output, or asynchronous-error capture.
 - Only `"debug"` and `"prod"` are accepted. Other types, including `None`, raise
@@ -38,6 +42,11 @@ configuration. Debug keeps a fixed `sys.maxsize` per-call ceiling and drains
 between calls. Events are buffered while native
 JavaScript is running; printing does not call Python from JavaScript or start a
 background thread. Very long individual calls can use substantial memory.
+
+Output shows API activity and current iv8 results: absent property reads print
+`undefined`, native method references print `<Function>`, and calls print their
+captured values or real exceptions. No missing-API classification is added; see
+`mode_output_values.md`.
 
 Failed user scripts still emit their recorded accesses and propagate their
 original exceptions. A per-Page guard spans execution, reload and automatic

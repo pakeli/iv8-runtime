@@ -23,6 +23,10 @@ remain those of `page_monitoring_modes.md`.
 
 The subsequent display enhancement uses trusted native interface names instead
 of generic HostObject markers where available; see `mode_host_type_labels.md`.
+The latest user direction keeps logs to executed API activity and iv8 values:
+absent property reads print `undefined`, and known method references print
+`<Function>`. Missing-API diagnosis/classification is not planned; see
+`mode_output_values.md`.
 
 The following public Page methods are removed, without aliases or deprecation
 wrappers: `start_access_trace`, `stop_access_trace`, `read_access_trace`, and

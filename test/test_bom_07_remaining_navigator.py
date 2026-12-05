@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build"
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build"
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bom_07"
@@ -86,7 +86,7 @@ def opaque_reference():
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, SECURE_BASE)
         yield value
 
@@ -126,7 +126,7 @@ def test_bom07_shapes_globals_and_interfaces_match_chrome(
         (INSECURE_BASE, False, insecure_reference),
         ("about:blank", False, opaque_reference),
     ):
-        with iv8.Page() as current:
+        with liv8.Page() as current:
             current.load(HTML, url)
             assert current.eval("isSecureContext") is expected_secure
             actual = evaluate(
@@ -466,13 +466,13 @@ def test_dom_rect_media_devices_sw_storage_buckets_and_ink_semantics(
 
 
 def test_promise_returning_bom07_methods_reject_on_bad_receiver_and_cpu_tier_is_deterministic():
-    with iv8.Page(environment={"hardwareConcurrency": 2}) as low_page:
+    with liv8.Page(environment={"hardwareConcurrency": 2}) as low_page:
         low_page.load(HTML, SECURE_BASE)
         assert low_page.eval("navigator.cpuPerformance") == 1
-    with iv8.Page(environment={"hardwareConcurrency": 4}) as mid_page:
+    with liv8.Page(environment={"hardwareConcurrency": 4}) as mid_page:
         mid_page.load(HTML, SECURE_BASE)
         assert mid_page.eval("navigator.cpuPerformance") == 2
-    with iv8.Page(environment={"hardwareConcurrency": 8}) as high_page:
+    with liv8.Page(environment={"hardwareConcurrency": 8}) as high_page:
         high_page.load(HTML, SECURE_BASE)
         assert high_page.eval("navigator.cpuPerformance") == 4
         high_page.eval(

@@ -6,9 +6,9 @@ microtask checkpoint. There is no new Python API and no new pump.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://mutation.test/"
@@ -69,19 +69,19 @@ def _record_count(page):
 
 def test_no_new_python_surface():
     for name in ("MutationObserver", "MutationRecord"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("observe", "disconnect", "takeRecords"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
     for pump in ("run_timers", "run_jobs", "run_animation_frame",
                  "run_idle_callbacks"):
-        assert callable(getattr(iv8.Page, pump))
+        assert callable(getattr(liv8.Page, pump))
 
 
 # --- global / constructor -----------------------------------------------------
 
 @on_only
 def test_global_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof MutationObserver") == "function"
         assert page.eval("window.MutationObserver === MutationObserver") is True
         assert page.eval("globalThis.MutationObserver === MutationObserver") is True
@@ -103,8 +103,8 @@ def test_global_shape():
     "new MutationObserver({})",
 ])
 def test_constructor_requires_new_and_callable(expr):
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.eval(expr)
         assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -129,13 +129,13 @@ def test_constructor_requires_new_and_callable(expr):
     "MutationObserver.prototype.takeRecords.call({})",
 ])
 def test_observe_and_brand_validation(expr):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(DOC, BASE)
         page.eval(
             "globalThis.o = new MutationObserver(function () {});"
             "globalThis.root = document.getElementById('root');"
         )
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval(expr)
         assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -145,7 +145,7 @@ def test_observe_and_brand_validation(expr):
 
 @on_only
 def test_append_child_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -172,7 +172,7 @@ def test_append_child_record():
 
 @on_only
 def test_remove_child_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -190,7 +190,7 @@ def test_remove_child_record():
 
 @on_only
 def test_insert_before_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -207,7 +207,7 @@ def test_insert_before_record():
 
 @on_only
 def test_same_parent_reorder_is_removal_plus_addition():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             var c = document.createElement('b');
@@ -230,7 +230,7 @@ def test_same_parent_reorder_is_removal_plus_addition():
 
 @on_only
 def test_cross_parent_move_records_both_parents():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             var box = document.createElement('div');
@@ -251,7 +251,7 @@ def test_cross_parent_move_records_both_parents():
 
 @on_only
 def test_insert_before_self_is_a_noop():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -264,7 +264,7 @@ def test_insert_before_self_is_a_noop():
 
 @on_only
 def test_text_content_removes_all_children():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             var c = document.createElement('b');
@@ -285,7 +285,7 @@ def test_text_content_removes_all_children():
 
 @on_only
 def test_text_content_on_empty_element_adds_a_text_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             var c = document.createElement('b');
@@ -305,7 +305,7 @@ def test_text_content_on_empty_element_adds_a_text_record():
 
 @on_only
 def test_attribute_records_and_old_values():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {attributes: true, attributeOldValue: true});
@@ -327,7 +327,7 @@ def test_attribute_records_and_old_values():
 
 @on_only
 def test_attribute_old_value_is_off_by_default():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {attributes: true});
@@ -342,7 +342,7 @@ def test_attribute_old_value_is_off_by_default():
 
 @on_only
 def test_remove_missing_attribute_has_no_record():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {attributes: true});
@@ -354,7 +354,7 @@ def test_remove_missing_attribute_has_no_record():
 
 @on_only
 def test_id_and_class_via_set_attribute_and_property_writes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {attributes: true, attributeOldValue: true});
@@ -382,7 +382,7 @@ def test_id_and_class_via_set_attribute_and_property_writes():
 
 @on_only
 def test_attribute_filter_is_case_insensitive_and_can_be_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {attributes: true,
@@ -404,7 +404,7 @@ def test_attribute_filter_is_case_insensitive_and_can_be_empty():
 
 @on_only
 def test_character_data_records_are_active():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             var text = document.getElementById('a').firstChild;
@@ -425,7 +425,7 @@ def test_character_data_records_are_active():
 
 @on_only
 def test_subtree_matches_descendant_mutations():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true, subtree: true});
@@ -441,7 +441,7 @@ def test_subtree_matches_descendant_mutations():
 
 @on_only
 def test_without_subtree_descendant_mutations_are_ignored():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -455,7 +455,7 @@ def test_without_subtree_descendant_mutations_are_ignored():
 
 @on_only
 def test_document_target_with_subtree_observes_descendants():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(document, {childList: true, subtree: true,
@@ -476,7 +476,7 @@ def test_document_target_with_subtree_observes_descendants():
 
 @on_only
 def test_document_target_without_subtree_is_inert():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(document, {childList: true});
@@ -492,7 +492,7 @@ def test_document_target_without_subtree_is_inert():
 
 @on_only
 def test_only_run_jobs_delivers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -510,7 +510,7 @@ def test_only_run_jobs_delivers():
 
 @on_only
 def test_records_are_delivered_in_mutation_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -530,7 +530,7 @@ def test_records_are_delivered_in_mutation_order():
 
 @on_only
 def test_observer_creation_order_is_delivery_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.order = [];
@@ -552,7 +552,7 @@ def test_observer_creation_order_is_delivery_order():
 
 @on_only
 def test_mutation_inside_callback_delivers_in_same_run_jobs():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.order = [];
@@ -575,7 +575,7 @@ def test_mutation_inside_callback_delivers_in_same_run_jobs():
 
 @on_only
 def test_interleaves_with_queue_microtask():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.order = [];
@@ -596,7 +596,7 @@ def test_interleaves_with_queue_microtask():
 
 @on_only
 def test_take_records_returns_and_clears():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -614,7 +614,7 @@ def test_take_records_returns_and_clears():
 
 @on_only
 def test_disconnect_discards_pending_and_future_records():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -636,7 +636,7 @@ def test_disconnect_discards_pending_and_future_records():
 
 @on_only
 def test_throwing_callback_is_isolated():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.order = [];
@@ -660,7 +660,7 @@ def test_throwing_callback_is_isolated():
 
 @on_only
 def test_reobserve_replaces_options():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -681,7 +681,7 @@ def test_reobserve_replaces_options():
 
 @on_only
 def test_load_discards_observers_and_pending_records():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             obs.observe(root, {childList: true});
@@ -709,7 +709,7 @@ def test_load_discards_observers_and_pending_records():
 
 @on_only
 def test_dispose_with_pending_observer_is_clean_and_run_jobs_raises():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(DOC, BASE)
     page.eval("""
         globalThis.o = new MutationObserver(function () {});
@@ -719,13 +719,13 @@ def test_dispose_with_pending_observer_is_clean_and_run_jobs_raises():
         document.getElementById('root').appendChild(c);
     """)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_jobs()
 
 
 @on_only
 def test_detached_subtree_is_observable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             var detached = document.createElement('div');

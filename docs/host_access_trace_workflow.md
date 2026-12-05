@@ -22,9 +22,12 @@ with iv8.Page(mode="debug") as page:
 
 Constructor `debug` enables the native observation hooks after initialization,
 including eval/pump calls before the first load and all HTML or supplied scripts.
-Readable GET/SET/CALL/missing-access lines are automatically printed after load,
+Readable API operations and their iv8 values are automatically printed after load,
 eval and each explicit event-loop pump. Constructor `prod` is the quiet default.
 Each Page retains its mode across loads; `load()` does not accept a mode argument.
+Only debug installs monitoring Proxies for Function.prototype.toString and
+Object.prototype.toString. Prod keeps their original V8 functions; debug retains
+their call logs and Inspector-visible Proxy structure. See `debug_only_to_string.md`.
 Per-Page execution guards include output delivery so competing operations cannot
 consume an unfinished batch. Independent Inspector/watch controls and console
 logging keep their established contracts.
@@ -34,14 +37,15 @@ logging keep their established contracts.
 ```text
 GET window.navigator -> <Navigator>
 GET navigator.userAgent -> "..."
-GET navigator.missingExample -> <missing>
+GET navigator.missingExample -> undefined
 ```
 
-The log proves observed execution paths only. A missing property can be a feature
-probe, a custom application member or a genuine browser gap; unexecuted branches
-remain unknown. An existing method can reject an unsupported execution profile
-without being an absent property. Current logging coverage limits remain in
-force, and mode does not enable networking or automatic background execution.
+The log shows observed API activity and the current iv8 values. Absent property
+reads print `undefined`; known method references print `<Function>`, and calls
+print their captured results or actual exceptions. No missing-API diagnostic
+classification is added. Current logging coverage limits remain in force, and
+mode does not enable networking or automatic background execution. The output
+contract and validation are in `mode_output_values.md`.
 
 Known direct native hosts display their interface types (such as HTMLDocument,
 Navigator or HTMLDivElement); unknown hosts and ordinary objects retain generic

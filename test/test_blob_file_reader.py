@@ -7,9 +7,9 @@ pump, and no network or filesystem access.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://blob.test/"
@@ -36,14 +36,14 @@ def _blob_bytes(page, expr):
 
 def test_no_new_python_surface():
     for name in ("Blob", "File", "FileReader"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("Blob", "File", "FileReader", "readAsText"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_global_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for name in ("Blob", "File", "FileReader"):
             assert page.eval(f"typeof {name}") == "function"
@@ -68,9 +68,9 @@ def test_global_shape():
     "FileReader()",
 ])
 def test_constructor_requires_new(expr):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval(expr)
         assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -80,7 +80,7 @@ def test_constructor_requires_new(expr):
 
 @on_only
 def test_blob_defaults_and_promises():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("new Blob().size") == 0
         assert page.eval("new Blob().type") == ""
@@ -102,7 +102,7 @@ def test_blob_defaults_and_promises():
 
 @on_only
 def test_blob_parts_and_type():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.b = new Blob([
@@ -122,10 +122,10 @@ def test_blob_parts_and_type():
 
 @on_only
 def test_blob_parts_must_be_an_array():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for expr in ("new Blob('abc')", "new Blob(5)", "new Blob({})"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(expr)
             assert info.value.name == "TypeError"
         assert page.eval("new Blob(undefined).size") == 0
@@ -134,7 +134,7 @@ def test_blob_parts_must_be_an_array():
 
 @on_only
 def test_blob_slice():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert _blob_text(page, "new Blob(['abcdef']).slice(1, 4)") == "bcd"
         assert _blob_text(page, "new Blob(['abcdef']).slice(-2)") == "ef"
@@ -149,7 +149,7 @@ def test_blob_slice():
 
 @on_only
 def test_blob_array_buffer_returns_a_copy():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -169,7 +169,7 @@ def test_blob_array_buffer_returns_a_copy():
 
 @on_only
 def test_file_fields():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.f = new File(['abc'], 'a.txt', {
@@ -187,7 +187,7 @@ def test_file_fields():
 
 @on_only
 def test_file_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("new File([], 'x').name") == "x"
         assert page.eval("new File([], 'x').type") == ""
@@ -199,7 +199,7 @@ def test_file_defaults():
 
 @on_only
 def test_filereader_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("new FileReader() instanceof FileReader") is True
         assert page.eval("new FileReader().readyState") == 0
@@ -210,7 +210,7 @@ def test_filereader_defaults():
 
 @on_only
 def test_filereader_read_as_text_events():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.log = [];
@@ -246,7 +246,7 @@ def test_filereader_read_as_text_events():
 
 @on_only
 def test_filereader_read_as_array_buffer():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.reader = new FileReader();
@@ -262,7 +262,7 @@ def test_filereader_read_as_array_buffer():
 
 @on_only
 def test_filereader_accepts_file():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.reader = new FileReader();
@@ -274,7 +274,7 @@ def test_filereader_accepts_file():
 
 @on_only
 def test_filereader_read_while_loading_throws():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -291,12 +291,12 @@ def test_filereader_read_while_loading_throws():
 
 @on_only
 def test_filereader_invalid_argument_throws():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for expr in ("new FileReader().readAsText({})",
                      "new FileReader().readAsText()",
                      "new FileReader().readAsArrayBuffer('x')"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(expr)
             assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -304,7 +304,7 @@ def test_filereader_invalid_argument_throws():
 
 @on_only
 def test_filereader_abort():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.log = [];
@@ -324,7 +324,7 @@ def test_filereader_abort():
 
 @on_only
 def test_filereader_multiple_reads():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("globalThis.reader = new FileReader();"
                   "reader.readAsText(new Blob(['a']));")
@@ -339,7 +339,7 @@ def test_filereader_multiple_reads():
 
 @on_only
 def test_filereader_remove_listener():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.log = [];
@@ -356,7 +356,7 @@ def test_filereader_remove_listener():
 
 @on_only
 def test_load_discards_pending_reader():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.reader = new FileReader();

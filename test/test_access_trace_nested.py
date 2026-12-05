@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-nested.test/"
@@ -23,7 +23,7 @@ def _events(page):
 
 @on_only
 def test_nested_connection_orientation_and_time_origin_reads():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -75,7 +75,7 @@ def test_nested_connection_orientation_and_time_origin_reads():
 
 @on_only
 def test_connection_identity_is_stable_across_host_wrappers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -93,7 +93,7 @@ def test_connection_identity_is_stable_across_host_wrappers():
 
 @on_only
 def test_nested_missing_probes_and_selection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(

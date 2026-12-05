@@ -12,9 +12,9 @@ All element/collection assertions use .id / .tagName / .value / .selected / .che
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m5.test/"
@@ -24,7 +24,7 @@ BASE = "https://m5.test/"
 
 def test_python_top_level_frozen():
     # M5 added NO new top-level object/API — exactly the M1 set + Page.
-    assert set(iv8.__all__) == {
+    assert set(liv8.__all__) == {
         "__version__", "_v8_version", "_v8_commit", "_v8_linked",
         "_v8_runtime_version", "JSContext", "JSContextDisposedError",
         "JSContextBusyError", "JSConversionError", "JSError", "JSUndefined",
@@ -33,20 +33,20 @@ def test_python_top_level_frozen():
     for name in ("Document", "Element", "HTMLFormElement", "HTMLInputElement",
                  "HTMLSelectElement", "HTMLTextAreaElement", "HTMLButtonElement",
                  "HTMLOptionElement", "HTMLFormControlsCollection", "FormData"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_has_no_form_surface():
     for attr in ("document", "forms", "elements", "value", "checked", "selected",
                  "submit", "requestSubmit", "reset"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
     for attr in ("load", "eval", "dispose", "ready_state", "run_timers",
                  "run_jobs"):
-        assert hasattr(iv8.Page, attr)
+        assert hasattr(liv8.Page, attr)
 
 
 def test_jserror_fields_frozen():
-    err = iv8.JSError("n", "m", "s", "r", 1, 2)
+    err = liv8.JSError("n", "m", "s", "r", 1, 2)
     assert set(vars(err)) == {
         "name", "message", "stack", "resource_name", "line", "column",
     }
@@ -62,7 +62,7 @@ def test_m5_capabilities_present():
             "<button id='bt' value='b'></button>"
             "<select id='se'><option id='op' value='o'>ot</option></select>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # form.elements (form only), a plain array (no HTMLFormControlsCollection).
         assert page.eval("Array.isArray(document.getElementById('f').elements)") is True
@@ -89,7 +89,7 @@ def test_frozen_items_absent():
             "<input id='in'><button id='bt'></button>"
             "<select id='se'><option id='op' value='o'>ot</option></select>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # form: no length / control-collection helpers.
         # (form.reset() M6-1, form.submit() M7-1, form.requestSubmit() M7-2;
@@ -134,7 +134,7 @@ def test_mixed_page_cooperation():
         "</form>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
 
         # document.forms + form.elements + control.form cooperate.
@@ -203,7 +203,7 @@ def test_mixed_page_cooperation():
 
 @on_only
 def test_repeated_failed_dispose_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><input id='in' value='first' checked></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('in').value") == "first"
@@ -211,7 +211,7 @@ def test_repeated_failed_dispose_contract():
         page.eval("document.getElementById('in').value = 'edited';")
 
         # Failed load: no rollback; the parsed (failed) tree's slots read.
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body><input id='in' value='kept'><script>throw 1;</script></body></html>",
                 base_url=BASE)
@@ -223,10 +223,10 @@ def test_repeated_failed_dispose_contract():
         page.load(html="<html><body><input id='in' value='third'></body></html>", base_url=BASE)
         assert page.eval("document.getElementById('in').value") == "third"
 
-    p = iv8.Page()
+    p = liv8.Page()
     p.load(html="<html><body></body></html>", base_url=BASE)
     p.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         p.eval("document.forms.length")
 
 
@@ -236,7 +236,7 @@ def test_repeated_failed_dispose_contract():
 def test_text_content_boundary_not_regressed():
     html = ("<html><body><div id='root'>TEXT"
             "<span id='a'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """

@@ -15,9 +15,9 @@ eventPhase / composed / timeStamp / CustomEvent.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 # outer > mid > inner, plus a sibling of mid ("aside"), all under <body>.
@@ -38,17 +38,17 @@ def _loaded(page):
 
 def test_no_python_event_surface():
     for name in ("Event", "EventTarget", "CustomEvent"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("dispatchEvent", "addEventListener", "stopPropagation",
                  "dispatch_event"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- (2) Event shape: bubbles + stopPropagation ----------------------------------
 
 @on_only
 def test_event_bubbles_flag_and_stop_propagation_shape():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("new Event('e').bubbles") is False
         assert page.eval("new Event('e', {bubbles: true}).bubbles") is True
@@ -61,16 +61,16 @@ def test_event_bubbles_flag_and_stop_propagation_shape():
         # Truthy non-boolean -> true.
         assert page.eval("new Event('e', {bubbles: 1}).bubbles") is True
         assert page.eval("typeof new Event('e').stopPropagation") == "function"
-        # A JS method returning `undefined` surfaces as iv8.JSUndefined (not None,
+        # A JS method returning `undefined` surfaces as liv8.JSUndefined (not None,
         # which is JS null).
-        assert page.eval("new Event('e').stopPropagation()") is iv8.JSUndefined
+        assert page.eval("new Event('e').stopPropagation()") is liv8.JSUndefined
 
 
 # --- (3) shape guard: still no cancellation / phase / CustomEvent surface --------
 
 @on_only
 def test_event_out_of_scope_members_absent():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # M11-6 adds event subclasses, M11-9 cancellation, M11-11 eventPhase.
         # PRES-01 exposes these base Event prototype fields.
@@ -84,7 +84,7 @@ def test_event_out_of_scope_members_absent():
 
 @on_only
 def test_non_bubbling_stays_on_target():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -106,7 +106,7 @@ def test_non_bubbling_stays_on_target():
 
 @on_only
 def test_bubble_path_element_to_window():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -133,7 +133,7 @@ def test_bubble_path_element_to_window():
 
 @on_only
 def test_target_and_current_target_per_hop():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -163,7 +163,7 @@ def test_target_and_current_target_per_hop():
 
 @on_only
 def test_stop_propagation_blocks_later_targets_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -186,7 +186,7 @@ def test_stop_propagation_blocks_later_targets_only():
 
 @on_only
 def test_detached_subtree_bubbles_internally_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -210,7 +210,7 @@ def test_detached_subtree_bubbles_internally_only():
 
 @on_only
 def test_dispatch_returns_true():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             "document.getElementById('inner')"
@@ -224,7 +224,7 @@ def test_dispatch_returns_true():
 
 @on_only
 def test_listener_snapshot_per_target():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # A listener added by a listener on the SAME target does not run in this
         # dispatch; one added on a LATER (ancestor) target, before that target
@@ -251,7 +251,7 @@ def test_listener_snapshot_per_target():
 
 @on_only
 def test_throwing_listener_does_not_break_bubbling():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -272,7 +272,7 @@ def test_throwing_listener_does_not_break_bubbling():
 
 @on_only
 def test_document_and_window_dispatch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # document dispatch (bubbles) -> document then window.
         assert page.eval(
@@ -316,7 +316,7 @@ def test_document_and_window_dispatch():
 
 @on_only
 def test_bubble_path_follows_current_tree():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         # Move `mid` (with inner) out from under `outer`; a later bubble from inner
         # no longer reaches `outer`, and once detached no longer reaches document.
@@ -341,7 +341,7 @@ def test_bubble_path_follows_current_tree():
 
 @on_only
 def test_script_is_event_target_but_inert():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval(
             """
@@ -377,7 +377,7 @@ def test_lifecycle_events_unchanged():
         "window.addEventListener('load', () => marks.push('load'));"
         "</script></body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.marks.join(',')") == (
             "rsc:interactive,DCL,rsc:complete,load"

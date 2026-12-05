@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "presence_02"
@@ -18,7 +18,7 @@ PROBE = (FIXTURES / "probe.js").read_text(encoding="utf-8")
 REFERENCE = json.loads((FIXTURES / "chrome.json").read_text(encoding="utf-8"))
 BASE = "https://presence-02.test/"
 HTML = '<html><head></head><body><div id="root" data-start="one"></div></body></html>'
-on_only = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+on_only = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 CASES = (
     "dataset", "dataset_definition", "attr", "named_node_map", "namespace_attributes", "namespace_creation",
     "namespace_collection", "attribute_observer", "node_constants", "get_root_node", "normalize", "normalize_observer",
@@ -41,9 +41,9 @@ def test_reference_probe_hash_and_capture_conditions():
 
 @pytest.fixture(scope="module")
 def observed_cases():
-    if not getattr(iv8, "_v8_linked", False):
+    if not getattr(liv8, "_v8_linked", False):
         pytest.skip("requires V8")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><head></head><body></body></html>', BASE)
         page.eval("(" + PROBE + ").then(value => {globalThis.presence02Results = value;}, "
                   "error => {globalThis.presence02Failure = String(error);});", name="presence-02-probe.js")
@@ -56,9 +56,9 @@ def observed_cases():
 
 @pytest.fixture
 def page():
-    if not getattr(iv8, "_v8_linked", False):
+    if not getattr(liv8, "_v8_linked", False):
         pytest.skip("requires V8")
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -109,7 +109,7 @@ def test_dom_properties_and_methods_live_on_defining_prototypes(page):
 @on_only
 @pytest.mark.parametrize("mime", ["invalid/type", "TEXT/HTML"])
 def test_dom_parser_rejects_invalid_mime_like_browser(page, mime):
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval("new DOMParser().parseFromString('<p>text</p>'," + json.dumps(mime) + ")")
     assert error.value.name == "TypeError"
 
@@ -117,7 +117,7 @@ def test_dom_parser_rejects_invalid_mime_like_browser(page, mime):
 @on_only
 @pytest.mark.parametrize("mime", ["text/xml", "application/xml", "application/xhtml+xml", "image/svg+xml"])
 def test_valid_xml_mime_has_explicit_unsupported_boundary(page, mime):
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval("new DOMParser().parseFromString('<root/>'," + json.dumps(mime) + ")")
     assert error.value.name == "NotSupportedError"
 
@@ -172,11 +172,11 @@ def test_attribute_wrappers_are_generation_scoped_and_pages_are_isolated(page):
     old_attribute = page.eval("document.getElementById('root').getAttributeNode('data-start')")
     assert old_attribute.context_alive
     page.eval("document.getElementById('root').dataset.start = 'changed'; document.getElementById('root').dataset.onlyHere = 'private'")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         assert other.eval("document.getElementById('root').dataset.start === 'one' && document.getElementById('root').dataset.onlyHere === undefined")
     page.load(HTML, BASE)
     assert old_attribute.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         _ = old_attribute.type_name
     assert page.eval("document.getElementById('root').dataset.start === 'one' && document.getElementById('root').dataset.onlyHere === undefined")

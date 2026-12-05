@@ -10,9 +10,9 @@ no new Python surface, no closest / webkitMatchesSelector / msMatchesSelector.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://matches.test/"
@@ -22,8 +22,8 @@ BASE = "https://matches.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "Node"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "matches")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "matches")
 
 
 # --- method exists ---------------------------------------------------------------
@@ -31,7 +31,7 @@ def test_no_new_python_surface():
 @on_only
 def test_matches_is_a_function():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('d').matches") == "function"
 
@@ -41,7 +41,7 @@ def test_matches_is_a_function():
 @on_only
 def test_tag_match():
     html = "<html><body><div id='d'></div><span id='s'></span></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -60,7 +60,7 @@ def test_tag_match():
 @on_only
 def test_id_match_live():
     html = "<html><body><div id='a'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -84,7 +84,7 @@ def test_id_match_live():
 @on_only
 def test_class_match_live():
     html = "<html><body><div id='d' class='x y'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -109,7 +109,7 @@ def test_class_match_live():
 def test_complex_selectors_supported_except_pseudo():
     html = ("<html><body><div id='p'>"
             "<div id='d' class='x'></div></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -134,7 +134,7 @@ def test_complex_selectors_supported_except_pseudo():
 
 @on_only
 def test_detached_matches():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -157,7 +157,7 @@ def test_consistency_with_queries():
             "<span class='x' id='a'></span><span class='x' id='b'></span>"
             "<div class='y' id='c'></div>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # Every element returned by a query matches the same selector.
         assert page.eval(
@@ -180,7 +180,7 @@ def test_consistency_with_queries():
 
 @on_only
 def test_script_matches_but_inert():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -202,25 +202,25 @@ def test_script_matches_but_inert():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('d')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('d')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()
 
 
@@ -229,7 +229,7 @@ def test_stale_after_dispose():
 @on_only
 def test_no_out_of_scope_match_surface():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         # (closest arrived in M4-B-4 — see test_closest.py; vendor-prefixed forms

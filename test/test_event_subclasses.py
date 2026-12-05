@@ -6,9 +6,9 @@ EventTarget / bubbling model. There is no new Python API and no new pump.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://events.test/"
@@ -24,19 +24,19 @@ def _setup(page):
 
 def test_no_new_python_surface():
     for name in ("Event",) + CLASSES:
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in CLASSES:
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
     for pump in ("run_timers", "run_jobs", "run_animation_frame",
                  "run_idle_callbacks"):
-        assert callable(getattr(iv8.Page, pump))
+        assert callable(getattr(liv8.Page, pump))
 
 
 # --- globals / prototype chain ------------------------------------------------
 
 @on_only
 def test_global_shape_and_prototype_chain():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for name in CLASSES:
             assert page.eval(f"typeof {name}") == "function"
@@ -53,7 +53,7 @@ def test_global_shape_and_prototype_chain():
 @on_only
 @pytest.mark.parametrize("name", CLASSES)
 def test_instanceof_chain(name):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval(f"new {name}('x') instanceof {name}") is True
         assert page.eval(f"new {name}('x') instanceof Event") is True
@@ -71,9 +71,9 @@ def test_instanceof_chain(name):
     "FocusEvent('x')",
 ])
 def test_constructor_requires_new(expr):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval(expr)
         assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -83,7 +83,7 @@ def test_constructor_requires_new(expr):
 
 @on_only
 def test_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         summary = page.eval("""
             (function () {
@@ -106,7 +106,7 @@ def test_defaults():
 
 @on_only
 def test_type_and_bubbles_match_event():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("new CustomEvent(42).type") == "42"
         assert page.eval("new MouseEvent('x', {bubbles: true}).bubbles") is True
@@ -118,7 +118,7 @@ def test_type_and_bubbles_match_event():
 
 @on_only
 def test_custom_event_detail():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -139,7 +139,7 @@ def test_custom_event_detail():
 
 @on_only
 def test_mouse_event_numeric_fields():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         summary = page.eval("""
             (function () {
@@ -161,7 +161,7 @@ def test_mouse_event_numeric_fields():
 
 @on_only
 def test_keyboard_event_fields():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         summary = page.eval("""
             (function () {
@@ -180,7 +180,7 @@ def test_keyboard_event_fields():
 
 @on_only
 def test_focus_event_related_target():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -202,7 +202,7 @@ def test_focus_event_related_target():
 
 @on_only
 def test_fields_are_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -231,7 +231,7 @@ def test_fields_are_read_only():
 
 @on_only
 def test_dispatch_custom_event_bubbles():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         result = page.eval("""
             (function () {
@@ -271,7 +271,7 @@ def test_dispatch_custom_event_bubbles():
     ("FocusEvent", "{relatedTarget: null}", "e.relatedTarget === null"),
 ])
 def test_dispatch_subclass_values(ctor, init, check):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval(f"""
             (function () {{
@@ -288,7 +288,7 @@ def test_dispatch_subclass_values(ctor, init, check):
 
 @on_only
 def test_default_bubbles_is_false():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -304,7 +304,7 @@ def test_default_bubbles_is_false():
 
 @on_only
 def test_stop_propagation_is_inherited():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -327,7 +327,7 @@ def test_stop_propagation_is_inherited():
 
 @on_only
 def test_no_capture_phase_surface():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         # PRES-01 exposes the base Event fields on its canonical prototype.
         assert page.eval("typeof new CustomEvent('x').composed") == "boolean"
@@ -341,7 +341,7 @@ def test_no_capture_phase_surface():
 
 @on_only
 def test_event_itself_is_unchanged():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("new Event('x').type") == "x"
         assert page.eval("new Event('x') instanceof Event") is True
@@ -352,7 +352,7 @@ def test_event_itself_is_unchanged():
 
 @on_only
 def test_non_object_init_uses_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -372,9 +372,9 @@ def test_non_object_init_uses_defaults():
     "new MouseEvent('x', {clientX: Symbol('n')})",
 ])
 def test_throwing_field_conversion_propagates(expr):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval(expr)
         assert info.value.name == "TypeError"
         assert page.eval("1 + 1") == 2
@@ -382,9 +382,9 @@ def test_throwing_field_conversion_propagates(expr):
 
 @on_only
 def test_throwing_init_getter_propagates():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("""
                 new CustomEvent('x', {
                     get detail() { throw new Error('boom'); }
@@ -398,7 +398,7 @@ def test_throwing_init_getter_propagates():
 
 @on_only
 def test_load_installs_fresh_constructors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.oldCtor = CustomEvent;

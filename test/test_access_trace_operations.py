@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-operations.test/"
@@ -28,7 +28,7 @@ def _ops(page):
 
 @on_only
 def test_delete_define_and_enumeration_on_existing_properties():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -56,7 +56,7 @@ def test_delete_define_and_enumeration_on_existing_properties():
 
 @on_only
 def test_missing_property_delete_and_define():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -79,7 +79,7 @@ def test_missing_property_delete_and_define():
 
 @on_only
 def test_operation_identity_and_object_type_selection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval(
@@ -112,7 +112,7 @@ def test_operation_identity_and_object_type_selection():
 
 @on_only
 def test_enumeration_result_order_and_identity_are_unchanged():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         before = page.eval("Object.keys(navigator).join(',')")
         assert before == ""
@@ -134,7 +134,7 @@ def test_enumeration_result_order_and_identity_are_unchanged():
 
 @on_only
 def test_method_delete_and_redefine_events():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(

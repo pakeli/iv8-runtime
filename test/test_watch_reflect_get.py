@@ -13,9 +13,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://reflect.test/"
@@ -31,23 +31,23 @@ _STD_ALL = {
 # --- API-shape guard (both build modes) -----------------------------------------
 
 def test_surface_shape():
-    assert hasattr(iv8.Page, "watch_reflect_get")
-    assert hasattr(iv8.Page, "read_reflect_get_hits")
+    assert hasattr(liv8.Page, "watch_reflect_get")
+    assert hasattr(liv8.Page, "read_reflect_get_hits")
     # the M9-2/3 host-method line is untouched
-    assert hasattr(iv8.Page, "watch_apis")
-    assert hasattr(iv8.Page, "read_watch_api_hits")
-    assert set(iv8.__all__) == _STD_ALL
+    assert hasattr(liv8.Page, "watch_apis")
+    assert hasattr(liv8.Page, "read_watch_api_hits")
+    assert set(liv8.__all__) == _STD_ALL
     # explicitly-frozen siblings absent (watch_reflect_has arrived in M9-5;
     # Reflect.ownKeys monitoring arrived in M10-1 as watch_reflect_ownkeys)
     for attr in ("watch_function_to_string", "watch_object_define_property"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- pure-record mode ------------------------------------------------------------
 
 @on_only
 def test_records_reflect_get():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True)
         value = page.eval("Reflect.get({x: 42}, 'x')")
         assert value == 42  # delegation preserved the return value
@@ -62,11 +62,11 @@ def test_records_reflect_get():
 @on_only
 def test_not_enabled_no_record():
     # never called
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("Reflect.get({x: 1}, 'x')") == 1
         assert page.read_reflect_get_hits() == []
     # explicitly disabled
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=False)
         assert page.eval("Reflect.get({x: 1}, 'x')") == 1
         assert page.read_reflect_get_hits() == []
@@ -76,7 +76,7 @@ def test_not_enabled_no_record():
 
 @on_only
 def test_property_key_strings():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True)
         assert page.eval("Reflect.get({abc: 7}, 'abc')") == 7
         assert page.eval("Reflect.get([10, 20, 30], 1)") == 20  # numeric key
@@ -88,7 +88,7 @@ def test_property_key_strings():
 
 @on_only
 def test_read_clears():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True)
         page.eval("Reflect.get({x: 1}, 'x')")
         assert len(page.read_reflect_get_hits()) == 1
@@ -99,7 +99,7 @@ def test_read_clears():
 
 @on_only
 def test_break_true_no_session_records_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True, break_on_hit=True)
         assert page.eval("Reflect.get({x: 1}, 'x')") == 1
         assert len(page.read_reflect_get_hits()) == 1
@@ -109,7 +109,7 @@ def test_break_true_no_session_records_only():
 
 @on_only
 def test_break_true_pauses_with_attached_session():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.devtools_url()
         page._native.devtools_dispatch(
@@ -125,7 +125,7 @@ def test_break_true_pauses_with_attached_session():
 
 @on_only
 def test_config_persists_across_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True)
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.eval("Reflect.get({x: 1}, 'x')")
@@ -141,7 +141,7 @@ def test_config_persists_across_load():
 
 @on_only
 def test_coexists_with_watch_apis():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.watch_reflect_get(enabled=True)
         page.load(
@@ -160,7 +160,7 @@ def test_coexists_with_watch_apis():
 
 @on_only
 def test_only_reflect_get_monitored():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True)
         page.eval("Reflect.has({x: 1}, 'x')")
         page.eval("Reflect.ownKeys({x: 1})")
@@ -176,7 +176,7 @@ def test_only_reflect_get_monitored():
 
 @on_only
 def test_no_js_global():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_reflect_get(enabled=True)
         for g in ("watchReflectGet", "reflectGetHits", "__reflect__", "wrapNative"):
             assert page.eval(f"typeof globalThis.{g}") == "undefined"
@@ -188,12 +188,12 @@ def test_no_js_global():
 
 @on_only
 def test_dispose_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.watch_reflect_get(enabled=True)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.watch_reflect_get(enabled=True)
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.read_reflect_get_hits()
 
 
@@ -201,7 +201,7 @@ def test_dispose_error_path():
 
 @on_only
 def test_bad_arg_types():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         with pytest.raises(TypeError):
             page.watch_reflect_get(enabled="yes")
         with pytest.raises(TypeError):

@@ -10,30 +10,30 @@ import logging
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 
 # --- API-shape guards (both build modes; M2-2 adds no new Python surface) --------
 
 def test_no_new_public_python_api_for_m2_2():
-    # window/globalThis/self/console live in JS, not on the iv8 module.
+    # window/globalThis/self/console live in JS, not on the liv8 module.
     for name in ("window", "globalThis", "self", "console", "navigator", "location"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_still_minimal_after_m2_2():
     for forbidden in ("navigate", "reload", "goto", "document"):
-        assert not hasattr(iv8.Page, forbidden)
+        assert not hasattr(liv8.Page, forbidden)
 
 
 # --- global roots + equivalence contracts (V8-linked) ---------------------------
 
 @on_only
 def test_global_roots_exist():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof globalThis") == "object"
         assert page.eval("typeof window") == "object"
         assert page.eval("typeof self") == "object"
@@ -41,7 +41,7 @@ def test_global_roots_exist():
 
 @on_only
 def test_window_equivalence_contracts():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("window === globalThis") is True
         assert page.eval("self === window") is True
         assert page.eval("self === globalThis") is True
@@ -49,7 +49,7 @@ def test_window_equivalence_contracts():
 
 @on_only
 def test_window_is_the_global_scope():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("var x = 123")
         assert page.eval("window.x") == 123
         page.eval("window.y = 7")
@@ -60,7 +60,7 @@ def test_window_is_the_global_scope():
 
 @on_only
 def test_console_exists_and_methods_are_functions():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof console") == "object"
         for method in ("log", "info", "warn", "error"):
             assert page.eval(f"typeof console.{method}") == "function"
@@ -70,9 +70,9 @@ def test_console_exists_and_methods_are_functions():
 def test_console_methods_return_undefined():
     # Use INFO-level calls so no handler-less WARNING/ERROR hits stderr here;
     # level mapping is asserted separately via caplog.
-    with iv8.Page() as page:
-        assert page.eval("console.log('x')") is iv8.JSUndefined
-        assert page.eval("console.info('y')") is iv8.JSUndefined
+    with liv8.Page() as page:
+        assert page.eval("console.log('x')") is liv8.JSUndefined
+        assert page.eval("console.info('y')") is liv8.JSUndefined
 
 
 # --- console: Python logging landing + level mapping ----------------------------
@@ -80,7 +80,7 @@ def test_console_methods_return_undefined():
 @on_only
 def test_console_maps_to_python_logging(caplog):
     with caplog.at_level(logging.DEBUG, logger="iv8.console"):
-        with iv8.Page() as page:
+        with liv8.Page() as page:
             page.eval("console.log('hello', 42)")
             page.eval("console.info('fyi')")
             page.eval("console.warn('careful')")
@@ -97,7 +97,7 @@ def test_console_maps_to_python_logging(caplog):
 @on_only
 def test_console_deterministic_stringification(caplog):
     with caplog.at_level(logging.INFO, logger="iv8.console"):
-        with iv8.Page() as page:
+        with liv8.Page() as page:
             page.eval("console.log(1, 'a', true, null, undefined, {})")
     messages = [r.getMessage() for r in caplog.records if r.name == "iv8.console"]
     # JS ToString per arg, single-space joined; no browser format compatibility.
@@ -108,7 +108,7 @@ def test_console_deterministic_stringification(caplog):
 
 @on_only
 def test_console_does_not_break_context_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.counter = 0")
         page.eval("console.log('before'); globalThis.counter++")
         assert page.eval("counter") == 1
@@ -119,11 +119,11 @@ def test_console_does_not_break_context_state():
 
 @on_only
 def test_globals_and_console_after_dispose_use_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.eval("console.log('ok')")
     assert page.eval("window === globalThis") is True
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("console.log('nope')")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("window === globalThis")

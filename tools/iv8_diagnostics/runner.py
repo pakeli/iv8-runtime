@@ -14,10 +14,10 @@ import tempfile
 from urllib.parse import urlsplit
 
 try:
-    import iv8
+    import liv8
     from .environment import diagnose_environment
 except ImportError:
-    iv8 = None
+    liv8 = None
     diagnose_environment = None
 
 
@@ -339,21 +339,21 @@ def _run_worker(manifest_path, save_progress=None):
             str(error) if isinstance(error, ManifestError) else "Invalid or unreadable scenario input")
         return result
     result.update(id=manifest["id"], assets=assets, manifest_sha256=manifest_hash)
-    if iv8 is None or diagnose_environment is None:
+    if liv8 is None or diagnose_environment is None:
         result["execution"]["status"] = "unavailable"
         return result
     result["environment"] = diagnose_environment(manifest.get("environment"),
         reference=manifest.get("reference"), transport=manifest.get("transport"))
-    result["runtime"] = {"package_version": iv8.__version__,
-        "v8_linked": getattr(iv8, "_v8_linked", False),
-        "v8_version": getattr(iv8, "_v8_runtime_version", None),
+    result["runtime"] = {"package_version": liv8.__version__,
+        "v8_linked": getattr(liv8, "_v8_linked", False),
+        "v8_version": getattr(liv8, "_v8_runtime_version", None),
         "python_version": sys.version.split()[0],
-        "native_sha256": _hash_bytes(Path(iv8._core.__file__).read_bytes()),
-        "facade_sha256": _hash_bytes(Path(iv8.page.__file__).read_bytes()),
+        "native_sha256": _hash_bytes(Path(liv8._core.__file__).read_bytes()),
+        "facade_sha256": _hash_bytes(Path(liv8.page.__file__).read_bytes()),
         "environment_diagnostics_sha256": _hash_bytes(Path(__file__).with_name("environment.py").read_bytes()),
         "runner_sha256": _hash_bytes(Path(__file__).read_bytes())}
     result["configuration_sha256"] = _hash_bytes(json.dumps({
-        "environment": iv8.page._normalize_environment(manifest.get("environment"))
+        "environment": liv8.page._normalize_environment(manifest.get("environment"))
             if result["environment"]["status"] != "fail" else manifest.get("environment"),
         "reference": manifest.get("reference"), "transport": manifest.get("transport")},
         sort_keys=True, allow_nan=False).encode())
@@ -372,7 +372,7 @@ def _run_worker(manifest_path, save_progress=None):
     known_resources[manifest["base_url"]] = "<html>"
     debug_log = _ScenarioDebugLog()
 
-    class ScenarioPage(iv8.Page):
+    class ScenarioPage(liv8.Page):
         def _emit_debug_trace(self):
             # The mode path still owns enable/drain timing. This tool replaces
             # stdout delivery with redacted aggregation, without parsing text or

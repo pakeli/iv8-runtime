@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://to-string-monitoring.test/page/"
 HTML = "<html><head></head><body></body></html>"
 APIS = ["Function.prototype.toString", "Object.prototype.toString"]
@@ -37,7 +37,8 @@ def bind_methods(page):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    # Cached aliases are obtained after debug construction installs observers.
+    with liv8.Page(mode="debug") as value:
         value.load(HTML, BASE)
         bind_methods(value)
         yield value
@@ -106,7 +107,7 @@ def test_intrinsic_native_shape_descriptors_identity_and_self_inspection_match_c
     assert all(record["receiver_summary"] == "function" and "receiver_label" not in record for record in records)
     end_debug_capture(page)
     assert json.loads(page.eval(expression)) == expected
-    assert not hasattr(iv8.Page, "watch_function_to_string")
+    assert not hasattr(liv8.Page, "watch_function_to_string")
 
 
 @pytest.mark.parametrize("api", APIS)
@@ -255,7 +256,7 @@ def test_actual_extra_arguments_and_complete_source_are_captured_without_inspect
 def test_debug_outputs_one_intrinsic_call_and_prod_preserves_behavior_without_output(capsys, browser_reference, api):
     label = "ordinaryFunction" if api.startswith("Function") else "customTag"
     expected = browser_reference["result"]["receivers"][label][api]["outcome"]["returned"]
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_methods(page)
@@ -266,7 +267,7 @@ def test_debug_outputs_one_intrinsic_call_and_prod_preserves_behavior_without_ou
         receiver = "<Function>" if api.startswith("Function") else "<Object>"
         assert capsys.readouterr().out.splitlines() == ["CALL " + api + ".call(" + receiver + ") -> " + json.dumps(expected)]
         assert read_debug_capture(page)["events"] == []
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         bind_methods(page)
         sample(page, browser_reference, label)
@@ -346,7 +347,7 @@ def test_reload_and_page_isolation_keep_generation_owned_intrinsic_identities(pa
     begin_debug_capture(page, select_types=["host_object"])
     page.eval("ts_methods['Function.prototype.toString'].call(function A(){});ts_methods['Object.prototype.toString'].call({})")
     before = entries(page)
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         bind_methods(other)
         other.eval("ts_methods['Object.prototype.toString'].call({})")
@@ -444,7 +445,7 @@ def test_proxy_wrapping_a_host_receiver_is_not_unwrapped_or_given_a_native_recei
 
 
 def test_debug_document_receiver_label_uses_native_metadata_and_prod_stays_silent(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_methods(page)
@@ -459,7 +460,7 @@ def test_debug_document_receiver_label_uses_native_metadata_and_prod_stays_silen
             'CALL Object.prototype.toString.call(<HTMLDocument>) -> "[object HTMLDocument]"']
         assert page.eval("ts_label_reads") == 0
         assert capsys.readouterr().out == ""
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         bind_methods(page)
         page.eval(setup)

@@ -79,6 +79,7 @@ The public logging interface is simplified; this does not claim additional
 engine-wide API observation, Promise rejection attribution or completeness over
 unexecuted branches. Long individual debug calls still use the existing large
 native buffer, and stdout/formatting failures remain best-effort diagnostics.
-Next work should prioritize mode-based observation coverage and accurate missing
-versus unsupported diagnosis according to the user's project direction; browser
-API implementations are added when they unblock observed target scripts.
+The user subsequently simplifies the goal to observed API activity and actual
+iv8 return values, withdrawing missing-versus-unsupported diagnosis. Current
+output scope is recorded in `docs/mode_output_values.md`. Browser API execution
+work follows separately selected concrete script needs.

@@ -16,9 +16,9 @@ independent of the timers, the animation frames, and the microtask queue.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://idle.test/"
@@ -30,33 +30,33 @@ IDLE_BUDGET_MS = 50
 # --- API-shape guards (both build modes) -----------------------------------------
 
 def test_surface_shape():
-    assert callable(getattr(iv8.Page, "run_idle_callbacks", None))
+    assert callable(getattr(liv8.Page, "run_idle_callbacks", None))
     # the existing manual pumps are untouched
     for pump in ("run_timers", "run_jobs", "run_animation_frame"):
-        assert callable(getattr(iv8.Page, pump, None))
+        assert callable(getattr(liv8.Page, pump, None))
 
 
 def test_no_new_module_level_surface():
     for forbidden in ("requestIdleCallback", "cancelIdleCallback",
                       "request_idle_callback", "run_idle_callbacks",
                       "IdleDeadline"):
-        assert not hasattr(iv8, forbidden)
+        assert not hasattr(liv8, forbidden)
 
 
 def test_non_goals_absent_from_page():
     # M11-3 adds ONE pump. M11-29 adds the timer/microtask facade; idle callbacks
     # are still not driven by it. No real clock or task-queue surface.
     for forbidden in ("run_event_loop", "drain", "post_task", "now", "run_all"):
-        assert not hasattr(iv8.Page, forbidden)
-    assert callable(getattr(iv8.Page, "tick", None))
-    assert callable(getattr(iv8.Page, "run_until_idle", None))
+        assert not hasattr(liv8.Page, forbidden)
+    assert callable(getattr(liv8.Page, "tick", None))
+    assert callable(getattr(liv8.Page, "run_until_idle", None))
 
 
 # --- JS globals exist -------------------------------------------------------------
 
 @on_only
 def test_globals_exist():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof requestIdleCallback") == "function"
         assert page.eval("typeof cancelIdleCallback") == "function"
         assert page.eval("window.requestIdleCallback === requestIdleCallback") is True
@@ -64,7 +64,7 @@ def test_globals_exist():
 
 @on_only
 def test_request_returns_a_numeric_handle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof requestIdleCallback(function () {})") == "number"
         assert page.eval(
             "requestIdleCallback(function(){}) !== "
@@ -75,7 +75,7 @@ def test_request_returns_a_numeric_handle():
 def test_non_goal_globals_absent():
     # performance landed in M11-31 and scheduler in M11-40; queueMicrotask
     # landed in M11-4.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for name in ("requestPostAnimationFrame", "IdleDeadline"):
             assert page.eval(f"typeof globalThis.{name}") == "undefined", name
         assert page.eval("typeof globalThis.performance") == "object"
@@ -86,7 +86,7 @@ def test_non_goal_globals_absent():
 
 @on_only
 def test_callback_does_not_run_until_pumped():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = 0; requestIdleCallback(function () { ran++ })")
         assert page.eval("ran") == 0
         page.eval("1 + 1")  # no clock / thread: other work must not advance it
@@ -97,7 +97,7 @@ def test_callback_does_not_run_until_pumped():
 
 @on_only
 def test_pump_with_empty_queue_is_a_noop():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.run_idle_callbacks()
         page.run_idle_callbacks()
         assert page.eval("1 + 1") == 2
@@ -105,7 +105,7 @@ def test_pump_with_empty_queue_is_a_noop():
 
 @on_only
 def test_callback_runs_at_most_once_per_registration():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = 0; requestIdleCallback(function () { ran++ })")
         page.run_idle_callbacks()
         assert page.eval("ran") == 1
@@ -118,7 +118,7 @@ def test_callback_runs_at_most_once_per_registration():
 
 @on_only
 def test_callbacks_run_in_registration_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function () { log.push('a') });
@@ -131,7 +131,7 @@ def test_callbacks_run_in_registration_order():
 
 @on_only
 def test_all_queued_callbacks_run_in_one_round():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.count = 0;
             for (let i = 0; i < 25; i++) {
@@ -146,7 +146,7 @@ def test_all_queued_callbacks_run_in_one_round():
 
 @on_only
 def test_rescheduled_callback_runs_in_the_next_round():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function first() {
@@ -163,7 +163,7 @@ def test_rescheduled_callback_runs_in_the_next_round():
 @on_only
 def test_self_rescheduling_callback_advances_one_round_per_pump():
     # Bounded-pump guarantee: must not spin forever inside one call.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.ticks = 0;
             function tick() { ticks++; requestIdleCallback(tick); }
@@ -176,7 +176,7 @@ def test_self_rescheduling_callback_advances_one_round_per_pump():
 
 @on_only
 def test_nested_requests_do_not_run_in_the_same_round():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function () {
@@ -198,7 +198,7 @@ def test_nested_requests_do_not_run_in_the_same_round():
 
 @on_only
 def test_cancel_prevents_the_callback():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.ran = 0;
             const handle = requestIdleCallback(function () { ran++ });
@@ -210,7 +210,7 @@ def test_cancel_prevents_the_callback():
 
 @on_only
 def test_cancel_only_the_named_handle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function () { log.push('a') });
@@ -224,7 +224,7 @@ def test_cancel_only_the_named_handle():
 
 @on_only
 def test_cancel_mid_round_prevents_a_later_callback_in_the_same_round():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             globalThis.second = 0;
@@ -242,7 +242,7 @@ def test_cancel_mid_round_prevents_a_later_callback_in_the_same_round():
 
 @on_only
 def test_cancel_of_unknown_or_stale_handle_is_a_noop():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("cancelIdleCallback(99999)")
         page.eval("cancelIdleCallback(0)")
         page.eval("cancelIdleCallback(-1)")
@@ -262,7 +262,7 @@ def test_cancel_of_unknown_or_stale_handle_is_a_noop():
 
 @on_only
 def test_callback_receives_one_deadline_argument():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.argc = -1;
             globalThis.kind = '';
@@ -278,7 +278,7 @@ def test_callback_receives_one_deadline_argument():
 
 @on_only
 def test_deadline_did_timeout_is_false():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.dt = null;
             globalThis.dtType = '';
@@ -291,7 +291,7 @@ def test_deadline_did_timeout_is_false():
 
 @on_only
 def test_deadline_time_remaining_returns_the_fixed_budget():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.tr = null;
             globalThis.trType = '';
@@ -308,7 +308,7 @@ def test_deadline_time_remaining_returns_the_fixed_budget():
 @on_only
 def test_time_remaining_is_deterministic_and_does_not_decrease():
     # No clock: repeated calls within one callback must return the same value.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.vals = [];
             requestIdleCallback(function (d) {
@@ -324,7 +324,7 @@ def test_time_remaining_is_deterministic_and_does_not_decrease():
 
 @on_only
 def test_deadline_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.after = null;
             requestIdleCallback(function (d) {
@@ -338,7 +338,7 @@ def test_deadline_is_read_only():
 
 @on_only
 def test_each_callback_gets_its_own_deadline():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.same = null;
             globalThis.first = null;
@@ -353,7 +353,7 @@ def test_each_callback_gets_its_own_deadline():
 
 @on_only
 def test_valid_timeout_is_accepted():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for opts in ("{timeout: 100}", "{timeout: 0}", "{timeout: 1.5}",
                      "{timeout: 2000}"):
             assert page.eval(
@@ -362,7 +362,7 @@ def test_valid_timeout_is_accepted():
 
 @on_only
 def test_absent_or_empty_options_accepted():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for opts in ("", ", undefined", ", null", ", {}",
                      ", {timeout: undefined}"):
             assert page.eval(
@@ -371,7 +371,7 @@ def test_absent_or_empty_options_accepted():
 
 @on_only
 def test_unknown_option_keys_are_ignored():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval(
             "typeof requestIdleCallback(function(){}, {priority: 'low', x: 1})") \
             == "number"
@@ -379,27 +379,27 @@ def test_unknown_option_keys_are_ignored():
 
 @on_only
 def test_non_object_options_raises_type_error():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for bad in ("42", "'str'", "true"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(f"requestIdleCallback(function(){{}}, {bad})")
             assert info.value.name == "TypeError"
 
 
 @on_only
 def test_non_number_timeout_raises_type_error():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for bad in ("'100'", "{}", "[]", "true", "null"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(f"requestIdleCallback(function(){{}}, {{timeout: {bad}}})")
             assert info.value.name == "TypeError"
 
 
 @on_only
 def test_non_finite_or_negative_timeout_raises_type_error():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for bad in ("NaN", "Infinity", "-Infinity", "-1", "-0.5"):
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(f"requestIdleCallback(function(){{}}, {{timeout: {bad}}})")
             assert info.value.name == "TypeError"
 
@@ -407,9 +407,9 @@ def test_non_finite_or_negative_timeout_raises_type_error():
 @on_only
 def test_rejected_options_queues_nothing():
     # A validation failure must not leave a half-registered callback behind.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.ran = 0")
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("requestIdleCallback(function () { ran++ }, {timeout: 'x'})")
         page.run_idle_callbacks()
         assert page.eval("ran") == 0
@@ -419,7 +419,7 @@ def test_rejected_options_queues_nothing():
 def test_timeout_has_no_firing_semantics():
     # NON-GOAL guard: timeout is recorded only. A timeout of 0 must not make the
     # callback run any earlier (i.e. without a pump), and it must not run twice.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function () { log.push('zero') }, {timeout: 0});
@@ -437,7 +437,7 @@ def test_timeout_has_no_firing_semantics():
 
 @on_only
 def test_idle_pump_does_not_fire_timers_or_frames():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             setTimeout(function () { log.push('timeout') }, 0);
@@ -453,7 +453,7 @@ def test_idle_pump_does_not_fire_timers_or_frames():
 
 @on_only
 def test_timer_and_frame_pumps_do_not_run_idle_callbacks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function () { log.push('idle') });
@@ -469,7 +469,7 @@ def test_timer_and_frame_pumps_do_not_run_idle_callbacks():
 
 @on_only
 def test_idle_pump_does_not_drain_microtasks():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             Promise.resolve().then(function () { log.push('job') });
@@ -485,7 +485,7 @@ def test_idle_pump_does_not_drain_microtasks():
 def test_handle_spaces_do_not_cross_cancel():
     # cancelIdleCallback must not cancel a timer or a frame callback, and
     # clearTimeout / cancelAnimationFrame must not cancel an idle callback.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             globalThis.t = setTimeout(function () { log.push('timeout') }, 0);
@@ -496,7 +496,7 @@ def test_handle_spaces_do_not_cross_cancel():
         page.run_timers()
         page.run_animation_frame()
         assert page.eval("log.join(',')") == "timeout,frame"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             globalThis.h = requestIdleCallback(function () { log.push('idle') });
@@ -511,7 +511,7 @@ def test_handle_spaces_do_not_cross_cancel():
 
 @on_only
 def test_throwing_callback_is_swallowed_and_round_continues():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("""
             globalThis.log = [];
             requestIdleCallback(function () { throw new Error('boom') });
@@ -524,7 +524,7 @@ def test_throwing_callback_is_swallowed_and_round_continues():
 
 @on_only
 def test_non_function_or_missing_argument_is_ignored():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for bad in ("undefined", "null", "42", "'str'", "{}", "[]"):
             assert page.eval(f"typeof requestIdleCallback({bad})") == "undefined"
         assert page.eval("typeof requestIdleCallback()") == "undefined"
@@ -537,7 +537,7 @@ def test_non_function_or_missing_argument_is_ignored():
 
 @on_only
 def test_globals_present_in_a_loaded_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", BASE)
         assert page.eval("typeof requestIdleCallback") == "function"
         assert page.eval("typeof cancelIdleCallback") == "function"
@@ -545,7 +545,7 @@ def test_globals_present_in_a_loaded_generation():
 
 @on_only
 def test_repeated_load_keeps_the_globals_and_resets_the_queue():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for generation in range(3):
             page.eval("globalThis.ran = 0; requestIdleCallback(function () { ran++ })")
             page.load("<html><body></body></html>", f"{BASE}{generation}")
@@ -563,7 +563,7 @@ def test_html_script_can_queue_an_idle_callback():
       requestIdleCallback(function (d) { log.push('from-html:' + d.timeRemaining()) });
     </script></body></html>
     """
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html, BASE)
         assert page.eval("log.join(',')") == ""  # a load does not pump
         page.run_idle_callbacks()
@@ -574,27 +574,27 @@ def test_html_script_can_queue_an_idle_callback():
 
 @on_only
 def test_pump_after_dispose_raises():
-    page = iv8.Page()
+    page = liv8.Page()
     page.eval("requestIdleCallback(function () {})")
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_idle_callbacks()
 
 
 @on_only
 def test_other_pumps_still_raise_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.dispose()
     for pump in ("run_idle_callbacks", "run_animation_frame", "run_timers",
                  "run_jobs"):
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             getattr(page, pump)()
 
 
 @on_only
 def test_dispose_with_pending_callbacks_is_clean():
     # Queued callbacks hold V8 handles; disposal must release them without error.
-    page = iv8.Page()
+    page = liv8.Page()
     page.eval("""
         for (let i = 0; i < 10; i++) {
             requestIdleCallback(function () {}, {timeout: 100});

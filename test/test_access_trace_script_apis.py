@@ -6,17 +6,17 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://script-apis.test/"
 HTML = '<html><head></head><body><div id="d" style="color: red; width: 20px !important"></div></body></html>'
 
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         value.eval("globalThis.postAlias=postMessage;globalThis.taskAlias=scheduler.postTask.bind(scheduler);globalThis.mediaAlias=matchMedia")
         yield value
@@ -58,7 +58,7 @@ def test_cached_post_message_records_once_and_preserves_async_clone_delivery(pag
 ])
 def test_post_message_validation_errors_have_one_failed_entry(page, expression, count):
     begin(page, "window.postMessage")
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval(expression, name="script-api.js")
     assert error.value.name == "TypeError"
     record, = records(page, "window", "postMessage")
@@ -241,7 +241,7 @@ def test_style_constructor_and_defining_prototype_method_references_are_visible(
         record, = records(page, "CSSStyleDeclaration.prototype", member, "get")
         assert record["outcome"] == "returned" and record["value_summary"] == "function"
     assert watch_paths(page) == []
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval("new styleCtor()", name="script-api.js")
     assert error.value.name == "TypeError"
     record, = records(page, "window", "CSSStyleDeclaration")

@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://reflect-target.test/"
@@ -17,7 +17,7 @@ def _load(page):
 
 @on_only
 def test_reflect_get_has_and_ownkeys_report_host_object_targets():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_reflect_get(enabled=True)
         page.watch_reflect_has(enabled=True)
@@ -50,7 +50,7 @@ def test_reflect_get_has_and_ownkeys_report_host_object_targets():
 
 @on_only
 def test_reflect_targets_distinguish_same_property_and_preserve_channels():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_reflect_get(enabled=True)
         page.watch_reflect_has(enabled=True)
@@ -78,7 +78,7 @@ def test_reflect_targets_distinguish_same_property_and_preserve_channels():
 
 @on_only
 def test_reflect_target_metadata_survives_load_and_unknown_targets():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_reflect_get(enabled=True)
         page.eval("Reflect.get(navigator, 'userAgent');", name="one.js")

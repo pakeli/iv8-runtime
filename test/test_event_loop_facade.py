@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://event-loop.test/"
@@ -19,17 +19,17 @@ def _load(page):
 
 def test_surface_shape():
     for name in ("tick", "advance", "run_until_idle"):
-        assert callable(getattr(iv8.Page, name, None))
-    assert hasattr(iv8.Page, "event_loop_time_ms")
+        assert callable(getattr(liv8.Page, name, None))
+    assert hasattr(liv8.Page, "event_loop_time_ms")
     for name in ("EventLoop", "eventLoop", "loop"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 # --- clock and timer ordering ---------------------------------------------------
 
 @on_only
 def test_initial_clock_and_advance_window():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.event_loop_time_ms == 0
         page.eval("""
@@ -52,7 +52,7 @@ def test_initial_clock_and_advance_window():
 
 @on_only
 def test_same_due_registration_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => log.push('first'), 10);
@@ -64,7 +64,7 @@ def test_same_due_registration_order():
 
 @on_only
 def test_microtask_checkpoint_before_and_after_task():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             queueMicrotask(() => log.push('pre'));
@@ -80,7 +80,7 @@ def test_microtask_checkpoint_before_and_after_task():
 
 @on_only
 def test_nested_timer_inside_and_outside_window():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => {
@@ -99,7 +99,7 @@ def test_nested_timer_inside_and_outside_window():
 
 @on_only
 def test_advance_without_work_still_moves_clock():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.advance(123) is True
         assert page.event_loop_time_ms == 123
@@ -109,7 +109,7 @@ def test_advance_without_work_still_moves_clock():
 
 @on_only
 def test_interval_runs_multiple_times_in_window():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.ticks = 0;
@@ -124,7 +124,7 @@ def test_interval_runs_multiple_times_in_window():
 
 @on_only
 def test_zero_delay_interval_has_virtual_progress():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.ticks = 0;
@@ -140,7 +140,7 @@ def test_zero_delay_interval_has_virtual_progress():
 
 @on_only
 def test_run_until_idle_advances_to_future_timers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => {
@@ -156,7 +156,7 @@ def test_run_until_idle_advances_to_future_timers():
 
 @on_only
 def test_run_until_idle_interval_is_bounded():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.ticks = 0;
@@ -172,7 +172,7 @@ def test_run_until_idle_interval_is_bounded():
 
 @on_only
 def test_advance_max_steps_caps_self_rescheduling_timeout():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.ticks = 0;
@@ -191,7 +191,7 @@ def test_advance_max_steps_caps_self_rescheduling_timeout():
 
 @on_only
 def test_tick_runs_one_current_timer_and_never_advances_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => {
@@ -210,7 +210,7 @@ def test_tick_runs_one_current_timer_and_never_advances_time():
 
 @on_only
 def test_tick_with_no_work_is_false():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.tick() is False
 
@@ -219,7 +219,7 @@ def test_tick_with_no_work_is_false():
 
 @on_only
 def test_cancel_timeout_and_interval():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             const id = setTimeout(() => log.push('cancelled'), 0);
@@ -237,7 +237,7 @@ def test_cancel_timeout_and_interval():
 
 @on_only
 def test_throwing_timer_does_not_stop_later_work():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => { throw new Error('boom'); }, 0);
@@ -252,7 +252,7 @@ def test_throwing_timer_does_not_stop_later_work():
 
 @on_only
 def test_load_resets_clock_and_pending_timers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("setTimeout(() => log.push('old'), 100);")
         assert page.advance(50) is True
@@ -269,7 +269,7 @@ def test_load_resets_clock_and_pending_timers():
 
 @on_only
 def test_legacy_pumps_stay_independent_of_virtual_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => {
@@ -288,7 +288,7 @@ def test_legacy_pumps_stay_independent_of_virtual_time():
 def test_legacy_raf_and_idle_pumps_still_work():
     # M11-30 integrates rAF/idle into the facade; the legacy one-queue pumps
     # remain available and do not advance the facade's virtual clock.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.raf = 0;
@@ -307,7 +307,7 @@ def test_legacy_raf_and_idle_pumps_still_work():
 
 @on_only
 def test_argument_validation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         for bad in (-1, True, False, 1.5, "1", None):
             with pytest.raises(TypeError):
@@ -321,22 +321,22 @@ def test_argument_validation():
 
 @on_only
 def test_disposed_page_uses_the_existing_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     _load(page)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.tick()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.advance(1)
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.run_until_idle()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.event_loop_time_ms
 
 
 @on_only
 def test_no_new_js_globals():
     # The facade is Python-side only; no JS global is installed.
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for name in ("tick", "advance", "runUntilIdle", "eventLoopTime"):
             assert page.eval(f"typeof globalThis.{name}") == "undefined"

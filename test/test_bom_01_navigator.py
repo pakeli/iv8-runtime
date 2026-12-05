@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build")
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build")
 BASE = "https://bom-capabilities.test/page/"
 HTML = "<html><head></head><body></body></html>"
 REFERENCE = json.loads((Path(__file__).parent / "fixtures" / "bom_01" /
@@ -52,7 +52,7 @@ def event_keys(records):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -246,7 +246,7 @@ def test_failed_native_entries_have_completed_exception_trace(page, operation):
     expressions = {"dictionary": "bomPending.call(bomScheduling,17)",
                    "receiver": "bomPending.call({}, {})", "getter": "bomGetter.call({})"}
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval(expressions[operation], name="bom-error.js")
     assert caught.value.name == "TypeError"
     record, = events(page)
@@ -291,13 +291,13 @@ def test_nested_wrappers_reset_on_reload_and_are_separate_between_pages(page):
     end_debug_capture(page)
     assert page.eval("navigator.scheduling.localMarker===undefined&&navigator.connection.localMarker===undefined")
     page.eval("navigator.scheduling.localMarker=2;")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert other.eval("navigator.scheduling.localMarker===undefined")
         assert read_debug_capture(other)["events"] == [] and other.read_watch_api_hits() == []
 
 
 def test_debug_prints_completed_calls_and_prod_preserves_quiet_behavior(capsys):
-    with iv8.Page(mode="debug") as value:
+    with liv8.Page(mode="debug") as value:
         value.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         value.eval("navigator.getGamepads();navigator.scheduling.isInputPending({includeContinuous:true});")
@@ -306,7 +306,7 @@ def test_debug_prints_completed_calls_and_prod_preserves_quiet_behavior(capsys):
         assert output.count("CALL navigator.scheduling.isInputPending(<Object>) -> false") == 1
         assert "GET navigator.scheduling -> <Scheduling>" in output
         assert read_debug_capture(value)["events"] == []
-    with iv8.Page(mode="prod") as value:
+    with liv8.Page(mode="prod") as value:
         value.load(HTML, BASE)
         assert value.eval("navigator.scheduling.isInputPending()===false&&navigator.getGamepads().length===8")
         assert capsys.readouterr().out == ""

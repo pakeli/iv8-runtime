@@ -15,9 +15,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://usp.test/"
@@ -27,16 +27,16 @@ BASE = "https://usp.test/"
 
 def test_no_new_python_surface():
     for name in ("URLSearchParams", "URL", "FormData", "Document"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("URLSearchParams", "URL"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- global present + empty construction ----------------------------------------
 
 @on_only
 def test_global_present_and_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("typeof URLSearchParams") == "function"
         assert page.eval("new URLSearchParams().toString()") == ""
@@ -48,7 +48,7 @@ def test_global_present_and_empty():
 
 @on_only
 def test_parse_string():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # leading '?' is dropped
         assert page.eval(
@@ -74,7 +74,7 @@ def test_parse_string():
 
 @on_only
 def test_duplicate_keys():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -93,7 +93,7 @@ def test_duplicate_keys():
 
 @on_only
 def test_get_missing_is_null():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new URLSearchParams('a=1').get('missing')") is None
 
@@ -102,7 +102,7 @@ def test_get_missing_is_null():
 
 @on_only
 def test_append():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -117,7 +117,7 @@ def test_append():
 
 @on_only
 def test_set_replaces_first_in_place():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # set replaces the FIRST same-named entry in place and removes the rest
         assert page.eval(
@@ -138,7 +138,7 @@ def test_set_replaces_first_in_place():
 
 @on_only
 def test_delete():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -155,7 +155,7 @@ def test_delete():
 
 @on_only
 def test_tostring_no_leading_question():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new URLSearchParams('?a=1').toString()") == "a=1"
         assert page.eval("new URLSearchParams('a=1').toString()[0]") == "a"
@@ -165,7 +165,7 @@ def test_tostring_no_leading_question():
 
 @on_only
 def test_percent_and_plus_codec():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # decode: '+' -> space, %XX -> byte
         assert page.eval("new URLSearchParams('a=b+c').get('a')") == "b c"
@@ -199,7 +199,7 @@ def test_percent_and_plus_codec():
 
 @on_only
 def test_copy_from_another():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -218,17 +218,17 @@ def test_copy_from_another():
 
 @on_only
 def test_unsupported_init_and_requires_new():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # record / pair-list objects are not supported this phase
         for expr in ("new URLSearchParams({a: 1})",
                      "new URLSearchParams([['a', '1']])",
                      "new URLSearchParams(new URL('https://a.com/'))"):
-            with pytest.raises(iv8.JSError) as ei:
+            with pytest.raises(liv8.JSError) as ei:
                 page.eval(expr)
             assert ei.value.name == "TypeError"
         # calling without new
-        with pytest.raises(iv8.JSError) as ei:
+        with pytest.raises(liv8.JSError) as ei:
             page.eval("URLSearchParams('a=1')")
         assert ei.value.name == "TypeError"
 
@@ -237,7 +237,7 @@ def test_unsupported_init_and_requires_new():
 
 @on_only
 def test_string_coercion_of_args():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -255,7 +255,7 @@ def test_string_coercion_of_args():
 
 @on_only
 def test_frozen_surface():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # no iterator protocol / entries / keys / values / forEach / sort / size
         assert page.eval(
@@ -278,7 +278,7 @@ def test_frozen_surface():
 
 @on_only
 def test_repeated_load_reinstalls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new URLSearchParams('a=1').get('a')") == "1"
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
@@ -292,11 +292,11 @@ def test_repeated_load_reinstalls():
 
 @on_only
 def test_dispose_stale():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     assert page.eval("new URLSearchParams('a=1').get('a')") == "1"
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("new URLSearchParams('a=1')")
 
 
@@ -308,7 +308,7 @@ def test_dispose_stale():
     ("a+b%2Bc", "a b+c", "a+b%2Bc"),
 ])
 def test_malformed_escapes_and_plus_keep_existing_canonical_form(encoded, decoded, canonical):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         query = json.dumps("key=" + encoded)
         assert page.eval("new URLSearchParams(" + query + ").get('key')") == decoded
         assert page.eval("new URLSearchParams(" + query + ").toString()") == "key=" + canonical
@@ -316,7 +316,7 @@ def test_malformed_escapes_and_plus_keep_existing_canonical_form(encoded, decode
 
 @on_only
 def test_empty_names_values_and_first_equals_preserve_pair_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""
             (() => {
               const params = new URLSearchParams('&&=first&x&=second&&x=&value=a=b');
@@ -331,7 +331,7 @@ def test_empty_names_values_and_first_equals_preserve_pair_order():
 
 @on_only
 def test_nul_and_unicode_survive_private_state_round_trips():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""
             (() => {
               const params = new URLSearchParams('key=%00%E5%80%BC');
@@ -345,7 +345,7 @@ def test_nul_and_unicode_survive_private_state_round_trips():
 
 @on_only
 def test_encoded_key_mutation_keeps_copy_and_url_snapshot_isolated():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("""
             (() => {
               const url = new URL('https://query.test/?a%2Bb=1&x=0&a%2Bb=2');

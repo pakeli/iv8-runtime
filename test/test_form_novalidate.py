@@ -16,9 +16,9 @@ Assertions use .noValidate / .method / ... / getAttribute / hasAttribute / typeo
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://formnovalidate.test/"
@@ -28,8 +28,8 @@ BASE = "https://formnovalidate.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLFormElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "noValidate")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "noValidate")
 
 
 # --- .noValidate only on <form>, absent on non-form -----------------------------
@@ -39,7 +39,7 @@ def test_novalidate_only_on_form():
     html = ("<html><body><form id='f'></form>"
             "<input id='in'><button id='bt'></button><div id='dv'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('f').noValidate") == "boolean"
         for eid in ("in", "bt", "dv"):
@@ -58,7 +58,7 @@ def test_novalidate_only_on_form():
 
 @on_only
 def test_default_false():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         assert page.eval("document.getElementById('f').noValidate") is False
         assert page.eval("document.createElement('form').noValidate") is False
@@ -68,7 +68,7 @@ def test_default_false():
 
 @on_only
 def test_parse_novalidate_true():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' novalidate></form></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('f').noValidate") is True
@@ -82,7 +82,7 @@ def test_parse_novalidate_true():
 
 @on_only
 def test_write_boolean_coercion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -107,7 +107,7 @@ def test_write_boolean_coercion():
 
 @on_only
 def test_decoupled_from_attribute():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' novalidate></form></body></html>",
                   base_url=BASE)
         assert page.eval(
@@ -135,7 +135,7 @@ def test_decoupled_from_attribute():
 
 @on_only
 def test_detached_form_read_write():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -155,7 +155,7 @@ def test_detached_form_read_write():
 def test_reset_does_not_affect_novalidate():
     html = ("<html><body><form id='f' novalidate>"
             "<input id='i' value='seed'></form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -175,7 +175,7 @@ def test_reset_does_not_affect_novalidate():
 
 @on_only
 def test_submit_request_submit_do_not_affect_novalidate():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' novalidate></form></body></html>",
                   base_url=BASE)
         assert page.eval(
@@ -195,7 +195,7 @@ def test_submit_request_submit_do_not_affect_novalidate():
 
 @on_only
 def test_novalidate_independent_of_other_metadata():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body>"
                        "<form id='f' method='post' action='/go' "
                        "enctype='text/plain' target='_blank' novalidate></form></body></html>",
@@ -223,7 +223,7 @@ def test_novalidate_independent_of_other_metadata():
 @on_only
 def test_script_in_form_inert():
     html = "<html><body><form id='f'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -245,7 +245,7 @@ def test_script_in_form_inert():
 
 @on_only
 def test_repeated_load_reseeds():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' novalidate></form></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('f').noValidate") is True
@@ -260,8 +260,8 @@ def test_repeated_load_reseeds():
 def test_failed_load_keeps_novalidate():
     html = ("<html><body><form id='f' novalidate></form>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval("document.getElementById('f').noValidate") is True
@@ -271,23 +271,23 @@ def test_failed_load_keeps_novalidate():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('f')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('f')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

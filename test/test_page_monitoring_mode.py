@@ -5,11 +5,11 @@ import threading
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build")
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build")
 BASE = "https://monitoring-mode.test/page/"
 HTML = "<html><head></head><body><div id='original'></div></body></html>"
 PUMPS = [
@@ -25,7 +25,7 @@ PUMPS = [
 
 @pytest.mark.parametrize("options", [{}, {"mode": "prod"}], ids=["default", "prod"])
 def test_fresh_page_and_default_load_do_not_enable_or_print_monitoring(capsys, options):
-    with iv8.Page(**options) as page:
+    with liv8.Page(**options) as page:
         assert isinstance(page.eval("navigator.userAgent"), str)
         page.load("<script>navigator.userAgent</script>", BASE)
         assert capsys.readouterr().out == ""
@@ -34,7 +34,7 @@ def test_fresh_page_and_default_load_do_not_enable_or_print_monitoring(capsys, o
 
 
 def test_debug_constructor_observes_eval_before_the_first_load(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         assert capsys.readouterr().out == ""
         assert page.eval("navigator.hardwareConcurrency") == 8
         assert capsys.readouterr().out.splitlines() == [
@@ -42,7 +42,7 @@ def test_debug_constructor_observes_eval_before_the_first_load(capsys):
             "GET navigator.hardwareConcurrency -> 8",
         ]
         assert page._native._drain_debug_log()["events"] == []
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             page.eval("navigator.userAgent; throw new Error('before-load')", name="before-load.js")
         assert caught.value.message == "before-load"
         assert caught.value.resource_name == "before-load.js"
@@ -51,7 +51,7 @@ def test_debug_constructor_observes_eval_before_the_first_load(capsys):
 
 
 def test_constructor_mode_coexists_with_positional_environment(capsys):
-    with iv8.Page({"userAgent": "constructor-mode-agent"}, mode="debug") as page:
+    with liv8.Page({"userAgent": "constructor-mode-agent"}, mode="debug") as page:
         for load_first in [False, True]:
             if load_first:
                 page.load(HTML, BASE)
@@ -60,7 +60,7 @@ def test_constructor_mode_coexists_with_positional_environment(capsys):
 
 
 def test_empty_debug_load_has_no_environment_bootstrap_noise(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         output = capsys.readouterr().out
         assert output == ""
@@ -74,7 +74,7 @@ def test_debug_load_prints_inline_resource_and_host_script_use_in_order(capsys):
         <script>navigator.userAgent;</script>
         <script src="external.js"></script>
         </head><body></body></html>"""
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(html, BASE,
                   resources={BASE + "external.js": "screen.width;"},
                   scripts=[{"name": "host-script.js", "code": "history.length;"}])
@@ -96,7 +96,7 @@ def test_debug_observes_user_api_access_inside_load_lifecycle_listeners(capsys):
             screen.width;
         });
         </script></head><body></body></html>"""
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(html, BASE)
         output = capsys.readouterr().out
         assert output.count("GET navigator.hardwareConcurrency") == 1
@@ -106,7 +106,7 @@ def test_debug_observes_user_api_access_inside_load_lifecycle_listeners(capsys):
 
 
 def test_debug_eval_streams_actual_values_and_does_not_repeat_prior_events(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         assert page.eval("navigator.hardwareConcurrency", name="debug-eval.js") == 8
@@ -116,14 +116,14 @@ def test_debug_eval_streams_actual_values_and_does_not_repeat_prior_events(capsy
         assert page.eval("2 + 3") == 5
         assert capsys.readouterr().out == ""
         value = page.eval("navigator")
-        assert isinstance(value, iv8.JSValue) and value.context_alive
+        assert isinstance(value, liv8.JSValue) and value.context_alive
         assert "GET window.navigator" in capsys.readouterr().out
 
 
 def test_debug_script_src_get_and_set_print_the_complete_url_and_prod_stays_quiet(capsys):
     url = "https://cdn.example.test/library/" + "runtime-module-" * 40 + "?token=" + "abcdef0123456789" * 20 + "#tail"
     setup = "globalThis.long_script=document.createElement('script');long_script.src=" + json.dumps(url)
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         page.eval(setup)
@@ -133,7 +133,7 @@ def test_debug_script_src_get_and_set_print_the_complete_url_and_prod_stays_quie
         output = capsys.readouterr().out.splitlines()
         assert len(output) == 1 and output[0].startswith("GET script.src -> ")
         assert json.loads(output[0][len("GET script.src -> "):]) == url
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         page.eval(setup)
         assert page.eval("long_script.src") == url
@@ -145,7 +145,7 @@ def test_debug_script_src_get_and_set_print_the_complete_url_and_prod_stays_quie
                          ids=[entry[0] for entry in PUMPS])
 def test_debug_prints_callback_api_use_after_every_event_pump(
         capsys, method, setup, arguments, expected, load_first):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         if load_first:
             page.load(HTML, BASE)
         page.eval(setup)
@@ -164,11 +164,11 @@ def test_debug_prints_callback_api_use_after_every_event_pump(
 ])
 def test_debug_flushes_before_propagating_the_same_native_exception(
         capsys, monkeypatch, method, arguments):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         native = page._native
-        failure = iv8.JSError("Error", "native execution failed", "original stack",
+        failure = liv8.JSError("Error", "native execution failed", "original stack",
                               "failed-pump.js", 7, 11)
 
         def fail_after_api_use(*unused_arguments, **unused_keywords):
@@ -180,7 +180,7 @@ def test_debug_flushes_before_propagating_the_same_native_exception(
                 return fail_after_api_use if name == method else getattr(native, name)
 
         monkeypatch.setattr(page, "_native", FailingNative())
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             getattr(page, method)(*arguments)
         assert caught.value is failure
         assert "GET navigator.userAgent" in capsys.readouterr().out
@@ -188,12 +188,12 @@ def test_debug_flushes_before_propagating_the_same_native_exception(
 
 
 def test_rejected_busy_eval_does_not_drain_an_active_call_trace(capsys, monkeypatch):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         native = page._native
         native.eval("navigator.userAgent", False, "active-thread.js")
-        failure = iv8.JSContextBusyError("an operation is already active")
+        failure = liv8.JSContextBusyError("an operation is already active")
         drains = []
         class BusyNative:
             def __getattr__(self, name):
@@ -208,7 +208,7 @@ def test_rejected_busy_eval_does_not_drain_an_active_call_trace(capsys, monkeypa
                     return drain
                 return getattr(native, name)
         monkeypatch.setattr(page, "_native", BusyNative())
-        with pytest.raises(iv8.JSContextBusyError) as caught:
+        with pytest.raises(liv8.JSContextBusyError) as caught:
             page.eval("screen.width")
         assert caught.value is failure
         assert drains == [] and capsys.readouterr().out == ""
@@ -218,7 +218,7 @@ def test_rejected_busy_eval_does_not_drain_an_active_call_trace(capsys, monkeypa
 
 @pytest.mark.parametrize("throws", [False, True], ids=["return", "exception"])
 def test_stdout_failure_preserves_original_eval_result_or_error(capsys, monkeypatch, throws):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         native = page._native
@@ -227,7 +227,7 @@ def test_stdout_failure_preserves_original_eval_result_or_error(capsys, monkeypa
         def record_eval(*arguments):
             try:
                 return native.eval(*arguments)
-            except iv8.JSError as error:
+            except liv8.JSError as error:
                 original_errors.append(error)
                 raise
 
@@ -243,7 +243,7 @@ def test_stdout_failure_preserves_original_eval_result_or_error(capsys, monkeypa
         with monkeypatch.context() as output_patch:
             output_patch.setattr("builtins.print", fail_print)
             if throws:
-                with pytest.raises(iv8.JSError) as caught:
+                with pytest.raises(liv8.JSError) as caught:
                     page.eval("navigator.userAgent; throw new TypeError('output sentinel')",
                               name="mode-output-error.js")
                 assert caught.value is original_errors[0]
@@ -258,10 +258,10 @@ def test_stdout_failure_preserves_original_eval_result_or_error(capsys, monkeypa
 
 
 def test_debug_eval_logs_throwing_native_entry_before_raising_js_error(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             page.eval("document.body.appendChild(1)", name="mode-native-error.js")
         assert caught.value.name == "TypeError"
         assert caught.value.resource_name == "mode-native-error.js"
@@ -285,8 +285,8 @@ def test_debug_failed_load_still_prints_earlier_api_entries(capsys, script_kind)
     else:
         resource_name = "mode-host-failure.js"
         options["scripts"] = [{"name": resource_name, "code": code}]
-    with iv8.Page(mode="debug") as page:
-        with pytest.raises(iv8.JSError) as caught:
+    with liv8.Page(mode="debug") as page:
+        with pytest.raises(liv8.JSError) as caught:
             page.load(html, BASE, **options)
         assert caught.value.name == "Error"
         assert caught.value.message == "mode-load-failure"
@@ -297,17 +297,17 @@ def test_debug_failed_load_still_prints_earlier_api_entries(capsys, script_kind)
 
 
 def test_debug_prints_before_python_result_conversion_failure(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
-        with pytest.raises(iv8.JSConversionError):
+        with pytest.raises(liv8.JSConversionError):
             page.eval("navigator.userAgent; (() => 1)", to_py=True)
         assert "GET navigator.userAgent" in capsys.readouterr().out
         assert page._native._drain_debug_log()["events"] == []
 
 
 def test_constructor_debug_mode_survives_repeated_reload(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         assert capsys.readouterr().out == ""
         for _ in range(2):
             page.load("<script>screen.width</script>", BASE)
@@ -319,7 +319,7 @@ def test_constructor_debug_mode_survives_repeated_reload(capsys):
 
 
 def test_constructor_prod_stays_quiet_across_repeated_reload(capsys):
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         for _ in range(2):
             page.load("<script>navigator.userAgent</script>", BASE)
             page.eval("screen.width")
@@ -329,7 +329,7 @@ def test_constructor_prod_stays_quiet_across_repeated_reload(capsys):
 
 
 def test_debug_reload_discards_preexisting_internal_batch_without_bootstrap_noise(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page._native.eval("navigator.userAgent", False, "internal-test.js")
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
@@ -340,7 +340,7 @@ def test_debug_reload_discards_preexisting_internal_batch_without_bootstrap_nois
 
 
 def test_prod_does_not_disable_separate_call_watch_channel(capsys):
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.watch_apis(["document.querySelector"])
         page.load(HTML, BASE)
         page.eval("document.querySelector('#original')")
@@ -350,7 +350,7 @@ def test_prod_does_not_disable_separate_call_watch_channel(capsys):
 
 
 def test_debug_emits_more_than_default_trace_capacity_without_dropping(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         page.eval("globalThis.cachedNavigator=navigator")
         capsys.readouterr()
@@ -363,7 +363,7 @@ def test_debug_emits_more_than_default_trace_capacity_without_dropping(capsys):
 
 
 def test_debug_and_prod_modes_are_independent_between_pages(capsys):
-    with iv8.Page(mode="debug") as debug_page, iv8.Page(mode="prod") as prod_page:
+    with liv8.Page(mode="debug") as debug_page, liv8.Page(mode="prod") as prod_page:
         debug_page.load(HTML, BASE)
         prod_page.load(HTML, BASE)
         capsys.readouterr()
@@ -380,7 +380,7 @@ def test_debug_and_prod_modes_are_independent_between_pages(capsys):
 @pytest.mark.parametrize("load_mode", ["debug", "prod", None])
 def test_removed_load_mode_is_rejected_without_reloading_or_changing_logging(
         capsys, constructor_mode, load_mode):
-    with iv8.Page(mode=constructor_mode) as page:
+    with liv8.Page(mode=constructor_mode) as page:
         page.load(HTML, BASE)
         page.eval("globalThis.preserved=19")
         capsys.readouterr()
@@ -400,7 +400,7 @@ def test_removed_load_mode_is_rejected_without_reloading_or_changing_logging(
 
 
 def test_load_rejects_a_fifth_positional_argument_without_reloading(capsys):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         page.eval("globalThis.preserved=23")
         with pytest.raises(TypeError):
@@ -415,7 +415,7 @@ def test_load_rejects_a_fifth_positional_argument_without_reloading(capsys):
 ])
 def test_debug_execution_owns_trace_until_output_finishes(
         capsys, monkeypatch, competing_operation):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         drain_reached = threading.Event()
@@ -444,7 +444,7 @@ def test_debug_execution_owns_trace_until_output_finishes(
         owner.start()
         try:
             assert drain_reached.wait(5), "debug owner never reached output"
-            with pytest.raises(iv8.JSContextBusyError):
+            with pytest.raises(liv8.JSContextBusyError):
                 if competing_operation == "eval":
                     page.eval("screen.width")
                 elif competing_operation == "load_inline":
@@ -471,7 +471,7 @@ def test_debug_execution_owns_trace_until_output_finishes(
 @pytest.mark.parametrize("interrupt_type", [KeyboardInterrupt, SystemExit])
 def test_output_interrupt_propagates_and_releases_execution_guard(
         capsys, monkeypatch, interrupt_type):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         interruption = interrupt_type("debug output was interrupted")

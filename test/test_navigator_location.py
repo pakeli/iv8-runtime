@@ -8,9 +8,9 @@ Python API and no navigation behaviour.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 # The fixed page base URL and its expected decomposition (see page_state.cpp).
@@ -35,20 +35,20 @@ EXPECTED_NAVIGATOR = {
 
 def test_no_new_public_python_api_for_m2_3():
     for name in ("navigator", "location", "window", "document"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_still_minimal_after_m2_3():
     # No navigation surface leaked onto the Python Page.
     for forbidden in ("navigate", "reload", "assign", "replace", "goto"):
-        assert not hasattr(iv8.Page, forbidden)
+        assert not hasattr(liv8.Page, forbidden)
 
 
 # --- existence ------------------------------------------------------------------
 
 @on_only
 def test_navigator_and_location_exist():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("typeof navigator") == "object"
         assert page.eval("typeof location") == "object"
 
@@ -57,7 +57,7 @@ def test_navigator_and_location_exist():
 
 @on_only
 def test_navigator_values():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for prop, expected in EXPECTED_NAVIGATOR.items():
             assert page.eval(f"navigator.{prop}") == expected
         assert page.eval("navigator.webdriver") is False
@@ -67,14 +67,14 @@ def test_navigator_values():
 
 @on_only
 def test_location_values():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for prop, expected in EXPECTED_LOCATION.items():
             assert page.eval(f"location.{prop}") == expected
 
 
 @on_only
 def test_location_tostring_equals_href():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("location.toString()") == page.eval("location.href")
         assert page.eval("location.toString() === location.href") is True
         assert page.eval("`${location}`") == "https://iv8.invalid/"
@@ -84,7 +84,7 @@ def test_location_tostring_equals_href():
 
 @on_only
 def test_location_is_read_only_and_does_not_navigate():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         # Sloppy-mode write to a getter-only accessor is a silent no-op; the
         # value is unchanged and no navigation/state migration occurs.
         assert page.eval("location.href = 'https://evil.example/x'; location.href") \
@@ -96,7 +96,7 @@ def test_location_is_read_only_and_does_not_navigate():
 
 @on_only
 def test_navigator_is_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("navigator.webdriver = true; navigator.webdriver") is False
         assert page.eval("navigator.userAgent = 'x'; navigator.userAgent") \
             == "Mozilla/5.0 (compatible; iv8)"
@@ -106,12 +106,12 @@ def test_navigator_is_read_only():
 
 @on_only
 def test_access_after_dispose_uses_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     assert page.eval("navigator.platform") == "iv8"
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("navigator.userAgent")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("location.href")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("location.toString()")

@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://dom-helper-trace.test/"
 HTML = """<html><head></head><body>
 <div id="first" name="alias" class="group a"></div>
@@ -27,7 +27,7 @@ def prepare(page):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         prepare(value)
         yield value

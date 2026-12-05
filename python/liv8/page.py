@@ -489,9 +489,9 @@ class Page:
         and pass it back:
 
         ```python
-        env = iv8.Page.get_default_environment()
+        env = liv8.Page.get_default_environment()
         env["userAgent"] = "custom-agent"
-        page = iv8.Page(environment=env)
+        page = liv8.Page(environment=env)
         ```
 
         Every default is a fixed constant — never derived from the host OS, display,
@@ -576,7 +576,7 @@ class Page:
         except Exception as error:
             # Diagnostics must not replace a script's result or original error.
             try:
-                print(f"WARNING: could not output iv8 access trace: {error}",
+                print(f"WARNING: could not output liv8 access trace: {error}",
                       file=sys.stderr)
             except Exception:
                 pass

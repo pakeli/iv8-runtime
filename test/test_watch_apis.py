@@ -14,9 +14,9 @@ timer/event methods ("window.setTimeout").
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://watch.test/"
@@ -32,19 +32,19 @@ _STD_ALL = {
 # --- API-shape guard (both build modes) -----------------------------------------
 
 def test_surface_shape():
-    assert hasattr(iv8.Page, "watch_apis")
-    assert hasattr(iv8.Page, "read_watch_api_hits")
-    assert set(iv8.__all__) == _STD_ALL
+    assert hasattr(liv8.Page, "watch_apis")
+    assert hasattr(liv8.Page, "read_watch_api_hits")
+    assert set(liv8.__all__) == _STD_ALL
     # explicitly-frozen extras must NOT exist
     for attr in ("clear_watch_apis", "pause", "resume", "watch_api_hits"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- TypeError on bad paths ------------------------------------------------------
 
 @on_only
 def test_bad_paths_type_error():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         for bad in ("not-a-list", 123, {"a": "b"}, ["ok", 5], [None]):
             with pytest.raises(TypeError):
@@ -55,7 +55,7 @@ def test_bad_paths_type_error():
 
 @on_only
 def test_empty_list_valid():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis([])  # enabled, watches nothing
         page.load(
             html="<html><body><div></div>"
@@ -69,7 +69,7 @@ def test_empty_list_valid():
 
 @on_only
 def test_document_method_hit():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.load(
             html="<html><body><div id='d'></div></body></html>",
@@ -92,7 +92,7 @@ def test_element_method_hit():
             "<script id='s' data-x='1'>"
             "document.getElementById('s').getAttribute('data-x');</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["script.getAttribute"])
         page.load(html=html, base_url=BASE)
         hits = page.read_watch_api_hits()
@@ -105,7 +105,7 @@ def test_element_method_hit():
 @on_only
 def test_window_method_hit():
     html = "<html><body><script>setTimeout(function () {}, 0);</script></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["window.setTimeout"])
         page.load(html=html, base_url=BASE)
         hits = page.read_watch_api_hits()
@@ -117,7 +117,7 @@ def test_window_method_hit():
 
 @on_only
 def test_unregistered_not_recorded():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.load(
             html="<html><body><div id='d'></div>"
@@ -132,7 +132,7 @@ def test_unregistered_not_recorded():
 
 @on_only
 def test_duplicate_paths_deduped():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector", "document.querySelector"])
         page.load(
             html="<html><body><div></div>"
@@ -147,7 +147,7 @@ def test_duplicate_paths_deduped():
 
 @on_only
 def test_read_clears():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.load(
             html="<html><body><div></div>"
@@ -162,7 +162,7 @@ def test_read_clears():
 
 @on_only
 def test_config_persists_across_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.load(
             html="<html><body><div></div>"
@@ -188,7 +188,7 @@ def test_no_regression_and_no_pause():
     html = ("<html><body><div id='d'></div>"
             "<script>document.querySelector('div'); globalThis.after = 7;</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.load(html=html, base_url=BASE)
         # the script ran past the watched call (no auto-break/pause)
@@ -204,7 +204,7 @@ def test_no_regression_and_no_pause():
 
 @on_only
 def test_no_js_global_watch_api():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.load(html="<html><body></body></html>", base_url=BASE)
         for g in ("watchApis", "watch_apis", "readWatchApiHits", "__watch__"):
@@ -215,13 +215,13 @@ def test_no_js_global_watch_api():
 
 @on_only
 def test_dispose_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     page.watch_apis(["document.querySelector"])
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.watch_apis(["document.querySelector"])
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.read_watch_api_hits()
 
 
@@ -229,7 +229,7 @@ def test_dispose_error_path():
 
 @on_only
 def test_coexists_with_devtools():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # enabling devtools does not disturb watch recording (and vice-versa)
         url = page.devtools_url()

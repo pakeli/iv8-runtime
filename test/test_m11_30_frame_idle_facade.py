@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-30.test/"
@@ -17,7 +17,7 @@ def _load(page):
 
 @on_only
 def test_raf_runs_at_16ms_frame_boundary():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestAnimationFrame(() => log.push('f1'));
@@ -34,7 +34,7 @@ def test_raf_runs_at_16ms_frame_boundary():
 
 @on_only
 def test_raf_callback_requeues_into_next_frame():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             let n = 0;
@@ -55,7 +55,7 @@ def test_raf_callback_requeues_into_next_frame():
 
 @on_only
 def test_raf_snapshot_does_not_include_same_frame_requeue():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestAnimationFrame(() => {
@@ -71,7 +71,7 @@ def test_raf_snapshot_does_not_include_same_frame_requeue():
 
 @on_only
 def test_idle_runs_when_no_timer_or_frame_is_due():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("requestIdleCallback(() => log.push('idle'));")
         assert page.tick() is True
@@ -82,7 +82,7 @@ def test_idle_runs_when_no_timer_or_frame_is_due():
 
 @on_only
 def test_timer_precedes_idle_at_same_current_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestIdleCallback(() => log.push('idle'));
@@ -96,7 +96,7 @@ def test_timer_precedes_idle_at_same_current_time():
 
 @on_only
 def test_timer_precedes_frame_at_the_same_due_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             setTimeout(() => log.push('timer'), 16);
@@ -108,7 +108,7 @@ def test_timer_precedes_frame_at_the_same_due_time():
 
 @on_only
 def test_microtasks_after_frame_and_idle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestAnimationFrame(() => {
@@ -128,7 +128,7 @@ def test_microtasks_after_frame_and_idle():
 
 @on_only
 def test_run_until_idle_includes_frames_and_idle():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestAnimationFrame(() => log.push('frame'));
@@ -142,7 +142,7 @@ def test_run_until_idle_includes_frames_and_idle():
 
 @on_only
 def test_self_rescheduling_raf_hits_cap():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             let frameCount = 0;
@@ -159,7 +159,7 @@ def test_self_rescheduling_raf_hits_cap():
 
 @on_only
 def test_self_rescheduling_idle_hits_cap():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             let rounds = 0;
@@ -176,7 +176,7 @@ def test_self_rescheduling_idle_hits_cap():
 
 @on_only
 def test_advance_stops_at_frame_cap_without_jumping_clock():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             function again() { requestAnimationFrame(again); }
@@ -188,7 +188,7 @@ def test_advance_stops_at_frame_cap_without_jumping_clock():
 
 @on_only
 def test_load_resets_frame_clock_and_queues():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("requestAnimationFrame(() => log.push('old'));")
         assert page.advance(16) is True
@@ -204,7 +204,7 @@ def test_load_resets_frame_clock_and_queues():
 
 @on_only
 def test_legacy_frame_and_idle_pumps_still_work():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestAnimationFrame(() => log.push('legacy-frame'));
@@ -219,7 +219,7 @@ def test_legacy_frame_and_idle_pumps_still_work():
 
 @on_only
 def test_frame_and_idle_errors_are_swallowed():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             requestAnimationFrame(() => { throw new Error('frame'); });

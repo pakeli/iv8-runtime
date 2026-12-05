@@ -8,9 +8,9 @@ read/query surface. No Python public API, no new exception types.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 DOC = (
@@ -28,14 +28,14 @@ def _loaded(page):
 
 def test_no_python_mutation_surface():
     for name in ("Node", "Element", "Document", "document"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 # --- textContent write ----------------------------------------------------------
 
 @on_only
 def test_text_content_write_read_back():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.getElementById('para').textContent") == "hello"
         page.eval("document.getElementById('para').textContent = 'changed'")
@@ -44,7 +44,7 @@ def test_text_content_write_read_back():
 
 @on_only
 def test_text_content_write_replaces_children():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         assert page.eval("document.getElementById('main').children.length") == 1
         # Setting textContent removes existing child elements.
@@ -59,7 +59,7 @@ def test_text_content_write_replaces_children():
 
 @on_only
 def test_set_attribute_id_updates_query_and_attribute_surface():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         page.eval("document.getElementById('main').setAttribute('id', 'renamed')")
         # old id no longer resolves; new id does
@@ -72,7 +72,7 @@ def test_set_attribute_id_updates_query_and_attribute_surface():
 
 @on_only
 def test_set_attribute_class_updates_query_and_attribute_surface():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         el = "document.getElementById('main')"
         page.eval(f"{el}.setAttribute('class', 'alpha beta')")
@@ -86,7 +86,7 @@ def test_set_attribute_class_updates_query_and_attribute_surface():
 
 @on_only
 def test_set_attribute_general_names_writable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         el = "document.getElementById('main')"
         # M4-A-4: setAttribute now writes ANY attribute (was id/class only in M2-8).
@@ -97,7 +97,7 @@ def test_set_attribute_general_names_writable():
 
 @on_only
 def test_mutations_stay_consistent_across_surfaces():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         el = "document.getElementById('para')"
         page.eval(f"{el}.setAttribute('class', 'c1')")
@@ -112,14 +112,14 @@ def test_mutations_stay_consistent_across_surfaces():
 
 @on_only
 def test_mutation_on_stale_node_after_load_fails_safely():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _loaded(page)
         el = page.eval("document.getElementById('main')", to_py=False)  # JSValue
         page.load(html="<html><body><span id='s'></span></body></html>",
                   base_url="https://two.test/")
         # The retained node is invalid; even reading it fails via the M1 path.
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             _ = el.type_name
         # New generation is intact and mutable.
         page.eval("document.getElementById('s').setAttribute('id', 't')")
@@ -128,10 +128,10 @@ def test_mutation_on_stale_node_after_load_fails_safely():
 
 @on_only
 def test_mutation_after_dispose_uses_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     _loaded(page)
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("document.getElementById('main').setAttribute('id', 'z')")
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("document.body.textContent = 'z'")

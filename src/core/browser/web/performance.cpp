@@ -1,4 +1,5 @@
 #include "performance.h"
+#include "performance_observer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1043,6 +1044,7 @@ v8::Local<v8::Value> PerformanceHost::call_method(v8::Isolate* isolate,
             rec.duration = 0.0;
             rec.wrapper.Reset(isolate, mark_obj);
             store_->entries.push_back(std::move(rec));
+            notify_performance_observers(isolate, context, store_, store_->entries.back());
         }
         return mark_obj;
     }
@@ -1234,6 +1236,7 @@ v8::Local<v8::Value> PerformanceHost::call_method(v8::Isolate* isolate,
             rec.duration = final_duration;
             rec.wrapper.Reset(isolate, meas_obj);
             store_->entries.push_back(std::move(rec));
+            notify_performance_observers(isolate, context, store_, store_->entries.back());
         }
         return meas_obj;
     }
@@ -1360,6 +1363,7 @@ bool install_performance_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context, PageState* owner,
     PerformanceStore* store, const std::string& base_url) {
     const bool https_scheme = is_https_base_url(base_url);
+    if (!install_performance_observer_interfaces(isolate, context, owner, store)) return false;
 
     // Pre-initialize EventCounts Iterator prototype before user scripts run so
     // replacing Array.prototype[Symbol.iterator] never affects EventCounts.

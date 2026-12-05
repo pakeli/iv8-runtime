@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-36.test/"
@@ -17,16 +17,16 @@ def _load(page):
 def test_no_new_python_surface():
     for name in ("alert", "confirm", "prompt", "print", "structuredClone",
                  "scheduler", "Performance", "PerformanceObserver"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("alert", "confirm", "prompt", "structuredClone", "scheduler"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 # --- M11-36 dialogs -------------------------------------------------------------
 
 @on_only
 def test_dialog_globals_are_deterministic_stubs():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof alert") == "function"
         assert page.eval("typeof confirm") == "function"
@@ -41,7 +41,7 @@ def test_dialog_globals_are_deterministic_stubs():
 
 @on_only
 def test_dialog_calls_are_watchable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_apis(["window.alert", "window.confirm", "window.prompt",
                          "window.print"])
@@ -55,7 +55,7 @@ def test_dialog_calls_are_watchable():
 
 @on_only
 def test_performance_mark_and_measure_use_virtual_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "performance.mark('a').entryType") == "mark"
@@ -72,7 +72,7 @@ def test_performance_mark_and_measure_use_virtual_time():
 
 @on_only
 def test_performance_entries_queries_and_clears():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             performance.mark('a');
@@ -103,9 +103,9 @@ def test_performance_entries_queries_and_clears():
 
 @on_only
 def test_performance_measure_unknown_mark_and_reset_on_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("performance.measure('m', 'missing')")
         page.eval("performance.mark('a')")
         assert page.eval("performance.getEntries().length") == 1
@@ -116,7 +116,7 @@ def test_performance_measure_unknown_mark_and_reset_on_load():
 
 @on_only
 def test_performance_methods_are_read_only_and_watchable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -139,7 +139,7 @@ def test_performance_methods_are_read_only_and_watchable():
 
 @on_only
 def test_structured_clone_primitives_objects_arrays_and_identity():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -159,7 +159,7 @@ def test_structured_clone_primitives_objects_arrays_and_identity():
 
 @on_only
 def test_structured_clone_preserves_cycles_and_shared_references():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -177,7 +177,7 @@ def test_structured_clone_preserves_cycles_and_shared_references():
 
 @on_only
 def test_structured_clone_date_map_set_and_buffers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -206,7 +206,7 @@ def test_structured_clone_date_map_set_and_buffers():
 
 @on_only
 def test_structured_clone_views_share_the_cloned_buffer_and_keep_offsets():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -229,7 +229,7 @@ def test_structured_clone_views_share_the_cloned_buffer_and_keep_offsets():
 
 @on_only
 def test_structured_clone_boxed_primitives():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -251,7 +251,7 @@ def test_structured_clone_boxed_primitives():
 
 @on_only
 def test_structured_clone_rejects_unsupported_and_host_values():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         bad = (
             "structuredClone(function () {})",
@@ -263,7 +263,7 @@ def test_structured_clone_rejects_unsupported_and_host_values():
             "structuredClone(new WeakMap())",
         )
         for expression in bad:
-            with pytest.raises(iv8.JSError) as info:
+            with pytest.raises(liv8.JSError) as info:
                 page.eval(expression)
             assert info.value.name == "TypeError", expression
 
@@ -272,7 +272,7 @@ def test_structured_clone_rejects_unsupported_and_host_values():
 
 @on_only
 def test_window_has_a_single_top_level_context():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("window.parent === window") is True
         assert page.eval("window.top === window") is True
@@ -289,12 +289,12 @@ def test_window_has_a_single_top_level_context():
 
 @on_only
 def test_window_context_globals_allow_script_declarations():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("var parent = 1; parent") == 1
         assert page.eval("let frames = 2; frames") == 2
         # top is unforgeable, so a lexical declaration remains illegal.
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("let top = 3;")
 
 
@@ -302,7 +302,7 @@ def test_window_context_globals_allow_script_declarations():
 
 @on_only
 def test_scheduler_surface_and_task_result():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof scheduler") == "object"
         assert page.eval("typeof scheduler.postTask") == "function"
@@ -320,7 +320,7 @@ def test_scheduler_surface_and_task_result():
 
 @on_only
 def test_scheduler_delay_and_rejection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.delayed = null;
@@ -338,7 +338,7 @@ def test_scheduler_delay_and_rejection():
 
 @on_only
 def test_scheduler_rejects_invalid_arguments():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval(
             """

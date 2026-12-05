@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-47.test/path?q=1"
@@ -19,7 +19,7 @@ def _load(page, html=HTML, base=BASE):
 
 @on_only
 def test_title_is_writable_and_reflects_into_the_title_element():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("document.title") == "Old"
         assert page.eval(
@@ -40,7 +40,7 @@ def test_title_is_writable_and_reflects_into_the_title_element():
 
 @on_only
 def test_title_without_a_title_element_and_conversion_errors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<html><body></body></html>")
         assert page.eval("document.title") == ""
         assert page.eval(
@@ -51,9 +51,9 @@ def test_title_without_a_title_element_and_conversion_errors():
             """
         ) == "x|null"
 
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval(
                 "document.title = {toString() { throw new Error('bad'); }};"
             )
@@ -62,26 +62,26 @@ def test_title_without_a_title_element_and_conversion_errors():
 
 @on_only
 def test_title_resets_on_load_and_is_page_isolated():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("document.title = 'Override'")
         assert page.eval("document.title") == "Override"
         _load(page, HTML)
         assert page.eval("document.title") == "Old"
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         _load(other, "<html><head><title>Other</title></head></html>")
         assert other.eval("document.title") == "Other"
 
 
 @on_only
 def test_url_aliases_are_read_only_and_track_the_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "[document.URL, document.documentURI, document.baseURI].join('|')"
         ) == f"{BASE}|{BASE}|{BASE}"
         for member in ("documentURI", "baseURI"):
-            with pytest.raises(iv8.JSError):
+            with pytest.raises(liv8.JSError):
                 page.eval(f"'use strict'; document.{member} = 'changed';")
             assert page.eval(f"document.{member}") == BASE
         _load(page, HTML, "https://other.test/x")
@@ -92,7 +92,7 @@ def test_url_aliases_are_read_only_and_track_the_generation():
 
 @on_only
 def test_default_view_and_location_identity():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -105,7 +105,7 @@ def test_default_view_and_location_identity():
              document.location.pathname].join('|');
             """
         ) == "true|true|true|true|true|true|/path"
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("'use strict'; document.defaultView = 1;")
         page.eval("document.location = '/next'")
         assert page.eval("document.location === location") is True
@@ -114,7 +114,7 @@ def test_default_view_and_location_identity():
 
 @on_only
 def test_identity_descriptors_and_access_trace():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -163,6 +163,6 @@ def test_identity_descriptors_and_access_trace():
         # The Document location getter delegates internally; only an explicit
         # user global read should record the Window location getter itself.
         location = page.eval("location")
-        assert isinstance(location, iv8.JSValue) and location.context_alive
+        assert isinstance(location, liv8.JSValue) and location.context_alive
         assert [(event["object_type"], event["member"], event["operation"])
                 for event in read_debug_capture(page)["events"]] == [("window", "location", "get")]

@@ -8,9 +8,9 @@ no <script src>, no new top-level object, no new exception type.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://scripts.test/"
@@ -19,17 +19,17 @@ BASE = "https://scripts.test/"
 # --- API-shape guards (both build modes) ----------------------------------------
 
 def test_page_load_present_and_no_new_top_level_object():
-    assert hasattr(iv8.Page, "load")
+    assert hasattr(liv8.Page, "load")
     # No new top-level objects / network surface introduced.
     for name in ("Browser", "Tab", "Session", "fetch", "XMLHttpRequest"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 # --- scripts type validation ----------------------------------------------------
 
 @on_only
 def test_scripts_type_validation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         html, base = "<html></html>", BASE
         for not_a_list in ("nope", 123, {"name": "x", "code": "1"}):
             with pytest.raises(TypeError):
@@ -48,7 +48,7 @@ def test_scripts_type_validation():
 
 @on_only
 def test_no_scripts_is_plain_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE)             # omitted
         assert page.eval("location.href") == BASE
         page.load(html="<html></html>", base_url=BASE, scripts=[])  # empty
@@ -64,7 +64,7 @@ def test_scripts_run_in_order():
         {"name": "b.js", "code": "globalThis.order.push('b')"},
         {"name": "c.js", "code": "globalThis.order.push('c')"},
     ]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE, scripts=scripts)
         assert page.eval("globalThis.order.join(',')") == "a,b,c"
 
@@ -75,7 +75,7 @@ def test_earlier_script_values_visible_to_later():
         {"name": "s1", "code": "globalThis.x = 41"},
         {"name": "s2", "code": "globalThis.y = globalThis.x + 1"},
     ]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE, scripts=scripts)
         assert page.eval("globalThis.y") == 42
 
@@ -85,8 +85,8 @@ def test_earlier_script_values_visible_to_later():
 @on_only
 def test_script_error_raises_jserror_with_resource_name():
     scripts = [{"name": "boom.js", "code": "throw new Error('kaboom')"}]
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as excinfo:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as excinfo:
             page.load(html="<html></html>", base_url=BASE, scripts=scripts)
         assert excinfo.value.resource_name == "boom.js"
         assert "kaboom" in excinfo.value.message
@@ -99,8 +99,8 @@ def test_no_rollback_on_script_failure():
         {"name": "ok.js", "code": "globalThis.ok = true"},
         {"name": "bad.js", "code": "throw new Error('x')"},
     ]
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html="<html></html>", base_url=BASE, scripts=scripts)
         # Page generation stays usable; the first script's global remains.
         assert page.eval("globalThis.ok") is True
@@ -111,7 +111,7 @@ def test_no_rollback_on_script_failure():
 
 @on_only
 def test_repeated_load_replaces_script_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url="https://one.test/",
                   scripts=[{"name": "s", "code": "globalThis.m = 1"}])
         assert page.eval("globalThis.m") == 1
@@ -130,7 +130,7 @@ def test_script_timers_do_not_auto_run():
         "name": "timer.js",
         "code": "globalThis.fired = 0; setTimeout(() => { globalThis.fired++; }, 0)",
     }]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html></html>", base_url=BASE, scripts=scripts)
         assert page.eval("globalThis.fired") == 0  # not run in the background
         page.run_timers()
@@ -141,8 +141,8 @@ def test_script_timers_do_not_auto_run():
 
 @on_only
 def test_load_with_scripts_after_dispose_uses_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.load(html="<html></html>", base_url=BASE,
                   scripts=[{"name": "s", "code": "1"}])

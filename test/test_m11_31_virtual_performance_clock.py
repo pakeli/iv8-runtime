@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-31.test/"
@@ -19,13 +19,13 @@ def _load(page):
 
 def test_no_new_python_surface():
     for name in ("Performance", "performance", "PerformanceTiming"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "performance")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "performance")
 
 
 @on_only
 def test_surface_shape_and_virtual_epoch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("typeof performance") == "object"
         assert page.eval("typeof performance.now") == "function"
@@ -37,7 +37,7 @@ def test_surface_shape_and_virtual_epoch():
 
 @on_only
 def test_performance_and_time_origin_are_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -65,7 +65,7 @@ def test_performance_and_time_origin_are_read_only():
 
 @on_only
 def test_advance_moves_now_and_tick_does_not():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("performance.now()") == 0
         assert page.advance(123) is True
@@ -77,7 +77,7 @@ def test_advance_moves_now_and_tick_does_not():
 
 @on_only
 def test_timer_callback_sees_its_due_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.at = -1;
@@ -90,7 +90,7 @@ def test_timer_callback_sees_its_due_time():
 
 @on_only
 def test_microtasks_see_the_same_virtual_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.at = -1;
@@ -104,7 +104,7 @@ def test_microtasks_see_the_same_virtual_time():
 
 @on_only
 def test_run_until_idle_leaves_now_at_the_last_due_time():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("setTimeout(() => {}, 30);")
         assert page.run_until_idle() is True
@@ -116,7 +116,7 @@ def test_run_until_idle_leaves_now_at_the_last_due_time():
 
 @on_only
 def test_facade_raf_receives_the_frame_timestamp():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.stamp = -1;
@@ -135,7 +135,7 @@ def test_facade_raf_receives_the_frame_timestamp():
 
 @on_only
 def test_all_callbacks_in_one_frame_share_the_timestamp():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("""
             globalThis.stamps = [];
@@ -148,7 +148,7 @@ def test_all_callbacks_in_one_frame_share_the_timestamp():
 
 @on_only
 def test_legacy_pump_passes_the_unchanged_clock():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.advance(30) is True
         page.eval("""
@@ -162,7 +162,7 @@ def test_legacy_pump_passes_the_unchanged_clock():
 
 @on_only
 def test_legacy_timer_pump_does_not_move_the_clock():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("setTimeout(() => {}, 1000);")
         page.run_timers()
@@ -172,7 +172,7 @@ def test_legacy_timer_pump_does_not_move_the_clock():
 
 @on_only
 def test_load_resets_the_virtual_clock():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.advance(50) is True
         assert page.eval("performance.now()") == 50
@@ -185,7 +185,7 @@ def test_load_resets_the_virtual_clock():
 
 @on_only
 def test_watch_apis_records_performance_now():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.watch_apis(["performance.now"])
         page.eval("performance.now()")
@@ -197,7 +197,7 @@ def test_watch_apis_records_performance_now():
 
 @on_only
 def test_performance_timeline_surface_and_real_timing_gaps():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         for name in ("mark", "measure", "getEntries", "getEntriesByName",
                      "getEntriesByType", "clearMarks", "clearMeasures"):
@@ -205,6 +205,7 @@ def test_performance_timeline_surface_and_real_timing_gaps():
         assert page.eval("performance.timing instanceof PerformanceTiming") is True
         assert page.eval("performance.navigation instanceof PerformanceNavigation") is True
         assert page.eval("performance.timing.navigationStart") == 1700000000000
-        assert page.eval("typeof PerformanceObserver") == "undefined"
+        assert page.eval("typeof PerformanceObserver") == "function"
+        assert page.eval("PerformanceObserver.supportedEntryTypes.join(',')") == "mark,measure"
         # Date is still V8's real clock, not the virtual facade clock.
         assert page.eval("typeof Date.now()") == "number"

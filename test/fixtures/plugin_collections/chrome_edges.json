@@ -1,0 +1,1174 @@
+{
+  "profiles": {
+    "enabled": {
+      "browser": "Google Chrome 158.0.8127.88",
+      "captured_at_utc": "2026-11-29T03:03:45.051064+00:00",
+      "probe_sha256": "6ac913aea9b9e23af822b26e43d44c75040641e7316659172f415b1ffa1279c5",
+      "html_sha256": "64b5d6f78ae08005a25cacd899dfee7be907e1f4739b122ec643925b032821a4",
+      "execution": {
+        "os": "macOS-27.2.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "profile": "fresh temporary headless profile",
+        "profile_path": "<temporary-profile>",
+        "preferences": {
+          "plugins": {
+            "always_open_pdf_externally": false
+          }
+        },
+        "origin": "data: (opaque origin)",
+        "network": "inline data: document; background networking and external DNS disabled; no XHR or business traffic",
+        "arguments": [
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "--headless=new",
+          "--disable-gpu",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--disable-background-networking",
+          "--disable-component-update",
+          "--disable-domain-reliability",
+          "--disable-sync",
+          "--disable-extensions",
+          "--no-pings",
+          "--metrics-recording-only",
+          "--disable-crash-reporter",
+          "--safebrowsing-disable-auto-update",
+          "--disable-features=MediaRouter,OptimizationHints",
+          "--host-resolver-rules=MAP * ~NOTFOUND",
+          "--no-proxy-server",
+          "--lang=en-US",
+          "--user-data-dir=<temporary-profile>",
+          "--dump-dom",
+          "data:text/html;charset=utf-8,<inline-probe>"
+        ],
+        "transport": "local Chrome CLI --dump-dom",
+        "timeout_seconds": 40
+      },
+      "result": {
+        "conditions": {
+          "pdfViewerEnabled": true
+        },
+        "inherited": {
+          "PluginArray": {
+            "0": {
+              "before": {
+                "returned": "[object Plugin]"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "[object Plugin]"
+            },
+            "999": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "PDF Viewer": {
+              "before": {
+                "returned": "[object Plugin]"
+              },
+              "set": {
+                "returned": false
+              },
+              "after": {
+                "returned": "[object Plugin]"
+              },
+              "ownDescriptor": null,
+              "targetValue": "[object Plugin]"
+            },
+            "unknownName": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          },
+          "MimeTypeArray": {
+            "0": {
+              "before": {
+                "returned": "[object MimeType]"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "[object MimeType]"
+            },
+            "999": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "application/pdf": {
+              "before": {
+                "returned": "[object MimeType]"
+              },
+              "set": {
+                "returned": false
+              },
+              "after": {
+                "returned": "[object MimeType]"
+              },
+              "ownDescriptor": null,
+              "targetValue": "[object MimeType]"
+            },
+            "unknownName": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          },
+          "Plugin": {
+            "0": {
+              "before": {
+                "returned": "[object MimeType]"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "[object MimeType]"
+            },
+            "999": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "application/pdf": {
+              "before": {
+                "returned": "[object MimeType]"
+              },
+              "set": {
+                "returned": false
+              },
+              "after": {
+                "returned": "[object MimeType]"
+              },
+              "ownDescriptor": null,
+              "targetValue": "[object MimeType]"
+            },
+            "unknownName": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          }
+        },
+        "receiver": {
+          "PluginArray": {
+            "0": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "[object Plugin]"
+            },
+            "999": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "PDF Viewer": {
+              "set": {
+                "returned": false
+              },
+              "ownDescriptor": null,
+              "targetValue": "[object Plugin]"
+            },
+            "unknownName": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          },
+          "MimeTypeArray": {
+            "0": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "[object MimeType]"
+            },
+            "999": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "application/pdf": {
+              "set": {
+                "returned": false
+              },
+              "ownDescriptor": null,
+              "targetValue": "[object MimeType]"
+            },
+            "unknownName": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          },
+          "Plugin": {
+            "0": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "[object MimeType]"
+            },
+            "999": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "application/pdf": {
+              "set": {
+                "returned": false
+              },
+              "ownDescriptor": null,
+              "targetValue": "[object MimeType]"
+            },
+            "unknownName": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          }
+        },
+        "proxy_prototype": {
+          "PluginArray": {
+            "absent": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": false,
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            },
+            "present": {
+              "get": {
+                "returned": "prototype value",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            },
+            "throwHas": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            },
+            "throwGet": {
+              "get": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            }
+          },
+          "MimeTypeArray": {
+            "absent": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": false,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "present": {
+              "get": {
+                "returned": "prototype value",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "throwHas": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "throwGet": {
+              "get": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            }
+          },
+          "Plugin": {
+            "absent": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": false,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "present": {
+              "get": {
+                "returned": "prototype value",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "throwHas": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "throwGet": {
+              "get": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "disabled": {
+      "browser": "Google Chrome 158.0.8127.88",
+      "captured_at_utc": "2026-11-29T03:03:45.493519+00:00",
+      "probe_sha256": "6ac913aea9b9e23af822b26e43d44c75040641e7316659172f415b1ffa1279c5",
+      "html_sha256": "64b5d6f78ae08005a25cacd899dfee7be907e1f4739b122ec643925b032821a4",
+      "execution": {
+        "os": "macOS-27.2.1-arm64-arm-64bit",
+        "machine": "arm64",
+        "profile": "fresh temporary headless profile",
+        "profile_path": "<temporary-profile>",
+        "preferences": {
+          "plugins": {
+            "always_open_pdf_externally": true
+          }
+        },
+        "origin": "data: (opaque origin)",
+        "network": "inline data: document; background networking and external DNS disabled; no XHR or business traffic",
+        "arguments": [
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "--headless=new",
+          "--disable-gpu",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--disable-background-networking",
+          "--disable-component-update",
+          "--disable-domain-reliability",
+          "--disable-sync",
+          "--disable-extensions",
+          "--no-pings",
+          "--metrics-recording-only",
+          "--disable-crash-reporter",
+          "--safebrowsing-disable-auto-update",
+          "--disable-features=MediaRouter,OptimizationHints",
+          "--host-resolver-rules=MAP * ~NOTFOUND",
+          "--no-proxy-server",
+          "--lang=en-US",
+          "--user-data-dir=<temporary-profile>",
+          "--dump-dom",
+          "data:text/html;charset=utf-8,<inline-probe>"
+        ],
+        "transport": "local Chrome CLI --dump-dom",
+        "timeout_seconds": 40
+      },
+      "result": {
+        "conditions": {
+          "pdfViewerEnabled": false
+        },
+        "inherited": {
+          "PluginArray": {
+            "0": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "999": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "PDF Viewer": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "unknownName": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          },
+          "MimeTypeArray": {
+            "0": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "999": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "application/pdf": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "unknownName": {
+              "before": {
+                "returned": "<undefined>"
+              },
+              "set": {
+                "returned": true
+              },
+              "after": {
+                "returned": "child value"
+              },
+              "ownDescriptor": {
+                "value": "child value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          }
+        },
+        "receiver": {
+          "PluginArray": {
+            "0": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "999": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "PDF Viewer": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "unknownName": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          },
+          "MimeTypeArray": {
+            "0": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "999": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "application/pdf": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            },
+            "unknownName": {
+              "set": {
+                "returned": true
+              },
+              "ownDescriptor": {
+                "value": "receiver value",
+                "writable": true,
+                "enumerable": true,
+                "configurable": true
+              },
+              "targetValue": "<undefined>"
+            }
+          }
+        },
+        "proxy_prototype": {
+          "PluginArray": {
+            "absent": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": false,
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            },
+            "present": {
+              "get": {
+                "returned": "prototype value",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            },
+            "throwHas": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            },
+            "throwGet": {
+              "get": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "get:PDF Viewer"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:PDF Viewer"
+                ]
+              }
+            }
+          },
+          "MimeTypeArray": {
+            "absent": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": false,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "present": {
+              "get": {
+                "returned": "prototype value",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "throwHas": {
+              "get": {
+                "returned": "<undefined>",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            },
+            "throwGet": {
+              "get": {
+                "sameSentinel": true,
+                "name": "RangeError",
+                "message": "prototype trap sentinel",
+                "effects": [
+                  "get:application/pdf"
+                ]
+              },
+              "hasOwn": {
+                "returned": false,
+                "effects": []
+              },
+              "descriptor": {
+                "returned": null,
+                "effects": []
+              },
+              "in": {
+                "returned": true,
+                "effects": [
+                  "has:application/pdf"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

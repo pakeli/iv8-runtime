@@ -6,11 +6,11 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build")
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build")
 BASE = "https://generic-bindings.test/page/"
 HTML = """<html><head></head><body>
 <div id="target"><span id="child"></span></div><form id="other"></form>
@@ -57,7 +57,7 @@ def bind_objects(page):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         bind_objects(value)
         yield value
@@ -122,7 +122,7 @@ def test_cached_native_method_rejection_is_recorded_before_argument_coercion(
     cache_method(page, interface, member)
     begin_debug_capture(page)
     expression = "generic_method.call(generic_bad_receiver" + ("," + arguments if arguments else "") + ")"
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval(expression, name="generic-brand.js")
     assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
     record = failed_entry(page, interface, member, "call")
@@ -139,7 +139,7 @@ def test_invalid_idl_accessor_records_operation_before_the_original_brand_error(
               prototype_expression(interface) + "," + json.dumps(member) + ")." + operation)
     begin_debug_capture(page)
     arguments = ",generic_argument" if operation == "set" else ""
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval("generic_accessor.call(generic_bad_receiver" + arguments + ")", name="generic-brand.js")
     assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
     record = failed_entry(page, interface, member, operation)
@@ -154,7 +154,7 @@ def test_primitive_and_forged_receivers_keep_prototype_rejection_identity(page, 
     cache_method(page, "Element", "getAttribute")
     page.eval("globalThis.generic_receiver=" + receiver)
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval("generic_method.call(generic_receiver,generic_argument)", name="generic-brand.js")
     assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
     record = failed_entry(page, "Element", "getAttribute", "call")
@@ -170,7 +170,7 @@ def test_wrong_native_brands_use_defining_prototype_identities(page):
     page.eval("generic_prototypes.Element.getAttribute;generic_prototypes.Navigator.javaEnabled")
     for expression in ("generic_method.call(generic_document,generic_argument)",
                        "generic_get_ua.call(generic_element)"):
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             page.eval(expression, name="generic-brand.js")
         assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
     records = events(page)
@@ -382,7 +382,7 @@ def test_prototype_reference_selected_emissions_batch_and_stop_preserve_instance
     begin_debug_capture(page, select_types=["element"])
     page.eval("generic_prototypes.Element.getAttribute;generic_element.getAttribute")
     assert event_keys(events(page)) == [("element", "div", "getAttribute", "get_method")]
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval("generic_method.call({})")
     assert caught.value.message == "Illegal invocation"
     assert event_keys(events(page)) == [("element", "div", "getAttribute", "get_method")]
@@ -392,7 +392,7 @@ def test_prototype_generation_lifetime_and_page_isolation(page):
     begin_debug_capture(page, select_types=["host_object"])
     old_reference = page.eval("generic_prototypes.Element.getAttribute")
     first, = events(page)
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         bind_objects(other)
         begin_debug_capture(other, select_types=["host_object"])
@@ -413,7 +413,7 @@ def test_prototype_generation_lifetime_and_page_isolation(page):
 
 
 def test_debug_remains_quiet_for_load_and_exact_for_direct_location_access(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         assert page.eval("window.location.href") == BASE

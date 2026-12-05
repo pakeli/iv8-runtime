@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 
 
 def evaluate(page, expression):
@@ -31,7 +31,7 @@ def evaluate(page, expression):
     ("window.addEventListener", "addEventListener", 2),
 ])
 def test_native_method_metadata(expression, name, length):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         result = evaluate(page, """(() => {
           const method = (%s);
           let construction;
@@ -53,7 +53,7 @@ def test_native_method_metadata(expression, name, length):
     "window.addEventListener.call({}, 'test', () => {})",
 ])
 def test_native_method_brand(expression):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           try { %s; return null; }
           catch (error) { return [error.name, error.message]; }
@@ -61,7 +61,7 @@ def test_native_method_brand(expression):
 
 
 def test_borrowed_methods_use_actual_receiver():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const div = document.createElement('div');
           const form = document.createElement('form');
@@ -83,7 +83,7 @@ def chrome_probe():
     fixtures = Path(__file__).parent / "fixtures" / "webidl_environment"
     expected = json.loads((fixtures / "chrome.json").read_text())
     source = (fixtures / "probe.js").read_text()
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><head></head><body></body></html>", "https://idl.test/")
         actual = evaluate(page, "(" + source + ")()")
     return expected, actual
@@ -111,7 +111,7 @@ def test_chrome_environment_probe(chrome_probe, key):
 @pytest.mark.parametrize("name", ["Window", "HTMLDocument", "XMLDocument", "Navigator", "Screen",
     "Location", "Node", "Element", "HTMLElement", "HTMLDivElement", "HTMLFormElement", "HTMLScriptElement", "HTMLMetaElement"])
 def test_illegal_interface_constructors(name):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           try { new %s(); return null; }
           catch (error) { return [error.name, error.message]; }
@@ -119,7 +119,7 @@ def test_illegal_interface_constructors(name):
 
 
 def test_standalone_document_and_node_constructors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const doc = new Document(), root = doc.createElement('Root');
           doc.appendChild(root);
@@ -140,7 +140,7 @@ def test_standalone_document_and_node_constructors():
 
 
 def test_event_target_state_inheritance_and_native_brands():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://idl.test/")
         assert evaluate(page, """(() => {
           class CustomTarget extends EventTarget {}
@@ -163,7 +163,7 @@ def test_event_target_state_inheritance_and_native_brands():
 
 
 def test_shared_methods_override_delete_and_reload():
-    with iv8.Page() as page, iv8.Page() as other:
+    with liv8.Page() as page, liv8.Page() as other:
         assert evaluate(page, """(() => {
           const div = document.createElement('div'), form = document.createElement('form');
           const original = Element.prototype.getAttribute;
@@ -187,7 +187,7 @@ def test_shared_methods_override_delete_and_reload():
 
 
 def test_descriptor_queries_do_not_invoke_idl_getters():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         assert evaluate(page, """(() => {
           const own = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
@@ -206,7 +206,7 @@ def test_descriptor_queries_do_not_invoke_idl_getters():
 
 
 def test_unavailable_execution_is_explicit():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const failures = [];
           for (const create of [() => new Worker('worker.js')]) {
@@ -228,7 +228,7 @@ def test_unavailable_execution_is_explicit():
 
 
 def test_location_assignments_preserve_identity_and_record_intents():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://idl.test/path?q=1")
         assert evaluate(page, """(() => {
           const original = location;
@@ -245,7 +245,7 @@ def test_location_assignments_preserve_identity_and_record_intents():
 
 
 def test_inherited_node_edits_validate_before_mutation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const text = document.createTextNode('x'), child = document.createElement('div');
           const foreign = new Document().createElement('root');
@@ -259,7 +259,7 @@ def test_inherited_node_edits_validate_before_mutation():
 
 
 def test_node_constants_and_tag_interface_selection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'DOCUMENT_NODE');
           return [Node.DOCUMENT_NODE, Node.ELEMENT_NODE, document.DOCUMENT_NODE,
@@ -270,7 +270,7 @@ def test_node_constants_and_tag_interface_selection():
 
 
 def test_document_root_mutations_preserve_constraints_and_identity():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://idl.test/")
         assert evaluate(page, """(() => {
           const root = document.documentElement, other = document.createElement('other');
@@ -290,7 +290,7 @@ def test_document_root_mutations_preserve_constraints_and_identity():
 
 
 def test_variadic_mutation_converts_all_arguments_before_moving_nodes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const parent = document.createElement('div'), child = document.createElement('span');
           parent.appendChild(child);
@@ -304,7 +304,7 @@ def test_variadic_mutation_converts_all_arguments_before_moving_nodes():
 
 
 def test_interface_state_tears_down_on_reload_and_disposal():
-    page = iv8.Page()
+    page = liv8.Page()
     for _ in range(3):
         page.eval("""
           globalThis.detachedDocument = new Document();
@@ -319,12 +319,12 @@ def test_interface_state_tears_down_on_reload_and_disposal():
         assert page.eval("Element.prototype.hasAttributes === document.createElement('div').hasAttributes") is True
     page.dispose()
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("new Document()")
 
 
 def test_inherited_nullable_node_setters_keep_node_kind_semantics():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         begin_debug_capture(page)
         assert evaluate(page, """(() => {
           const element = document.createElement('div'), text = document.createTextNode('x');
@@ -346,7 +346,7 @@ def test_inherited_nullable_node_setters_keep_node_kind_semantics():
 
 
 def test_document_node_mutations_reach_existing_observers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load("<html><body></body></html>", "https://idl.test/")
         page.eval("""
           globalThis.rootRecords = [];
@@ -364,9 +364,9 @@ def test_document_node_mutations_reach_existing_observers():
 
 
 def test_window_open_is_exposed_with_explicit_unsupported_execution():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, "[typeof open, typeof window.open, Object.hasOwn(window, 'open'), 'open' in window]") == ["function", "function", True, True]
-        with pytest.raises(iv8.JSError) as caught:
+        with pytest.raises(liv8.JSError) as caught:
             page.eval("window.open('https://offline.test/')")
         assert caught.value.name == "NotSupportedError"
         page.load("<html><body></body></html>", "https://idl.test/")

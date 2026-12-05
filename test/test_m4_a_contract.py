@@ -12,9 +12,9 @@ docs/m4_a_summary.md for the authoritative boundary.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m4a.test/"
@@ -24,7 +24,7 @@ BASE = "https://m4a.test/"
 
 def test_python_top_level_frozen():
     # M4-A added NO new top-level object/API — exactly the M1 set + Page.
-    assert set(iv8.__all__) == {
+    assert set(liv8.__all__) == {
         "__version__", "_v8_version", "_v8_commit", "_v8_linked",
         "_v8_runtime_version", "JSContext", "JSContextDisposedError",
         "JSContextBusyError", "JSConversionError", "JSError", "JSUndefined",
@@ -33,7 +33,7 @@ def test_python_top_level_frozen():
     for name in ("Document", "Element", "Node", "HTMLCollection", "NodeList",
                  "Event", "EventTarget", "CustomEvent", "Window", "Browser",
                  "Tab", "Session"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_page_has_no_out_of_scope_surface():
@@ -43,11 +43,11 @@ def test_page_has_no_out_of_scope_surface():
                  "querySelectorAll", "getElementsByTagName", "addEventListener",
                  "removeEventListener", "dispatchEvent", "add_event_listener",
                  "dispatch_event", "on", "scripts", "current_script"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
     # The one thing M4-A did NOT touch on Page: only the M3 load surface remains.
     for attr in ("load", "eval", "dispose", "ready_state", "run_timers",
                  "run_jobs"):
-        assert hasattr(iv8.Page, attr)
+        assert hasattr(liv8.Page, attr)
 
 
 # --- (2a) JS document surface is not exceeded -----------------------------------
@@ -55,7 +55,7 @@ def test_page_has_no_out_of_scope_surface():
 @on_only
 def test_js_document_surface_not_exceeded():
     html = "<html><head></head><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # Approved document methods are present (getElementsByClassName: M4-B-13;
         # getElementsByName: M11-20) ...
@@ -83,7 +83,7 @@ def test_js_document_surface_not_exceeded():
 @on_only
 def test_js_element_surface_not_exceeded():
     html = "<html><body><div id='d' data-x='1'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         # Approved M4-A element methods / properties are present ...
@@ -122,7 +122,7 @@ def test_js_element_surface_not_exceeded():
 
 @on_only
 def test_js_event_surface_not_exceeded():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # M4-A-7 added bubbles + stopPropagation; M11-6 adds event subclasses and
         # M11-9 adds cancellation; PRES-01 adds composed and virtual timestamps.
@@ -145,7 +145,7 @@ def test_main_line_contract():
         "</div>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
 
         # document-level queries.
@@ -237,7 +237,7 @@ def test_script_query_bubbling_closeout():
     html = ("<html><body><div id='root'>"
             "<script id='s1'>globalThis.log = ['ran1'];</script>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # document.scripts reflects only <script> elements; the HTML one ran.
         assert page.eval("document.scripts.length") == 1
@@ -265,7 +265,7 @@ def test_script_query_bubbling_closeout():
 
 @on_only
 def test_repeated_failed_dispose_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><script>globalThis.v='first';</script></body></html>",
                   base_url=BASE)
         assert page.ready_state == "complete"
@@ -274,7 +274,7 @@ def test_repeated_failed_dispose_contract():
 
         # Failed load: replaces the generation, runs up to the throw (no rollback),
         # stays "loading" on both surfaces, prior JSValue invalidated.
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body><script>globalThis.v2='ran'; throw new Error('x');</script></body></html>",
                 base_url=BASE)
@@ -283,7 +283,7 @@ def test_repeated_failed_dispose_contract():
         assert page.eval("globalThis.v2") == "ran"               # no rollback
         assert page.eval("typeof globalThis.v") == "undefined"   # old generation gone
         assert el.context_alive is False                          # stale JSValue
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
         # A later successful load recovers to complete.
@@ -293,10 +293,10 @@ def test_repeated_failed_dispose_contract():
         assert page.eval("globalThis.v3") == "third"
 
     # dispose() is terminal.
-    p = iv8.Page()
+    p = liv8.Page()
     p.load(html="<html><body></body></html>", base_url=BASE)
     p.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         p.eval("1")
 
 
@@ -309,7 +309,7 @@ def test_text_content_boundary_pinned():
     # remove text are reflected immediately.
     html = ("<html><body><div id='root'>TEXT"
             "<span id='a'></span><span id='b'></span></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """

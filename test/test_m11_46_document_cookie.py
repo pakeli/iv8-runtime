@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://document-cookie.test/"
@@ -21,7 +21,7 @@ def _load(page, html=HTML, base=BASE):
 
 @on_only
 def test_cookie_get_set_update_and_order():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("document.cookie") == ""
         assert page.eval(
@@ -53,7 +53,7 @@ def test_cookie_get_set_update_and_order():
 
 @on_only
 def test_cookie_invalid_inputs_and_to_string_coercion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -71,7 +71,7 @@ def test_cookie_invalid_inputs_and_to_string_coercion():
 
 @on_only
 def test_cookie_deletion_with_max_age_and_epoch_expires():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -100,20 +100,20 @@ def test_cookie_deletion_with_max_age_and_epoch_expires():
 
 @on_only
 def test_cookie_persists_across_load_and_is_page_isolated():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("document.cookie = 'session=abc'")
         _load(page, "<html><body><p>new</p></body></html>",
               "https://other-cookie-origin.test/")
         assert page.eval("document.cookie") == "session=abc"
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         _load(other)
         assert other.eval("document.cookie") == ""
 
 
 @on_only
 def test_cookie_is_a_writable_traced_document_property():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         # Web IDL accessors live on the defining Document prototype.
         assert page.eval(
@@ -150,7 +150,7 @@ def test_cookie_is_a_writable_traced_document_property():
     "Thu Jan 01 00:00:00 1970",
 ])
 def test_cookie_supported_expiry_date_forms(expires):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("document.cookie = 'item=old'")
         page.eval("document.cookie = " + json.dumps("item=; expires=" + expires))
@@ -170,7 +170,7 @@ def test_cookie_max_age_precedence_and_invalid_attributes():
         ("item=new; max-age=10; max-age=invalid", "item=new"),
         ("item=new; expires=invalid", "item=new"),
     ]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         for assignment, expected in cases:
             page.eval("document.cookie = 'item=old'")
@@ -180,11 +180,11 @@ def test_cookie_max_age_precedence_and_invalid_attributes():
 
 @on_only
 def test_cookie_coercion_failure_preserves_jar_and_trace_exception():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         page.eval("document.cookie = 'session=kept'")
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("document.cookie = {toString() {"
                       " throw new RangeError('cookie coercion'); }}")
         assert info.value.name == "RangeError"
@@ -198,7 +198,7 @@ def test_cookie_coercion_failure_preserves_jar_and_trace_exception():
 
 @on_only
 def test_cookie_delete_and_reinsert_appends_after_retained_entries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("""
             document.cookie = ' a = 1 ; path=/';

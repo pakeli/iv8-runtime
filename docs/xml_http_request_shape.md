@@ -4,6 +4,11 @@ Authorized `2026-11-16`. The user selects **interface shape and monitoring only*
 and explicitly requests a `send()` placeholder that prints its parameters.
 This stage changes the Page host layer, not the M1 kernel or HTTP transport.
 
+Constructor repair authorized `2026-11-29`: read `newTarget.prototype` only once,
+reusing the prototype already selected by V8. Browser reference, regression cases
+and validation for this repair are tracked in `xhr_new_target.md`. Existing
+request-method placeholder behavior remains the approved boundary below.
+
 ## Approved surface
 
 - Existing native `XMLHttpRequest` becomes constructible to a real native host.

@@ -14,9 +14,9 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m9.test/"
@@ -33,7 +33,7 @@ _M9_PAGE_API = (
 # --- (1) Python / top-level surface is not exceeded (both build modes) ----------
 
 def test_python_top_level_frozen():
-    assert set(iv8.__all__) == {
+    assert set(liv8.__all__) == {
         "__version__", "_v8_version", "_v8_commit", "_v8_linked",
         "_v8_runtime_version", "JSContext", "JSContextDisposedError",
         "JSContextBusyError", "JSConversionError", "JSError", "JSUndefined",
@@ -41,11 +41,11 @@ def test_python_top_level_frozen():
     }
     # M9 added no top-level object / exception.
     for name in ("DevTools", "Inspector", "WatchRegistry", "CDP"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
 
 
 def test_jserror_fields_frozen():
-    err = iv8.JSError("n", "m", "s", "r", 1, 2)
+    err = liv8.JSError("n", "m", "s", "r", 1, 2)
     assert set(vars(err)) == {
         "name", "message", "stack", "resource_name", "line", "column",
     }
@@ -55,7 +55,7 @@ def test_jserror_fields_frozen():
 
 def test_m9_capabilities_present():
     for attr in _M9_PAGE_API:
-        assert callable(getattr(iv8.Page, attr, None)), attr
+        assert callable(getattr(liv8.Page, attr, None)), attr
 
 
 # --- (3) key frozen (second-layer) items still absent ---------------------------
@@ -72,14 +72,14 @@ def test_frozen_page_api_absent():
         "watch_function_to_string",
         "trusted_input", "geometry", "profile", "fingerprint",
     ):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- (4) mixed-page cooperation of all three channels over a live tree ----------
 
 @on_only
 def test_mixed_page_cooperation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         # a stable devtools endpoint ...
         url = page.devtools_url()
         assert url.startswith("ws://127.0.0.1:") and "/devtools/page/" in url
@@ -114,7 +114,7 @@ def test_mixed_page_cooperation():
 
 @on_only
 def test_break_on_hit_configs_coexist():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         page.devtools_url()
         page._native.devtools_dispatch(
@@ -137,7 +137,7 @@ def test_break_on_hit_configs_coexist():
 
 @on_only
 def test_repeated_failed_dispose_contract():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.devtools_url()
         page.watch_apis(["document.querySelector"])
         page.watch_reflect_get(enabled=True)
@@ -157,7 +157,7 @@ def test_repeated_failed_dispose_contract():
         assert len(page.read_reflect_has_hits()) == 1
 
         # failed load: no rollback; monitoring config survives and still records
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.load(
                 html="<html><body><div></div><script>document.querySelector('div');"
                      "throw new Error('boom');</script></body></html>",
@@ -167,7 +167,7 @@ def test_repeated_failed_dispose_contract():
         assert len(page.read_watch_api_hits()) == 1  # the pre-throw call was recorded
 
     # dispose: every M9 read/config method reuses the disposed error path
-    p = iv8.Page()
+    p = liv8.Page()
     p.devtools_url()
     p.dispose()
     for call in (
@@ -179,7 +179,7 @@ def test_repeated_failed_dispose_contract():
         lambda: p.watch_reflect_has(enabled=True),
         lambda: p.read_reflect_has_hits(),
     ):
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             call()
 
 
@@ -187,7 +187,7 @@ def test_repeated_failed_dispose_contract():
 
 @on_only
 def test_no_js_monitoring_global():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.watch_apis(["document.querySelector"])
         page.watch_reflect_get(enabled=True)
         page.watch_reflect_has(enabled=True)

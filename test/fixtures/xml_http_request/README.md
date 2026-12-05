@@ -58,6 +58,32 @@ Upload inherits from that same intermediate prototype. `xhr.upload` has stable
 identity. The five ready-state constants are readonly, enumerable,
 non-configurable own data on both the XHR constructor and its prototype.
 
+## NewTarget prototype reference (`2026-11-29`)
+
+`new_target_probe.js` is a function expression; evaluate `(<source>)()` to obtain
+its case dictionary. `chrome_new_target.json` records the actual result from
+Chrome **158.0.8127.88**, macOS arm64, in a fresh temporary headless profile.
+The fixture includes the UTC capture timestamp, browser version, launch flags,
+execution conditions and SHA-256 hashes of the probe and inline HTML document.
+The document uses a `data:` URL with opaque origin, external DNS is disabled,
+background networking is disabled, and no XHR `open()`/`send()` is invoked.
+Pytest consumes this checked-in evidence offline.
+
+The nine cases cover ordinary construction, subclass inheritance, Proxy
+NewTarget prototype reads that change value or throw on a second read, an
+exception from the first read, non-object values (`null`, `undefined`, number),
+and a selected prototype with a null prototype chain. Chrome reads
+`NewTarget.prototype` exactly once. Changing subsequent values do not replace the
+first selected prototype, a hypothetical second-read exception never executes,
+and a first-read exception preserves its original identity. Non-object values
+select `Object.prototype`, while a supplied object remains the instance's exact
+prototype. Borrowed native readyState/upload getters still recognize the XHR
+backing in all successful cases, even without XHR in the public prototype chain.
+
+These cases concern construction only; they do not expand the existing XHR
+transport, response or event-delivery contract. Local capture script and raw
+Chrome output are under ignored `data/xhr-newtarget-cp311-2026-11-29/`.
+
 ## Own-key order
 
 The JSON object insertion order in each `prototypeSurface` preserves

@@ -14,9 +14,9 @@ import time
 
 import pytest
 
-import iv8
+import liv8
 
-on_only = pytest.mark.skipif(not iv8._v8_linked, reason="V8-linked build only")
+on_only = pytest.mark.skipif(not liv8._v8_linked, reason="V8-linked build only")
 
 # Shared long-but-finite, JIT-resistant busy loop. Long enough that a second
 # thread reliably observes an in-flight operation before it completes.
@@ -34,9 +34,9 @@ def _spin_until_busy_observed(ctx, done_event, what):
     while not done_event.is_set() and time.monotonic() < deadline:
         try:
             ctx.eval("1")
-        except iv8.JSContextBusyError:
+        except liv8.JSContextBusyError:
             return True
-        except iv8.JSContextDisposedError:
+        except liv8.JSContextDisposedError:
             return False
     return False
 
@@ -52,7 +52,7 @@ def test_independent_contexts_can_run_concurrently():
 
         def worker(k):
             try:
-                with iv8.JSContext() as ctx:
+                with liv8.JSContext() as ctx:
                     ctx.eval(f"var mine = {k}")
                     release.wait()  # all start their work together
                     ctx.eval("let t = 0; for (let i = 0; i < 1e6; i++) { t += i; } t")
@@ -76,7 +76,7 @@ def test_independent_contexts_can_run_concurrently():
 
 @on_only
 def test_same_context_overlapping_eval_rejected():
-    ctx = iv8.JSContext()
+    ctx = liv8.JSContext()
     try:
         about_to_eval = threading.Event()
         eval_done = threading.Event()
@@ -107,7 +107,7 @@ def test_same_context_overlapping_eval_rejected():
 
 @on_only
 def test_same_context_dispose_during_eval_rejected():
-    ctx = iv8.JSContext()
+    ctx = liv8.JSContext()
     about_to_eval = threading.Event()
     eval_done = threading.Event()
     runner_error = {}
@@ -134,7 +134,7 @@ def test_same_context_dispose_during_eval_rejected():
     dispose_rejected = False
     try:
         ctx.dispose()
-    except iv8.JSContextBusyError:
+    except liv8.JSContextBusyError:
         dispose_rejected = True
 
     thread.join(timeout=DEADLINE)
@@ -148,7 +148,7 @@ def test_same_context_dispose_during_eval_rejected():
 
 @on_only
 def test_context_remains_usable_after_busy_rejection():
-    ctx = iv8.JSContext()
+    ctx = liv8.JSContext()
     try:
         about_to_eval = threading.Event()
         eval_done = threading.Event()
@@ -179,7 +179,7 @@ def test_context_remains_usable_after_busy_rejection():
 
 @on_only
 def test_gil_release_observable():
-    ctx = iv8.JSContext()
+    ctx = liv8.JSContext()
     try:
         release = threading.Barrier(2, timeout=DEADLINE)
         eval_done = threading.Event()

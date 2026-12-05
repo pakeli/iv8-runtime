@@ -97,6 +97,7 @@ if(IV8_LINK_V8)
       src/core/browser/dom/form_controls.cpp
       src/core/browser/bom/web_storage.cpp
       src/core/browser/bom/navigator_parts.cpp
+      src/core/browser/bom/plugin_interface.cpp
       src/core/browser/bom/navigator_identity.cpp
       src/core/browser/bom/navigator_capabilities.cpp
       src/core/browser/bom/navigator_vibration.cpp
@@ -111,6 +112,7 @@ if(IV8_LINK_V8)
       src/core/browser/web/observable.cpp
       src/core/browser/web/scheduler.cpp
       src/core/browser/web/performance.cpp
+      src/core/browser/web/performance_observer.cpp
       src/core/browser/web/structured_clone.cpp
       src/core/browser/web/dom_parser.cpp
       src/core/browser/web/capabilities.cpp
@@ -182,9 +184,9 @@ if(IV8_LINK_V8)
   # redistribute the statically-linked V8). Present only in V8-linked builds.
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/data/v8/licenses")
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/v8/licenses/"
-            DESTINATION iv8/licenses)
+            DESTINATION liv8/licenses)
   endif()
 endif()
 
-# Install the extension into the iv8 package directory inside the wheel.
-install(TARGETS _core DESTINATION iv8)
+# Install the extension into the liv8 package directory inside the wheel.
+install(TARGETS _core DESTINATION liv8)

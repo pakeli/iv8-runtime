@@ -8,21 +8,21 @@ import math
 
 import pytest
 
-import iv8
+import liv8
 
-on_only = pytest.mark.skipif(not iv8._v8_linked, reason="V8-linked build only")
+on_only = pytest.mark.skipif(not liv8._v8_linked, reason="V8-linked build only")
 
 
 # --- JSUndefined singleton contract (both build modes) ----------------------
 
 
 def test_jsundefined_singleton_contract():
-    assert str(iv8.JSUndefined) == "undefined"
-    assert repr(iv8.JSUndefined) == "JSUndefined"
-    assert bool(iv8.JSUndefined) is False
-    assert iv8.JSUndefined is not None
+    assert str(liv8.JSUndefined) == "undefined"
+    assert repr(liv8.JSUndefined) == "JSUndefined"
+    assert bool(liv8.JSUndefined) is False
+    assert liv8.JSUndefined is not None
     # Stable singleton identity.
-    assert iv8.JSUndefined is iv8.JSUndefined
+    assert liv8.JSUndefined is liv8.JSUndefined
 
 
 # --- primitive evaluation ---------------------------------------------------
@@ -30,7 +30,7 @@ def test_jsundefined_singleton_contract():
 
 @on_only
 def test_arithmetic_int_and_float():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         r = ctx.eval("1 + 1")
         assert r == 2 and isinstance(r, int)
         r = ctx.eval("3 / 2")
@@ -39,14 +39,14 @@ def test_arithmetic_int_and_float():
 
 @on_only
 def test_boolean():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("1 < 2") is True
         assert ctx.eval("1 > 2") is False
 
 
 @on_only
 def test_strings_including_unicode():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("'hello'") == "hello"
         assert ctx.eval("'h\\u00e9llo'") == "héllo"
         assert ctx.eval("'\\u{1F600}'") == "\U0001F600"
@@ -54,15 +54,15 @@ def test_strings_including_unicode():
 
 @on_only
 def test_null_and_undefined():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("null") is None
-        assert ctx.eval("undefined") is iv8.JSUndefined
-        assert ctx.eval("void 0") is iv8.JSUndefined
+        assert ctx.eval("undefined") is liv8.JSUndefined
+        assert ctx.eval("void 0") is liv8.JSUndefined
 
 
 @on_only
 def test_bigint():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert ctx.eval("0n") == 0
         assert ctx.eval("42n") == 42
         assert ctx.eval("-7n") == -7
@@ -73,7 +73,7 @@ def test_bigint():
 
 @on_only
 def test_special_floats():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         assert math.isnan(ctx.eval("NaN"))
         assert ctx.eval("Infinity") == math.inf
         assert ctx.eval("-Infinity") == -math.inf
@@ -86,7 +86,7 @@ def test_special_floats():
 
 @on_only
 def test_same_context_globals_persist():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         ctx.eval("var counter = 10")
         assert ctx.eval("counter + 5") == 15
         ctx.eval("counter = 20")
@@ -95,8 +95,8 @@ def test_same_context_globals_persist():
 
 @on_only
 def test_cross_context_globals_are_isolated():
-    a = iv8.JSContext()
-    b = iv8.JSContext()
+    a = liv8.JSContext()
+    b = liv8.JSContext()
     try:
         a.eval("var shared = 1")
         b.eval("var shared = 2")
@@ -105,7 +105,7 @@ def test_cross_context_globals_are_isolated():
         # A global defined only in `a` must not exist in `b` (ReferenceError,
         # which is a JavaScript failure -> JSError as of Phase 5).
         a.eval("var onlyA = 99")
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             b.eval("onlyA")
     finally:
         a.dispose()
@@ -117,15 +117,15 @@ def test_cross_context_globals_are_isolated():
 
 @on_only
 def test_invalid_javascript_raises_js_error():
-    with iv8.JSContext() as ctx:
-        with pytest.raises(iv8.JSError):
+    with liv8.JSContext() as ctx:
+        with pytest.raises(liv8.JSError):
             ctx.eval("this is not valid js !!!")
 
 
 @on_only
 def test_runtime_throw_raises_js_error():
-    with iv8.JSContext() as ctx:
-        with pytest.raises(iv8.JSError):
+    with liv8.JSContext() as ctx:
+        with pytest.raises(liv8.JSError):
             ctx.eval("throw new TypeError('boom')")
 
 
@@ -133,21 +133,21 @@ def test_runtime_throw_raises_js_error():
 def test_complex_result_returns_jsvalue_under_to_py_false():
     # As of Phase 7, complex results under to_py=False return a JSValue wrapper
     # instead of raising. (Detailed JSValue behavior lives in test_js_value.py.)
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         for expr in ("({a: 1})", "[1, 2, 3]", "(function () {})", "Symbol('s')"):
-            assert isinstance(ctx.eval(expr), iv8.JSValue)
+            assert isinstance(ctx.eval(expr), liv8.JSValue)
 
 
 @on_only
 def test_eval_after_dispose_raises_disposed():
-    ctx = iv8.JSContext()
+    ctx = liv8.JSContext()
     ctx.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         ctx.eval("1 + 1")
 
 
 @on_only
 def test_source_must_be_str():
-    with iv8.JSContext() as ctx:
+    with liv8.JSContext() as ctx:
         with pytest.raises(TypeError):
             ctx.eval(123)

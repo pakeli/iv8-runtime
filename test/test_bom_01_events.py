@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://bom-01-events.test/"
 HTML = "<html><head></head><body></body></html>"
 REFERENCE = json.loads((Path(__file__).parent / "fixtures/bom_01/chrome.json").read_text())["result"]
@@ -23,7 +23,7 @@ TARGETS = [
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         yield value
 
@@ -280,7 +280,7 @@ def test_lock_symbol_conversion_uses_rejected_promise(page):
 def test_handlers_and_nested_objects_are_stable_isolated_and_released_on_reload(page, interface, expression, object_type, kind):
     page.eval("globalThis.bom_target=" + expression + ";bom_target.on" + kind + "=()=>{}")
     assert page.eval("bom_target === " + expression + " && typeof bom_target.on" + kind + " === 'function'")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         assert other.eval(expression + ".on" + kind + " === null")
     page.load(HTML, BASE)
@@ -309,13 +309,13 @@ def test_handler_get_set_and_dispatch_callback_remain_monitored(page, interface,
 @pytest.mark.parametrize("interface,expression,object_type,kind", TARGETS)
 def test_debug_prints_selected_operations_and_prod_is_silent(capsys, interface, expression, object_type, kind):
     script = expression + ".on" + kind + "=()=>{};" + expression + ".dispatchEvent(new Event(" + json.dumps(kind) + "))"
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         capsys.readouterr()
         page.eval(script)
         output = capsys.readouterr().out
         assert "dispatchEvent" in output and "on" + kind in output
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         page.eval(script)
         assert capsys.readouterr().out == ""

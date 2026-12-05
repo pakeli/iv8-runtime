@@ -6,13 +6,18 @@ Manual trace/read/report and load-mode examples in older
 release evidence are historical; see `docs/mode_only_logging.md` and the latest
 `docs/current_status.md` before following old resume notes.
 
-Last reviewed: `2026-11-04`
+Package-name instructions updated: `2026-12-03`
 
 This document is a practical quick-start for resuming development on a new machine.
 
 ## 1. Repository Basics
 
-- Python package source lives under `python/iv8/`.
+From version `0.0.2`, both the distribution and Python import namespace are
+`liv8`. Change existing `import iv8` / `from iv8 import ...` callers accordingly;
+the new wheel does not ship an `iv8` compatibility alias. The repository name,
+C++ namespace and native include paths remain `iv8-runtime` / `iv8`.
+
+- Python package source lives under `python/liv8/`.
 - native headers live under `include/iv8/`.
 - native implementation lives under `src/`.
 - tests live under `test/`.
@@ -74,12 +79,12 @@ python3.11 -m venv data/local-cp311/venv && . data/local-cp311/venv/bin/activate
 python -m pip install "pytest>=7" "scikit-build-core>=0.10,<2" "pybind11>=3.0,<4" cmake ninja
 MACOSX_DEPLOYMENT_TARGET=11.0 CMAKE_ARGS="-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0" \
   python -m pip wheel . --no-deps --no-build-isolation -w dist
-python -m pip install --force-reinstall --no-deps dist/iv8-*-cp311-*.whl
-cd /tmp && python -c "import iv8; assert iv8._v8_linked" && python -m pytest "$OLDPWD/test" -q
+python -m pip install --force-reinstall --no-deps dist/liv8-*-cp311-*.whl
+cd /tmp && python -c "import liv8; assert liv8._v8_linked" && python -m pytest "$OLDPWD/test" -q
 ```
 
 - Run pytest outside the source tree (as CI does) so the installed wheel, not
-  `python/iv8`, is imported.
+  `python/liv8`, is imported.
 - `--no-build-isolation` reuses the venv's build tools and the incremental
   `build/<wheel_tag>` tree. It also avoids pip fetching build dependencies
   through a filtering proxy.

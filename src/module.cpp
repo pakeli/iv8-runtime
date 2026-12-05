@@ -11,7 +11,7 @@ void register_page(pybind11::module_& module);  // src/binding/page_binding.cpp
 
 namespace py = pybind11;
 
-// iv8 native core.
+// liv8 native core.
 //
 // Module-level state (no control API — no init()/shutdown()):
 //   * _v8_version         : compile-time pinned V8 revision (build metadata)
@@ -21,13 +21,13 @@ namespace py = pybind11;
 //
 // When built with IV8_WITH_V8, V8's process-wide platform is initialized at
 // MODULE IMPORT time. If that initialization fails, the exception propagates and
-// `import iv8` fails with a Python error — there is no "linked but not
+// `import liv8` fails with a Python error — there is no "linked but not
 // initialized" half state. In V8-linked builds the native Context type is also
 // registered (see register_context). No eval / value conversion / JSValue yet
 // (Phase 4+).
 PYBIND11_MODULE(_core, module) {
     module.doc() =
-        "iv8 native core: process-wide V8 platform init (EngineRuntime) and the "
+        "liv8 native core: process-wide V8 platform init (EngineRuntime) and the "
         "native Context lifecycle type; no eval/value-conversion yet.";
 
     // Pinned V8 revision metadata, injected at build time from cmake/v8_pin.cmake.
@@ -36,7 +36,7 @@ PYBIND11_MODULE(_core, module) {
 
 #ifdef IV8_WITH_V8
     // Import-time, process-wide V8 platform initialization. Throws on failure ->
-    // import iv8 fails.
+    // import liv8 fails.
     iv8::EngineRuntime::ensure_initialized();
     module.attr("_v8_linked") = py::bool_(true);
     module.attr("_v8_runtime_version") =

@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-34.test/"
@@ -40,7 +40,7 @@ def _load(page):
 
 @on_only
 def test_selector_lists_preserve_document_order_and_dedupe():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "document.querySelectorAll('p, span').map(e => e.id).join(',')"
@@ -55,7 +55,7 @@ def test_selector_lists_preserve_document_order_and_dedupe():
 
 @on_only
 def test_descendant_and_child_combinators():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "document.querySelectorAll('#root .link').map(e => e.id).join(',')"
@@ -73,7 +73,7 @@ def test_descendant_and_child_combinators():
 
 @on_only
 def test_sibling_combinators():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "document.querySelectorAll('p.first + p').map(e => e.id).join(',')"
@@ -93,7 +93,7 @@ def test_sibling_combinators():
 
 @on_only
 def test_compound_selectors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "document.querySelectorAll('p.item#p1[data-tags~=\"a\"]').length"
@@ -115,7 +115,7 @@ def test_compound_selectors():
 
 @on_only
 def test_attribute_selectors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("document.querySelector('[data-kind]').id") == "root"
         assert page.eval(
@@ -150,7 +150,7 @@ def test_attribute_selectors():
 
 @on_only
 def test_universal_selector():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             "document.querySelectorAll('*').length === "
@@ -167,7 +167,7 @@ def test_universal_selector():
 
 @on_only
 def test_matches_combinators_and_attributes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -189,7 +189,7 @@ def test_matches_combinators_and_attributes():
 
 @on_only
 def test_closest_complex_selectors():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -208,7 +208,7 @@ def test_closest_complex_selectors():
 
 @on_only
 def test_element_scoped_queries():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("root.querySelector('section a').id") == "a1"
         assert page.eval(
@@ -223,7 +223,7 @@ def test_element_scoped_queries():
 
 @on_only
 def test_selector_results_follow_live_tree_updates():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval("document.querySelectorAll('[data-kind=container]').length") == 1
         root = "document.getElementById('root')"
@@ -241,7 +241,7 @@ def test_selector_results_follow_live_tree_updates():
 
 @on_only
 def test_detached_tree_combinators():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         assert page.eval(
             """
@@ -259,7 +259,7 @@ def test_detached_tree_combinators():
 
 @on_only
 def test_invalid_and_unsupported_selectors_match_nothing():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         selectors = ("", ":first-child", "::before", "div >", "div,,span",
                      "div#", "[attr=value i]", "div + + span", "div:not(.x)")

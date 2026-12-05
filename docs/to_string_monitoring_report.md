@@ -1,5 +1,10 @@
 # TOSTRING-MON-01 acceptance report
 
+Current installation update (`2026-11-29`): the two observers are now installed
+only in constructor debug mode. Prod keeps the original V8 builtins. Current
+mode-specific Inspector and build evidence: `docs/debug_only_to_string.md`.
+The report below preserves the original fixed-source acceptance.
+
 Date: `2026-11-17`. **Implemented and locally accepted; full release verification pending.**
 Boundary: [to_string_monitoring.md](to_string_monitoring.md).
 Subsequent receiver-logging repair and its separate results:

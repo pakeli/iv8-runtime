@@ -16,9 +16,9 @@ from urllib.parse import urlsplit
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://devtools.test/"
@@ -45,23 +45,23 @@ def _get_json(base, path):
 
 def test_surface_shape():
     # devtools_url is the ONLY new public API (a Page method), present in both modes.
-    assert hasattr(iv8.Page, "devtools_url")
+    assert hasattr(liv8.Page, "devtools_url")
     # No new Python top-level object / exception; __all__ unchanged.
-    assert set(iv8.__all__) == _STD_ALL
+    assert set(liv8.__all__) == _STD_ALL
     for name in ("DevToolsServer", "devtools_url", "_devtools"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     # None of the explicitly-frozen extra DevTools APIs exist on Page.
     # (watch_apis arrived in M9-2 — no longer frozen here.)
     for attr in ("with_devtools", "enable_devtools", "devtools_port",
                  "pause", "resume", "list_contexts"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- returns a str ws URL --------------------------------------------------------
 
 @on_only
 def test_returns_ws_url_str():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         url = page.devtools_url()
         assert isinstance(url, str)
@@ -73,7 +73,7 @@ def test_returns_ws_url_str():
 
 @on_only
 def test_stable_across_repeated_calls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         first = page.devtools_url()
         assert page.devtools_url() == first
@@ -84,7 +84,7 @@ def test_stable_across_repeated_calls():
 
 @on_only
 def test_stable_across_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='a'></div></body></html>", base_url=BASE)
         first = page.devtools_url()
         # a fresh generation gets a fresh Inspector, but the endpoint URL is stable
@@ -98,7 +98,7 @@ def test_stable_across_repeated_load():
 
 @on_only
 def test_discovery_http():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         ws_url = page.devtools_url()
         base = _http_base(ws_url)
@@ -120,7 +120,7 @@ def test_discovery_http():
 
 @on_only
 def test_no_regression_when_attached():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'>hi</div></body></html>", base_url=BASE)
         page.devtools_url()  # enable
         # normal eval / DOM / web-platform globals all still work
@@ -138,7 +138,7 @@ def test_no_regression_when_attached():
 
 @on_only
 def test_zero_impact_when_unused():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         # a page that never enables devtools behaves exactly as before
         assert page.eval("1 + 1") == 2
@@ -151,7 +151,7 @@ def test_zero_impact_when_unused():
 
 @on_only
 def test_no_new_js_global():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         page.devtools_url()  # enable
         # enabling the Inspector must not add any JS-visible global
@@ -166,21 +166,21 @@ def test_no_new_js_global():
 
 @on_only
 def test_dispose_error_path():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     page.devtools_url()  # enable + start server
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.devtools_url()
     # and ordinary ops still raise the same disposed error
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("1 + 1")
 
 
 @on_only
 def test_dispose_without_devtools_still_ok():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     page.dispose()  # never enabled devtools -> nothing to shut down
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("1 + 1")

@@ -14,9 +14,9 @@ No encodeInto / streaming / non-UTF-8 / Blob / URL / atob / btoa. No Python surf
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://textenc.test/"
@@ -27,16 +27,16 @@ BASE = "https://textenc.test/"
 def test_no_new_python_surface():
     # M8-1 is entirely JS-side; no top-level object / Page member / exception added.
     for name in ("TextEncoder", "TextDecoder", "Document", "Element", "FormData"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("TextEncoder", "TextDecoder", "encode", "decode"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- globals present -------------------------------------------------------------
 
 @on_only
 def test_globals_present():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("typeof TextEncoder") == "function"
         assert page.eval("typeof TextDecoder") == "function"
@@ -47,7 +47,7 @@ def test_globals_present():
 
 @on_only
 def test_encoder_encoding_readonly():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new TextEncoder().encoding") == "utf-8"
         # read-only: sloppy assignment does not change it
@@ -58,7 +58,7 @@ def test_encoder_encoding_readonly():
 
 @on_only
 def test_encode_ascii_bytes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -72,7 +72,7 @@ def test_encode_ascii_bytes():
 
 @on_only
 def test_encode_multibyte_utf8():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # 'é' = U+00E9 -> C3 A9 ; '€' = U+20AC -> E2 82 AC ; '😀' = U+1F600 -> F0 9F 98 80
         assert page.eval(
@@ -82,7 +82,7 @@ def test_encode_multibyte_utf8():
 
 @on_only
 def test_encode_non_string_input():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # input goes through String(...): 123 -> "123", true -> "true", null -> "null"
         assert page.eval("Array.from(new TextEncoder().encode(123)).join(',')") == "49,50,51"
@@ -94,7 +94,7 @@ def test_encode_non_string_input():
 
 @on_only
 def test_encode_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -110,7 +110,7 @@ def test_encode_empty():
 
 @on_only
 def test_decoder_encoding_readonly():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new TextDecoder().encoding") == "utf-8"
         assert page.eval(
@@ -120,7 +120,7 @@ def test_decoder_encoding_readonly():
 
 @on_only
 def test_decode_uint8array():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             "new TextDecoder().decode(new Uint8Array([97, 98, 99]))") == "abc"
@@ -131,7 +131,7 @@ def test_decode_uint8array():
 
 @on_only
 def test_decode_arraybuffer_and_views():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # a raw ArrayBuffer
         assert page.eval(
@@ -166,7 +166,7 @@ def test_decode_arraybuffer_and_views():
 
 @on_only
 def test_decode_undefined_and_empty():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval("new TextDecoder().decode()") == ""
         assert page.eval("new TextDecoder().decode(undefined)") == ""
@@ -176,7 +176,7 @@ def test_decode_undefined_and_empty():
 
 @on_only
 def test_decode_lenient_bad_bytes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # 0xFF is not valid UTF-8 -> replacement char U+FFFD (lenient, not fatal)
         assert page.eval(
@@ -185,9 +185,9 @@ def test_decode_lenient_bad_bytes():
 
 @on_only
 def test_decode_non_buffer_throws_typeerror():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
-        with pytest.raises(iv8.JSError) as ei:
+        with pytest.raises(liv8.JSError) as ei:
             page.eval("new TextDecoder().decode('not a buffer')")
         assert ei.value.name == "TypeError"
 
@@ -196,7 +196,7 @@ def test_decode_non_buffer_throws_typeerror():
 
 @on_only
 def test_label_utf8_family_accepted():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # undefined / "" / "utf-8" / "utf8" / case + surrounding whitespace all -> utf-8
         for label in ("undefined", "''", "'utf-8'", "'utf8'", "'UTF-8'", "'  Utf8  '"):
@@ -205,10 +205,10 @@ def test_label_utf8_family_accepted():
 
 @on_only
 def test_label_unknown_raises_rangeerror():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         for label in ("'latin1'", "'iso-8859-1'", "'utf-16'", "'ascii'"):
-            with pytest.raises(iv8.JSError) as ei:
+            with pytest.raises(liv8.JSError) as ei:
                 page.eval(f"new TextDecoder({label})")
             assert ei.value.name == "RangeError"
 
@@ -217,7 +217,7 @@ def test_label_unknown_raises_rangeerror():
 
 @on_only
 def test_options_captured_readonly_no_effect():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         # captured as booleans (default false; truthy -> true) and read-only
         assert page.eval(
@@ -248,10 +248,10 @@ def test_options_captured_readonly_no_effect():
 
 @on_only
 def test_requires_new():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         for expr in ("TextEncoder()", "TextDecoder()"):
-            with pytest.raises(iv8.JSError) as ei:
+            with pytest.raises(liv8.JSError) as ei:
                 page.eval(expr)
             assert ei.value.name == "TypeError"
 
@@ -260,7 +260,7 @@ def test_requires_new():
 
 @on_only
 def test_repeated_load_reinstalls():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             "new TextDecoder().decode(new TextEncoder().encode('round'))") == "round"
@@ -277,9 +277,9 @@ def test_repeated_load_reinstalls():
 
 @on_only
 def test_dispose_stale():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body></body></html>", base_url=BASE)
     assert page.eval("new TextEncoder().encode('x').length") == 1
     page.dispose()
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         page.eval("new TextEncoder().encode('x')")

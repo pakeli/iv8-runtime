@@ -10,6 +10,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -21,6 +22,7 @@
 #include "iv8/context_host.h"
 #include "iv8/dom_url.h"
 #include "iv8/html_entities.h"
+#include "iv8/js_exception.h"
 #include "iv8/query_parameters.h"
 #include "iv8/selector_parser.h"
 #include "iv8/url_parser.h"
@@ -67,11 +69,13 @@
 #include "browser/bom/console.h"
 #include "browser/bom/web_storage.h"
 #include "browser/bom/navigator_parts.h"
+#include "browser/bom/plugin_interface.h"
 #include "browser/bom/media_query.h"
 #include "browser/bom/navigator.h"
 #include "browser/bom/visual_viewport.h"
 #include "browser/bom/location.h"
 #include "browser/web/performance.h"
+#include "browser/web/performance_observer.h"
 #include "browser/web/structured_clone.h"
 #include "browser/web/dom_parser.h"
 #include "browser/host/attribute_hosts.h"
@@ -93,6 +97,21 @@
 
 namespace iv8 {
 
+namespace {
+
+void require_to_string_monitoring(v8::Isolate* isolate,
+                                  v8::Local<v8::Context> context) {
+    py::gil_scoped_release release_gil;
+    v8::TryCatch installation(isolate);
+    if (browser::install_to_string_monitoring(isolate, context)) return;
+    if (installation.HasCaught()) {
+        throw JsEvalError(extract_js_error(
+            isolate, context, installation, "<debug-setup>"));
+    }
+    throw std::runtime_error("Could not install toString debug monitoring");
+}
+
+}  // namespace
 
 
 
@@ -1581,6 +1600,7 @@ void PageState::set_debug_logging(bool enabled) {
     state_->with_scope(
         [this, enabled](v8::Isolate* isolate, v8::Local<v8::Context> context) {
             if (enabled) {
+                require_to_string_monitoring(isolate, context);
                 access_trace_.enable_debug();
                 install_access_trace_query_hooks(isolate, context);
             } else {
@@ -1885,6 +1905,9 @@ v8::Local<v8::Value> PageState::create_web_interface(v8::Isolate* isolate,
     if (name == "PerformanceMark") {
         return construct_performance_mark(isolate, context, this, arguments);
     }
+    if (name == "PerformanceObserver") {
+        return construct_performance_observer(isolate, context, this, performance_store_.get(), arguments);
+    }
     if (name == "TaskController") {
         return construct_task_controller(isolate, context, this, arguments);
     }
@@ -2036,6 +2059,7 @@ void PageState::install_page(const std::string& base_url,
             if (!install_native_api_trace_store(isolate, context, host_objects_)) return;
             install_web_interfaces(isolate, context, &web_interface_factory,
                 v8::External::New(isolate, this, v8::kExternalPointerTypeTagDefault));
+            if (!install_plugin_interface(isolate, context)) return;
             if (!install_xml_http_request_interfaces(isolate, context,
                     window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
             install_navigator_identity_interfaces(isolate, context, &environment_);
@@ -2760,7 +2784,6 @@ void PageState::install_page(const std::string& base_url,
                 !install_window_error_support(isolate, context) ||
                 !install_window_shell_objects(isolate, context, host_objects_)) return;
             if (!install_window_public_data_tracing(isolate, context)) return;
-            if (!install_to_string_monitoring(isolate, context)) return;
 
             // M9-1: if DevTools was enabled on a prior generation, give this fresh
             // generation its own Inspector + registered context (the WS URL stays
@@ -2787,9 +2810,10 @@ void PageState::install_page(const std::string& base_url,
             if (watch_registry_.object_keys_enabled()) {
                 install_object_keys_hook(isolate, context);
             }
-            // Step 6d: tracing config persists across load, so reinstall the
-            // explicit has/descriptor query wrappers for this generation.
+            // Debug persists across load. Only debug generations replace the
+            // toString builtins and install explicit query monitoring.
             if (access_trace_.enabled()) {
+                require_to_string_monitoring(isolate, context);
                 install_access_trace_query_hooks(isolate, context);
             }
             });

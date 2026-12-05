@@ -4,9 +4,9 @@ import logging
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-28.test/"
@@ -16,17 +16,17 @@ METHODS = ("debug", "trace", "table", "dir", "group", "groupEnd",
 
 @on_only
 def test_methods_exist_and_return_undefined():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         for method in METHODS:
             assert page.eval(f"typeof console.{method}") == "function", method
-        assert page.eval("console.debug('x')") is iv8.JSUndefined
-        assert page.eval("console.groupEnd()") is iv8.JSUndefined
+        assert page.eval("console.debug('x')") is liv8.JSUndefined
+        assert page.eval("console.groupEnd()") is liv8.JSUndefined
 
 
 @on_only
 def test_levels_and_messages(caplog):
     with caplog.at_level(logging.DEBUG, logger="iv8.console"):
-        with iv8.Page() as page:
+        with liv8.Page() as page:
             page.eval("console.debug('debug message')")
             page.eval("console.trace('trace message')")
             page.eval("console.table({a: 1})")
@@ -50,7 +50,7 @@ def test_levels_and_messages(caplog):
 @on_only
 def test_assert_and_count(caplog):
     with caplog.at_level(logging.DEBUG, logger="iv8.console"):
-        with iv8.Page() as page:
+        with liv8.Page() as page:
             page.eval("console.assert(true, 'ignored')")
             page.eval("console.assert(false, 'bad')")
             page.eval("console.assert(false)")
@@ -71,4 +71,4 @@ def test_assert_and_count(caplog):
 
 def test_no_new_python_surface():
     for attr in METHODS:
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)

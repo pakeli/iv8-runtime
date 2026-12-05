@@ -13,9 +13,9 @@ Assertions use .method / getAttribute / typeof / string values only.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://formmethod.test/"
@@ -25,8 +25,8 @@ BASE = "https://formmethod.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLFormElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "method")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "method")
 
 
 # --- .method only on <form>, absent on non-form ---------------------------------
@@ -36,7 +36,7 @@ def test_method_only_on_form():
     html = ("<html><body><form id='f'></form>"
             "<input id='in'><button id='bt'></button><div id='dv'></div>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('f').method") == "string"
         for eid in ("in", "bt", "dv"):
@@ -50,7 +50,7 @@ def test_method_only_on_form():
 
 @on_only
 def test_default_get():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         assert page.eval("document.getElementById('f').method") == "get"
         assert page.eval("document.createElement('form').method") == "get"
@@ -60,7 +60,7 @@ def test_default_get():
 
 @on_only
 def test_parse_post():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' method='post'></form></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('f').method") == "post"
@@ -70,7 +70,7 @@ def test_parse_post():
 
 @on_only
 def test_case_normalization():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' method='POST'></form></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('f').method") == "post"  # parse-time
@@ -92,7 +92,7 @@ def test_case_normalization():
 
 @on_only
 def test_unknown_values_fall_back_to_get():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body>"
                        "<form id='p' method='put'></form>"
                        "<form id='d' method='dialog'></form>"
@@ -123,7 +123,7 @@ def test_unknown_values_fall_back_to_get():
 
 @on_only
 def test_write_string_coercion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         # non-string operands: String(value) first, then normalize -> "get"
         assert page.eval(
@@ -151,7 +151,7 @@ def test_write_string_coercion():
 
 @on_only
 def test_decoupled_from_attribute():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' method='post'></form></body></html>",
                   base_url=BASE)
         assert page.eval(
@@ -176,7 +176,7 @@ def test_decoupled_from_attribute():
 
 @on_only
 def test_detached_form_read_write():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -196,7 +196,7 @@ def test_detached_form_read_write():
 def test_reset_does_not_affect_method():
     html = ("<html><body><form id='f' method='post'>"
             "<input id='i' value='seed'></form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -216,7 +216,7 @@ def test_reset_does_not_affect_method():
 
 @on_only
 def test_submit_request_submit_do_not_affect_method():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' method='post'></form></body></html>",
                   base_url=BASE)
         assert page.eval(
@@ -237,7 +237,7 @@ def test_submit_request_submit_do_not_affect_method():
 @on_only
 def test_script_in_form_inert():
     html = "<html><body><form id='f'></form></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -259,7 +259,7 @@ def test_script_in_form_inert():
 
 @on_only
 def test_repeated_load_reseeds():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f' method='post'></form></body></html>",
                   base_url=BASE)
         assert page.eval("document.getElementById('f').method") == "post"
@@ -274,8 +274,8 @@ def test_repeated_load_reseeds():
 def test_failed_load_keeps_method():
     html = ("<html><body><form id='f' method='post'></form>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval("document.getElementById('f').method") == "post"
@@ -285,23 +285,23 @@ def test_failed_load_keeps_method():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('f')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><form id='f'></form></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('f')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

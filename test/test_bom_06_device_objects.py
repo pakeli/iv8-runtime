@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
 pytestmark = pytest.mark.skipif(
-    not getattr(iv8, "_v8_linked", False), reason="requires a V8-linked build"
+    not getattr(liv8, "_v8_linked", False), reason="requires a V8-linked build"
 )
 
 FIXTURES = Path(__file__).parent / "fixtures" / "bom_06"
@@ -58,7 +58,7 @@ def insecure_reference():
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, SECURE_BASE)
         yield value
 
@@ -98,7 +98,7 @@ def test_bom06_shapes_globals_and_interfaces_match_chrome(
         (INSECURE_BASE, False, insecure_reference),
         ("about:blank", False, insecure_reference),
     ):
-        with iv8.Page() as current:
+        with liv8.Page() as current:
             current.load(HTML, url)
             assert current.eval("isSecureContext") is expected_secure
             actual = evaluate(

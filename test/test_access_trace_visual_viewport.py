@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-visual-viewport.test/"
@@ -24,7 +24,7 @@ def _events(page):
 
 @on_only
 def test_visual_viewport_reads_are_traced():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -62,7 +62,7 @@ def test_visual_viewport_reads_are_traced():
 
 @on_only
 def test_visual_viewport_method_calls_and_writable_handlers():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         page.eval("globalThis.viewport_resize_event = new Event('resize');")
         begin_debug_capture(page)
@@ -106,7 +106,7 @@ def test_visual_viewport_method_calls_and_writable_handlers():
 
 @on_only
 def test_visual_viewport_read_only_and_missing_probe_behavior():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval(
@@ -165,7 +165,7 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
                               "function|true|true|true|true|true|true")
 
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("'use strict'; visualViewport.width = 1;",
                       name="probe.js")
         assert [(event["object_type"], event["member"], event["operation"])
@@ -174,7 +174,7 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
 
 @on_only
 def test_visual_viewport_selection_and_generation():
-    with iv8.Page(environment=ENV) as page:
+    with liv8.Page(environment=ENV) as page:
         _load(page)
         begin_debug_capture(page, select_types=["visual_viewport"])
         page.eval("visualViewport.width; navigator.userAgent;",

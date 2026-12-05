@@ -1,6 +1,6 @@
 """Test-only observation of mode's native emission batches.
 
-This is not shipped in iv8 and installs no compatibility methods on Page.
+This is not shipped in liv8 and installs no compatibility methods on Page.
 The tests observe the same private drain used by automatic debug output. Some
 native binding tests enable that internal mode after arranging receivers so
 setup accesses do not obscure the operation under test. Public mode behavior is
@@ -13,7 +13,7 @@ collected by the runtime. There is no production filter or configurable limit.
 from copy import deepcopy
 import weakref
 
-from iv8._trace_format import format_access_trace
+from liv8._trace_format import format_access_trace
 
 
 def _capture_emission(page):

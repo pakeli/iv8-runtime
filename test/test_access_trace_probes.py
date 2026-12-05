@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://access-probe.test/"
@@ -26,7 +26,7 @@ def _probes(page):
 
 @on_only
 def test_missing_host_property_records_missing_probe():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("navigator.someMissingProperty === undefined",
@@ -47,7 +47,7 @@ def test_missing_host_property_records_missing_probe():
 
 @on_only
 def test_existing_undefined_own_and_prototype_properties_are_not_missing():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("""
@@ -65,7 +65,7 @@ def test_existing_undefined_own_and_prototype_properties_are_not_missing():
 
 @on_only
 def test_deleted_property_becomes_missing_again():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("""
@@ -81,7 +81,7 @@ def test_deleted_property_becomes_missing_again():
 
 @on_only
 def test_has_in_enumeration_and_descriptors_do_not_probe():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("""
@@ -96,7 +96,7 @@ def test_has_in_enumeration_and_descriptors_do_not_probe():
 
 @on_only
 def test_symbol_and_numeric_reads_are_out_of_scope():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("navigator[Symbol('probe')]; navigator[12345];",
@@ -106,7 +106,7 @@ def test_symbol_and_numeric_reads_are_out_of_scope():
 
 @on_only
 def test_trace_off_and_on_preserve_missing_lookup_behavior():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         expression = """
             [navigator.neverThere === undefined,
@@ -122,10 +122,10 @@ def test_trace_off_and_on_preserve_missing_lookup_behavior():
 
 @on_only
 def test_missing_method_reference_probes_then_throws_on_call():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval("navigator.notAFunction();", name="probe.js")
         probes = _probes(page)
         assert [(probe["member"], probe["resolution"]) for probe in probes] == [
@@ -135,7 +135,7 @@ def test_missing_method_reference_probes_then_throws_on_call():
 
 @on_only
 def test_existing_native_getter_is_a_get_not_a_probe():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         assert page.eval("navigator.userAgent.length > 0") is True
@@ -151,7 +151,7 @@ def test_existing_native_getter_is_a_get_not_a_probe():
 
 @on_only
 def test_probe_object_selection_and_batch():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page, select_types=["document"])
         page.eval("navigator.firstMissing; document.secondMissing;",
@@ -165,7 +165,7 @@ def test_probe_object_selection_and_batch():
 
 @on_only
 def test_probe_generation_and_identity_follow_page_generation():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("navigator.oneMissing;", name="probe.js")

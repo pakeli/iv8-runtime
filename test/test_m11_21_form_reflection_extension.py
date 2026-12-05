@@ -2,9 +2,9 @@
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-21.test/"
@@ -35,7 +35,7 @@ def _setup(page):
 
 @on_only
 def test_initial_reflection():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("inp.name") == "i"
         assert page.eval("inp.required") is True
@@ -52,7 +52,7 @@ def test_initial_reflection():
 
 @on_only
 def test_create_element_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("document.createElement('input').name") == ""
         assert page.eval("document.createElement('input').required") is False
@@ -69,7 +69,7 @@ def test_create_element_defaults():
 
 @on_only
 def test_round_trip_with_attributes():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             inp.name = 'n';
@@ -106,7 +106,7 @@ def test_round_trip_with_attributes():
 
 @on_only
 def test_reflection_feeds_observer():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         page.eval("""
             globalThis.log = [];
@@ -131,7 +131,7 @@ def test_reflection_feeds_observer():
 
 @on_only
 def test_reflection_surface_is_scoped():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         for member in ("name", "required", "disabled", "readOnly",
                        "placeholder"):
@@ -147,4 +147,4 @@ def test_reflection_surface_is_scoped():
 
 def test_no_new_python_surface():
     for attr in ("name", "required"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)

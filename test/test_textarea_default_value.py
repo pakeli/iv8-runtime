@@ -12,9 +12,9 @@ Assertions use .defaultValue / .value / .id / .tagName only.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://tadefaultvalue.test/"
@@ -24,8 +24,8 @@ BASE = "https://tadefaultvalue.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLTextAreaElement"):
-        assert not hasattr(iv8, name)
-    assert not hasattr(iv8.Page, "defaultValue")
+        assert not hasattr(liv8, name)
+    assert not hasattr(liv8.Page, "defaultValue")
 
 
 # --- .defaultValue on <textarea>; not on button/div ----------------------------
@@ -34,7 +34,7 @@ def test_no_new_python_surface():
 def test_default_value_on_textarea_not_others():
     html = ("<html><body><textarea id='ta'></textarea>"
             "<button id='bt'></button><div id='dv'></div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("typeof document.getElementById('ta').defaultValue") == "string"
         for nid in ("bt", "dv"):
@@ -49,7 +49,7 @@ def test_initial_baseline():
     html = ("<html><body>"
             "<textarea id='full'>abc</textarea>"
             "<textarea id='empty'></textarea></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.getElementById('full').defaultValue") == "abc"
         assert page.eval("document.getElementById('empty').defaultValue") == ""
@@ -61,7 +61,7 @@ def test_initial_baseline():
 @on_only
 def test_read_only_and_independent_of_live_value():
     html = "<html><body><textarea id='ta'>seed</textarea></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -83,7 +83,7 @@ def test_read_only_and_independent_of_live_value():
 @on_only
 def test_textcontent_does_not_change_default():
     html = "<html><body><textarea id='ta'>seed</textarea></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -104,7 +104,7 @@ def test_reset_restores_to_default_value():
     html = ("<html><body><form id='f'>"
             "<textarea id='a'>sa</textarea><textarea id='b'></textarea>"
             "</form></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -125,7 +125,7 @@ def test_reset_restores_to_default_value():
 
 @on_only
 def test_detached_textarea():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -144,7 +144,7 @@ def test_detached_textarea():
 def test_tree_editing_does_not_change_default():
     html = ("<html><body><form id='f'></form>"
             "<textarea id='ta'>seed</textarea></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -165,7 +165,7 @@ def test_tree_editing_does_not_change_default():
 @on_only
 def test_script_unaffected_and_inert():
     html = "<html><body><textarea id='ta'>seed</textarea></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -187,7 +187,7 @@ def test_script_unaffected_and_inert():
 
 @on_only
 def test_repeated_load_rebaselines():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><textarea id='ta'>one</textarea></body></html>", base_url=BASE)
         assert page.eval("document.getElementById('ta').defaultValue") == "one"
         page.load(html="<html><body><textarea id='ta'>two</textarea></body></html>", base_url=BASE)
@@ -200,8 +200,8 @@ def test_repeated_load_rebaselines():
 def test_failed_load_keeps_baseline():
     html = ("<html><body><textarea id='ta'>kept</textarea>"
             "<script>throw new Error('boom');</script></body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.eval("document.readyState") == "loading"
         assert page.eval("document.getElementById('ta').defaultValue") == "kept"
@@ -212,7 +212,7 @@ def test_failed_load_keeps_baseline():
 @on_only
 def test_coexists_with_input_default_value():
     html = "<html><body><input id='in' value='iv'><textarea id='ta'>tv</textarea></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             "[document.getElementById('in').defaultValue,"
@@ -223,23 +223,23 @@ def test_coexists_with_input_default_value():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><textarea id='ta'></textarea></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('ta')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><textarea id='ta'></textarea></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('ta')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()

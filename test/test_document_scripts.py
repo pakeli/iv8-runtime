@@ -11,9 +11,9 @@ getElementsByTagName.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://doc-scripts.test/"
@@ -23,16 +23,16 @@ BASE = "https://doc-scripts.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element", "HTMLCollection", "NodeList"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("scripts", "querySelectorAll", "getElementsByTagName", "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- fresh page ------------------------------------------------------------------
 
 @on_only
 def test_fresh_page_scripts_is_empty_array():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("Array.isArray(document.scripts)") is True
         assert page.eval("document.scripts.length") == 0
 
@@ -49,7 +49,7 @@ def test_scripts_in_document_order_mixed():
         "<script id='i2'>0;</script>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={BASE + "a.js": "0;"})
         assert page.eval("document.scripts.length") == 3
         # head external first, then body inline scripts in order.
@@ -63,7 +63,7 @@ def test_collection_element_surface():
     html = ("<html><head>"
             "<script id='s' src='app.js' type='module' data-x='9'></script>"
             "</head></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE, resources={BASE + "app.js": "0;"})
         assert page.eval("document.scripts[0].tagName") == "SCRIPT"
         assert page.eval("document.scripts[0].id") == "s"
@@ -77,7 +77,7 @@ def test_collection_element_surface():
 
 @on_only
 def test_host_scripts_not_in_document_scripts():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE, scripts=[
             {"name": "host", "code": "globalThis.n = document.scripts.length;"},
         ])
@@ -95,7 +95,7 @@ def test_observable_during_html_script_execution():
             "<script id='only'>globalThis.seen = document.scripts.length;"
             " globalThis.selfId = document.scripts[0].id;</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.seen") == 1
         assert page.eval("globalThis.selfId") == "only"
@@ -110,7 +110,7 @@ def test_current_script_aligns_with_document_scripts():
             "<script id='b'>globalThis.match ="
             " (document.currentScript.id === document.scripts[1].id);</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # Same backing node (by id), not asserting wrapper object identity.
         assert page.eval("globalThis.match") is True
@@ -124,8 +124,8 @@ def test_failed_load_scripts_reflect_failed_generation():
             "<script id='ok'>globalThis.ran = 1;</script>"
             "<script id='boom'>throw new Error('x');</script>"
             "</body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         # No rollback (M3-5): the failed generation's tree persists, so both parsed
         # <script> elements are still in document.scripts.
@@ -136,7 +136,7 @@ def test_failed_load_scripts_reflect_failed_generation():
 
 @on_only
 def test_repeated_load_no_stale_scripts():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><script id='first'>0;</script></body></html>",
                   base_url=BASE)
         assert page.eval("document.scripts.map(s => s.id).join(',')") == "first"
@@ -152,7 +152,7 @@ def test_mutation_detaching_script_updates_collection():
     html = ("<html><body><div id='d'>"
             "<script id='s'>globalThis.ran = 1;</script>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("document.scripts.length") == 1
         assert page.eval("document.scripts[0].id") == "s"
@@ -167,7 +167,7 @@ def test_mutation_detaching_script_updates_collection():
 @on_only
 def test_no_collection_extras():
     html = "<html><body><script id='s'>0;</script></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         # Plain Array: no HTMLCollection-style item/namedItem. (document.query
         # SelectorAll / getElementsByTagName themselves were added in M4-A-1 and

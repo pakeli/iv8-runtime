@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-48.test/"
@@ -22,7 +22,7 @@ def test_parser_emits_text_comments_and_element_only_document_children():
         "top<!--outside--><html><head><title>T</title></head>"
         "<body> A <div id='d'>x<!--inside-->y</div> B </body></html>tail"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -52,7 +52,7 @@ def test_parser_emits_text_comments_and_element_only_document_children():
 
 @on_only
 def test_creation_shape_for_text_comment_and_fragment():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<html><body></body></html>")
         assert page.eval(
             """
@@ -89,7 +89,7 @@ def test_parser_raw_text_rcdata_and_comments():
         "<div id='d'>a<!--x>y-->b</div>"
         "<div id='e'>a < b</div>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -119,7 +119,7 @@ def test_parser_raw_text_rcdata_and_comments():
 @on_only
 def test_live_text_content_reads_and_writes():
     html = "<div id='d'>A<p id='p'>hi</p>B</div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval("document.getElementById('d').textContent") == "AhiB"
         assert page.eval(
@@ -145,7 +145,7 @@ def test_live_text_content_reads_and_writes():
 
 @on_only
 def test_fragment_queries_and_insertion_semantics():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<div id='host'></div>")
         assert page.eval(
             """
@@ -188,7 +188,7 @@ def test_navigation_distinguishes_nodes_from_elements():
         "<span id='b'>B</span>\n"
         "</div>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -222,7 +222,7 @@ def test_selectors_match_elements_only_and_skip_text_siblings():
         "<div id='p'>x<span id='a'>A</span> "
         "<span id='b'>B</span>y</div><div id='q'>Q</div>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -245,7 +245,7 @@ def test_selectors_match_elements_only_and_skip_text_siblings():
 @on_only
 def test_clone_equality_contains_and_connectivity_across_kinds():
     html = "<div id='d'>A<p id='p'>hi</p>B</div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -273,7 +273,7 @@ def test_clone_equality_contains_and_connectivity_across_kinds():
 
 @on_only
 def test_tree_editing_accepts_text_nodes_and_fragments():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<div id='d'></div>")
         assert page.eval(
             """
@@ -304,7 +304,7 @@ def test_tree_editing_accepts_text_nodes_and_fragments():
 @on_only
 def test_character_data_mutation_observer_records():
     html = "<div id='host'><span id='s'>old</span></div>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -363,7 +363,7 @@ def test_character_data_mutation_observer_records():
 
 @on_only
 def test_child_list_records_include_text_nodes_and_fragments():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<div id='host'></div>")
         assert page.eval(
             """
@@ -413,7 +413,7 @@ def test_title_textarea_and_option_text_are_live():
         "<textarea id='ta'>v<b>y</b></textarea>"
         "</body></html>"
     )
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, html)
         assert page.eval(
             """
@@ -434,7 +434,7 @@ def test_title_textarea_and_option_text_are_live():
             """
         ) == ("Old|1|3|AB|AB|AB|v<b>y</b>|v<b>y</b>|v<b>y</b>/"
               "New|1|New")
-        with pytest.raises(iv8.JSError):
+        with pytest.raises(liv8.JSError):
             page.eval(
                 "document.title = {toString() { throw new Error('bad'); }};"
             )
@@ -443,7 +443,7 @@ def test_title_textarea_and_option_text_are_live():
 
 @on_only
 def test_node_hosts_are_access_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _load(page, "<html><body></body></html>")
         begin_debug_capture(page)
         assert page.eval(

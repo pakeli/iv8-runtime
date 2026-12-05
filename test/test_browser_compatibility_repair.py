@@ -8,10 +8,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-on_only = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+on_only = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://www.nmpa.gov.cn/datasearch/home-index.html"
 HTML = ('<html><head><meta id="m" content="seed">'
         '<script type="text/plain" src="/asset.js"></script></head><body></body></html>'
@@ -26,7 +26,7 @@ def evaluate(page, expression):
 @on_only
 @pytest.mark.parametrize("issue,name,expression,expected", CASES, ids=[case[0] for case in CASES])
 def test_reported_browser_expression(issue, name, expression, expected):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         actual = evaluate(page, "({value:(" + expression + ")})").get("value", "<undefined>")
         assert type(actual) is type(expected)
@@ -35,7 +35,7 @@ def test_reported_browser_expression(issue, name, expression, expected):
 
 @on_only
 def test_reflection_identity_mutation_and_coercion():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert evaluate(page, """(() => {
           const meta = document.getElementById('m');
@@ -55,7 +55,7 @@ def test_reflection_identity_mutation_and_coercion():
 
 @on_only
 def test_script_reflection_and_dom_wrapper_identity():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert evaluate(page, """(() => {
           const script = document.getElementsByTagName('script')[0];
@@ -77,14 +77,14 @@ def test_script_reflection_and_dom_wrapper_identity():
     '<html><body></body><script type="text/plain">x</script></html>',
 ])
 def test_trailing_document_content_belongs_to_body(html):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html, BASE)
         assert page.eval("document.getElementsByTagName('script')[0].parentElement === document.body")
 
 
 @on_only
 def test_idl_accessors_are_shared_brand_checked_and_configurable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const first = document.createElement('form'), second = document.createElement('form');
           const prototype = Object.getPrototypeOf(first);
@@ -106,7 +106,7 @@ def test_idl_accessors_are_shared_brand_checked_and_configurable():
 
 @on_only
 def test_live_collections_track_changes_and_snapshot_queries_do_not():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body><div id="root" class="x"><i id="one" class="x"></i></div></body></html>', BASE)
         assert evaluate(page, """(() => {
           const root = document.getElementById('root');
@@ -125,7 +125,7 @@ def test_live_collections_track_changes_and_snapshot_queries_do_not():
 
 @on_only
 def test_document_all_is_undetectable_live_and_callable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body><div id="one"></div></body></html>', BASE)
         assert evaluate(page, """(() => {
           const all = document.all, before = all.length;
@@ -138,7 +138,7 @@ def test_document_all_is_undetectable_live_and_callable():
 
 @on_only
 def test_anchor_components_resolve_reflect_and_coordinate():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert evaluate(page, """(() => {
           const anchor = document.createElement('a');
@@ -159,7 +159,7 @@ def test_anchor_components_resolve_reflect_and_coordinate():
     ("https://example.test:443/x", "", "example.test"),
 ])
 def test_location_port_and_anchor_ipv6(url, port, hostname):
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html></html>', url)
         assert page.eval("location.port") == port
         assert evaluate(page, "(() => {const a=document.createElement('a');a.href=" + json.dumps(url) + ";return [a.port,a.hostname]})()") == [port, hostname]
@@ -167,7 +167,7 @@ def test_location_port_and_anchor_ipv6(url, port, hostname):
 
 @on_only
 def test_navigation_requests_are_observable_without_loading_or_network():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         page.eval("location.replace('/next?q=1#x'); location.assign('../other'); location.reload()", name="navigation.js")
         report = page.read_navigation_requests(clear=False)
@@ -183,7 +183,7 @@ def test_navigation_requests_are_observable_without_loading_or_network():
 
 @on_only
 def test_document_tree_edits_validate_before_mutating():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body></body></html>', BASE)
         assert evaluate(page, """(() => {
           const html = document.documentElement;
@@ -201,7 +201,7 @@ def test_document_tree_edits_validate_before_mutating():
 
 @on_only
 def test_inline_style_has_identity_reflection_priority_and_methods():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><body><div id="d" style="color: red"></div></body></html>', BASE)
         assert evaluate(page, """(() => {
           const element = document.getElementById('d'), style = element.style;
@@ -219,7 +219,7 @@ def test_inline_style_has_identity_reflection_priority_and_methods():
 
 @on_only
 def test_canvas_explicitly_cannot_allocate_a_rendering_context():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const canvas = document.createElement('canvas'); canvas.width = 20;
           return [canvas.width, canvas.height, canvas.getAttribute('width'), canvas.getContext('2d'),
@@ -229,10 +229,10 @@ def test_canvas_explicitly_cannot_allocate_a_rendering_context():
 
 @on_only
 def test_beacon_refuses_transmission_and_checks_receiver_and_scheme():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert page.eval("navigator.sendBeacon('/collect', 'data')") is False
         for expression in ("navigator.sendBeacon('ftp://example.test')", "navigator.sendBeacon.call({}, '/x')", "navigator.sendBeacon()"):
-            with pytest.raises(iv8.JSError) as caught:
+            with pytest.raises(liv8.JSError) as caught:
                 page.eval(expression)
             assert caught.value.name == "TypeError"
         assert page.read_navigation_requests()["requests"] == []
@@ -240,7 +240,7 @@ def test_beacon_refuses_transmission_and_checks_receiver_and_scheme():
 
 @on_only
 def test_battery_jobs_and_native_quota_tasks_use_defined_baselines():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("globalThis.battery = null; globalThis.usage = null; globalThis.quotaGranted = null; navigator.getBattery().then(value => battery = value); navigator.webkitPersistentStorage.queryUsageAndQuota((used, quota) => usage=[used,quota]); navigator.webkitPersistentStorage.requestQuota(1, value => quotaGranted=value)")
         assert page.eval("battery === null")
         page.run_jobs()
@@ -251,7 +251,7 @@ def test_battery_jobs_and_native_quota_tasks_use_defined_baselines():
 
 @on_only
 def test_async_errors_preserve_timer_and_listener_progress_and_source():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.capture_async_errors()
         page.eval("globalThis.progress=0; setTimeout(() => {throw new RangeError('timer failure')}); setTimeout(() => progress++); document.addEventListener('probe', () => {throw new TypeError('listener failure')}); document.addEventListener('probe', () => progress++); document.dispatchEvent(new Event('probe'));", name="async-probe.js")
         page.run_timers()
@@ -265,7 +265,7 @@ def test_async_errors_preserve_timer_and_listener_progress_and_source():
 
 @on_only
 def test_async_capture_is_optional_and_handled_rejections_are_removed():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.eval("setTimeout(() => {throw Error('ignored')})")
         page.run_timers()
         assert page.read_async_errors()["errors"] == []
@@ -283,7 +283,7 @@ def test_async_capture_is_optional_and_handled_rejections_are_removed():
 
 @on_only
 def test_reparenting_root_body_does_not_create_a_cycle_and_coalesces_text():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load('<html><head></head></html><body>one</body>two', BASE)
         assert page.eval("document.body.textContent") == "onetwo"
         assert page.eval("document.body.parentElement === document.documentElement")
@@ -292,7 +292,7 @@ def test_reparenting_root_body_does_not_create_a_cycle_and_coalesces_text():
 
 @on_only
 def test_live_collection_length_has_a_shared_brand_checked_accessor():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert evaluate(page, """(() => {
           const first = document.getElementsByTagName('script');
@@ -309,7 +309,7 @@ def test_live_collection_length_has_a_shared_brand_checked_accessor():
 
 @on_only
 def test_url_component_setters_encode_delimiters_in_their_own_component():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert evaluate(page, """(() => {
           const anchor = document.createElement('a'); anchor.href = '/';
@@ -321,7 +321,7 @@ def test_url_component_setters_encode_delimiters_in_their_own_component():
 
 @on_only
 def test_async_jobs_frames_and_idle_errors_are_observable_and_nonblocking():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.capture_async_errors()
         page.eval("globalThis.progress=0; queueMicrotask(() => {throw Error('job')}); queueMicrotask(() => progress++); requestAnimationFrame(() => {throw Error('frame')}); requestIdleCallback(() => {throw Error('idle')});", name="jobs.js")
         page.run_jobs()
@@ -335,7 +335,7 @@ def test_async_jobs_frames_and_idle_errors_are_observable_and_nonblocking():
 
 @on_only
 def test_diagnostic_channels_are_bounded_isolated_and_reject_disposal():
-    page = iv8.Page()
+    page = liv8.Page()
     try:
         page.capture_async_errors()
         page.eval("for(let i=0;i<1002;i++) { location.reload(); setTimeout(() => {throw Error('bounded')}); }")
@@ -344,7 +344,7 @@ def test_diagnostic_channels_are_bounded_isolated_and_reject_disposal():
         errors = page.read_async_errors()
         assert len(navigation["requests"]) == 1000 and navigation["dropped_requests"] == 2
         assert len(errors["errors"]) == 1000 and errors["dropped_errors"] == 2
-        with iv8.Page() as other:
+        with liv8.Page() as other:
             assert other.read_navigation_requests()["requests"] == []
             assert other.read_async_errors()["errors"] == []
         for method in (page.capture_async_errors, page.read_navigation_requests, page.read_async_errors):
@@ -353,13 +353,13 @@ def test_diagnostic_channels_are_bounded_isolated_and_reject_disposal():
     finally:
         page.dispose()
     for method in (page.capture_async_errors, page.read_navigation_requests, page.read_async_errors):
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             method()
 
 
 @on_only
 def test_inherited_idl_getters_accept_valid_sibling_and_node_receivers():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         assert evaluate(page, """(() => {
           const div = document.createElement('div'), anchor = document.createElement('a');
           anchor.id = 'anchor';

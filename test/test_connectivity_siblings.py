@@ -13,9 +13,9 @@ later in M4-B-1; raw previous|nextSibling in M11-13.)
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://conn.test/"
@@ -25,10 +25,10 @@ BASE = "https://conn.test/"
 
 def test_no_new_python_surface():
     for name in ("Document", "Element"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for attr in ("ownerDocument", "isConnected", "previousElementSibling",
                  "nextElementSibling", "document"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- attached element ------------------------------------------------------------
@@ -36,7 +36,7 @@ def test_no_new_python_surface():
 @on_only
 def test_attached_element_owner_and_connected():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -52,7 +52,7 @@ def test_attached_element_owner_and_connected():
 
 @on_only
 def test_detached_element_state():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -74,7 +74,7 @@ def test_sibling_order():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span><span id='c'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -99,7 +99,7 @@ def test_reorder_updates_siblings():
     html = ("<html><body><div id='root'>"
             "<span id='a'></span><span id='b'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -124,7 +124,7 @@ def test_remove_child_disconnects_subtree():
     html = ("<html><body><div id='root'>"
             "<div id='mid'><span id='leaf'></span></div><span id='keep'></span>"
             "</div></body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -147,7 +147,7 @@ def test_remove_child_disconnects_subtree():
 
 @on_only
 def test_detached_subtree_internal():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert page.eval(
             """
@@ -169,7 +169,7 @@ def test_detached_subtree_internal():
 @on_only
 def test_attach_subtree_connects():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -191,7 +191,7 @@ def test_attach_subtree_connects():
 @on_only
 def test_inserted_script_connected_but_inert():
     html = "<html><body><div id='root'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval(
             """
@@ -211,25 +211,25 @@ def test_inserted_script_connected_but_inert():
 
 @on_only
 def test_stale_after_repeated_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
         el = page.eval("document.getElementById('d')")
         assert el.context_alive is True
         page.load(html="<html><body></body></html>", base_url=BASE)
         assert el.context_alive is False
-        with pytest.raises(iv8.JSContextDisposedError):
+        with pytest.raises(liv8.JSContextDisposedError):
             el.to_py()
 
 
 @on_only
 def test_stale_after_dispose():
-    page = iv8.Page()
+    page = liv8.Page()
     page.load(html="<html><body><div id='d'></div></body></html>", base_url=BASE)
     el = page.eval("document.getElementById('d')")
     assert el.context_alive is True
     page.dispose()
     assert el.context_alive is False
-    with pytest.raises(iv8.JSContextDisposedError):
+    with pytest.raises(liv8.JSContextDisposedError):
         el.to_py()
 
 
@@ -238,7 +238,7 @@ def test_stale_after_dispose():
 @on_only
 def test_no_out_of_scope_navigation_surface():
     html = "<html><body><div id='d'></div></body></html>"
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         el = "document.getElementById('d')"
         # NOTE: parentElement / firstElementChild / lastElementChild /

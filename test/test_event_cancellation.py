@@ -6,9 +6,9 @@ The capture phase, default actions, and listener options remain out of scope.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://cancellation.test/"
@@ -21,14 +21,14 @@ def _setup(page):
 
 def test_no_new_python_surface():
     for name in ("Event", "CancellableEvent", "preventDefault"):
-        assert not hasattr(iv8, name)
+        assert not hasattr(liv8, name)
     for name in ("preventDefault", "stopImmediatePropagation"):
-        assert not hasattr(iv8.Page, name)
+        assert not hasattr(liv8.Page, name)
 
 
 @on_only
 def test_defaults():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("new Event('e').cancelable") is False
         assert page.eval("new Event('e').defaultPrevented") is False
@@ -37,7 +37,7 @@ def test_defaults():
         assert page.eval(
             "typeof new Event('e').stopImmediatePropagation") == "function"
         assert page.eval(
-            "new Event('e').preventDefault()") is iv8.JSUndefined
+            "new Event('e').preventDefault()") is liv8.JSUndefined
         assert page.eval("new Event('e').defaultPrevented") is False
         # PRES-01 exposes the shared base Event fields.
         assert page.eval("typeof new Event('e').composed") == "boolean"
@@ -47,7 +47,7 @@ def test_defaults():
 
 @on_only
 def test_cancelable_from_init():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval(
             "new Event('e', {cancelable: true}).cancelable") is True
@@ -61,7 +61,7 @@ def test_cancelable_from_init():
 
 @on_only
 def test_prevent_default_requires_cancelable():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -81,7 +81,7 @@ def test_prevent_default_requires_cancelable():
 
 @on_only
 def test_dispatch_event_return_value():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -108,7 +108,7 @@ def test_dispatch_event_return_value():
 
 @on_only
 def test_dispatch_event_return_value_window_and_document():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -126,7 +126,7 @@ def test_dispatch_event_return_value_window_and_document():
 
 @on_only
 def test_stop_propagation_keeps_same_target_listeners():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -147,7 +147,7 @@ def test_stop_propagation_keeps_same_target_listeners():
 
 @on_only
 def test_stop_immediate_propagation_stops_same_target_and_bubbling():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {
@@ -170,7 +170,7 @@ def test_stop_immediate_propagation_stops_same_target_and_bubbling():
 
 @on_only
 def test_cancellation_is_inherited_by_subclasses():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         _setup(page)
         assert page.eval("""
             (function () {

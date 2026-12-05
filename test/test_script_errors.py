@@ -11,9 +11,9 @@ Python API / exception / JSError field.
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://script-errors.test/"
@@ -23,11 +23,11 @@ BASE = "https://script-errors.test/"
 
 def test_no_new_python_surface():
     # JSError keeps its exact field set; no new Page error surface.
-    assert set(vars(iv8.JSError("n", "m", "s", "r", 1, 2))) == {
+    assert set(vars(liv8.JSError("n", "m", "s", "r", 1, 2))) == {
         "name", "message", "stack", "resource_name", "line", "column",
     }
     for attr in ("last_error", "script_errors", "inline_script_name"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 # --- inline resource_name numbering ---------------------------------------------
@@ -35,8 +35,8 @@ def test_no_new_python_surface():
 @on_only
 def test_single_inline_error_resource_name():
     html = "<html><body><script>throw new Error('x');</script></body></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE)
         assert info.value.resource_name == BASE + "#inline-script-1"
 
@@ -47,8 +47,8 @@ def test_second_inline_error_resource_name():
             "<script>globalThis.a = 1;</script>"
             "<script>throw new Error('x');</script>"
             "</body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE)
         assert info.value.resource_name == BASE + "#inline-script-2"
 
@@ -62,8 +62,8 @@ def test_external_between_inline_does_not_shift_numbering():
             "<script src='b.js'></script>"        # external: not counted
             "<script>throw new Error('x');</script>"  # inline #2
             "</body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE, resources={
                 BASE + "a.js": "globalThis.ax = 1;",
                 BASE + "b.js": "globalThis.bx = 1;",
@@ -78,8 +78,8 @@ def test_non_executable_inline_still_occupies_a_number():
             "<script type='application/json'>{\"k\":1}</script>"  # inline #1 (not run)
             "<script>throw new Error('x');</script>"              # inline #2
             "</body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE)
         assert info.value.resource_name == BASE + "#inline-script-2"
 
@@ -94,8 +94,8 @@ def test_full_mixed_example_from_spec():
             "<script type='application/json'>{}</script>"
             "<script>throw new Error('x');</script>"
             "</body></html>")
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE, resources={BASE + "a.js": "0;"})
         assert info.value.resource_name == BASE + "#inline-script-3"
 
@@ -105,8 +105,8 @@ def test_full_mixed_example_from_spec():
 @on_only
 def test_external_executable_missing_resource_keeps_resolved_url():
     html = "<html><head><script src='missing.js'></script></head></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE, resources={})
         assert info.value.resource_name == BASE + "missing.js"
 
@@ -114,8 +114,8 @@ def test_external_executable_missing_resource_keeps_resolved_url():
 @on_only
 def test_external_executable_runtime_error_keeps_resolved_url():
     html = "<html><head><script src='bad.js'></script></head></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html=html, base_url=BASE,
                       resources={BASE + "bad.js": "throw new Error('x');"})
         assert info.value.resource_name == BASE + "bad.js"
@@ -123,8 +123,8 @@ def test_external_executable_runtime_error_keeps_resolved_url():
 
 @on_only
 def test_host_script_keeps_its_name():
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError) as info:
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError) as info:
             page.load(html="<html></html>", base_url=BASE, scripts=[
                 {"name": "host-thing", "code": "throw new Error('x');"},
             ])
@@ -140,7 +140,7 @@ def test_non_executable_script_never_raises_runtime_error():
     html = ("<html><body>"
             "<script type='application/json'>throw new Error('never');</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)  # no error
         assert page.ready_state == "complete"
 
@@ -150,8 +150,8 @@ def test_non_executable_script_never_raises_runtime_error():
 @on_only
 def test_failure_semantics_unchanged():
     html = "<html><body><script>throw new Error('x');</script></body></html>"
-    with iv8.Page() as page:
-        with pytest.raises(iv8.JSError):
+    with liv8.Page() as page:
+        with pytest.raises(liv8.JSError):
             page.load(html=html, base_url=BASE)
         assert page.ready_state == "loading"
         assert page.eval("document.readyState") == "loading"
@@ -165,7 +165,7 @@ def test_current_script_and_document_scripts_not_regressed():
             "<script id='s1'>globalThis.cs = document.currentScript.id;</script>"
             "<script id='s2' type='application/json'>{}</script>"
             "</body></html>")
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(html=html, base_url=BASE)
         assert page.eval("globalThis.cs") == "s1"                # M3-7 intact
         assert page.eval("document.currentScript") is None       # null after load

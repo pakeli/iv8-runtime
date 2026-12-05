@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, '_v8_linked', False), reason='requires V8')
+pytestmark = pytest.mark.skipif(not getattr(liv8, '_v8_linked', False), reason='requires V8')
 BASE = 'https://history.test/start?seed=1#old'
 
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load('<html><head><title>unchanged</title></head><body><a href="relative"></a></body></html>', BASE)
         yield value
 
@@ -48,7 +48,7 @@ def test_fresh_generation_and_stable_wrapper(page):
 
 
 def test_push_replace_clone_and_url_consistency(page):
-    assert page.eval("history.pushState({nested:{value:1}},'ignored','/next?q=2#new')") is iv8.JSUndefined
+    assert page.eval("history.pushState({nested:{value:1}},'ignored','/next?q=2#new')") is liv8.JSUndefined
     assert page.eval('history.length') == 2
     assert page.eval('history.state.nested.value') == 1
     for expression in ['location.href', 'document.URL', 'document.documentURI', 'document.baseURI', 'document.body.baseURI']:
@@ -82,7 +82,7 @@ def test_null_empty_undefined_url_preserves_url(page, value):
 @pytest.mark.parametrize('method', ['pushState', 'replaceState'])
 @pytest.mark.parametrize('arguments,count', [('', 0), ('{}', 1)])
 def test_required_arguments(page, method, arguments, count):
-    with pytest.raises(iv8.JSError) as error:
+    with pytest.raises(liv8.JSError) as error:
         page.eval(f'history.{method}({arguments})')
     assert error.value.name == 'TypeError'
     assert f'2 arguments required, but only {count} present.' in error.value.message
@@ -136,7 +136,7 @@ def test_navigation_intents_do_not_execute_traversal(page):
 
 def test_reset_and_isolation(page):
     page.eval("history.pushState({x:1},'', '/next');history.scrollRestoration='manual'")
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert other.eval('history.length') == 1
         assert other.eval('history.state') is None
     page.load('<html></html>', BASE)
@@ -160,6 +160,6 @@ def test_native_access_trace_history_group(page):
 
 
 def test_bare_context_stays_browser_free():
-    with iv8.JSContext() as context:
+    with liv8.JSContext() as context:
         assert context.eval('typeof history') == 'undefined'
         assert context.eval('typeof History') == 'undefined'

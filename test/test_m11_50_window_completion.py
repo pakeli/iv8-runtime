@@ -4,9 +4,9 @@ from debug_log_capture import begin_debug_capture, read_debug_capture
 
 import pytest
 
-import iv8
+import liv8
 
-v8_linked = getattr(iv8, "_v8_linked", False)
+v8_linked = getattr(liv8, "_v8_linked", False)
 on_only = pytest.mark.skipif(not v8_linked, reason="requires a V8-linked build")
 
 BASE = "https://m11-50.test/"
@@ -17,12 +17,12 @@ def test_no_new_python_surface():
     for attr in ("scrollX", "scrollY", "pageXOffset", "pageYOffset",
                  "scroll", "scrollTo", "scrollBy", "focus", "blur", "status",
                  "locationbar", "clientInformation"):
-        assert not hasattr(iv8.Page, attr)
+        assert not hasattr(liv8.Page, attr)
 
 
 @on_only
 def test_scroll_position_defaults_and_read_only():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval(
             "[scrollX, scrollY, pageXOffset, pageYOffset].join(',')"
@@ -35,14 +35,14 @@ def test_scroll_position_defaults_and_read_only():
             "(scrollX = 9, scrollY = 8, pageXOffset = 7, pageYOffset = 6, "
             "[scrollX, scrollY, pageXOffset, pageYOffset].join(','))"
         ) == "0,0,0,0"
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("'use strict'; scrollX = 1;")
         assert info.value.name == "TypeError"
 
 
 @on_only
 def test_scroll_methods_accept_arguments_and_stay_at_zero():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval(
             "typeof window.scroll === 'function' && "
@@ -63,7 +63,7 @@ def test_scroll_methods_accept_arguments_and_stay_at_zero():
 
 @on_only
 def test_focus_blur_are_noops_and_has_focus_stays_false():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval(
             "typeof window.focus === 'function' && "
@@ -83,7 +83,7 @@ def test_move_resize_and_stop_are_noops():
     env = {"innerWidth": 800, "innerHeight": 600,
            "outerWidth": 900, "outerHeight": 700,
            "screenX": 10, "screenY": 20}
-    with iv8.Page(environment=env) as page:
+    with liv8.Page(environment=env) as page:
         page.load(HTML, BASE)
         assert page.eval(
             "(() => {"
@@ -100,7 +100,7 @@ def test_move_resize_and_stop_are_noops():
 
 @on_only
 def test_status_is_a_writable_string_and_resets_on_load():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval("window.status") == ""
         assert page.eval("window.status = 42; window.status") == "42"
@@ -111,13 +111,13 @@ def test_status_is_a_writable_string_and_resets_on_load():
         page.load(HTML, BASE)
         assert page.eval("window.status") == ""
         assert page.eval("window.status = 'x'; window.status") == "x"
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         assert other.eval("window.status") == ""
 
 
 @on_only
 def test_bar_props_are_read_only_visible_metadata():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval(
             "(() => {"
@@ -137,17 +137,17 @@ def test_bar_props_are_read_only_visible_metadata():
         assert page.eval(
             "(locationbar.visible = false, locationbar.visible)"
         ) is True
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("'use strict'; window.locationbar = null;")
         assert info.value.name == "TypeError"
-        with pytest.raises(iv8.JSError) as info:
+        with pytest.raises(liv8.JSError) as info:
             page.eval("'use strict'; locationbar.visible = false;")
         assert info.value.name == "TypeError"
 
 
 @on_only
 def test_client_information_aliases_navigator():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         assert page.eval("window.clientInformation === navigator") is True
         assert page.eval(
@@ -161,7 +161,7 @@ def test_client_information_aliases_navigator():
 
 @on_only
 def test_scroll_and_status_reads_are_access_traced():
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         begin_debug_capture(page)
         assert page.eval(
@@ -191,7 +191,7 @@ def test_new_window_methods_are_watchable():
     paths = ["window.scroll", "window.scrollTo", "window.scrollBy",
              "window.focus", "window.blur", "window.moveBy", "window.moveTo",
              "window.resizeBy", "window.resizeTo", "window.stop"]
-    with iv8.Page() as page:
+    with liv8.Page() as page:
         page.load(HTML, BASE)
         page.watch_apis(paths)
         page.eval(

@@ -6,10 +6,10 @@ import json
 
 import pytest
 
-import iv8
+import liv8
 
 
-pytestmark = pytest.mark.skipif(not getattr(iv8, "_v8_linked", False), reason="requires V8")
+pytestmark = pytest.mark.skipif(not getattr(liv8, "_v8_linked", False), reason="requires V8")
 BASE = "https://xml-http-request.test/page/"
 HTML = "<html><head></head><body></body></html>"
 METHODS = ["abort", "getAllResponseHeaders", "getResponseHeader", "open", "overrideMimeType",
@@ -31,7 +31,7 @@ def bind_xhr(page):
 
 @pytest.fixture
 def page():
-    with iv8.Page() as value:
+    with liv8.Page() as value:
         value.load(HTML, BASE)
         bind_xhr(value)
         yield value
@@ -50,7 +50,7 @@ def test_cached_constructor_records_one_user_call_without_internal_upload_activi
     page.watch_apis(["window.XMLHttpRequest"])
     begin_debug_capture(page)
     result = page.eval("new xhr_ctor()", name="xhr-constructor.js")
-    assert isinstance(result, iv8.JSValue) and result.context_alive
+    assert isinstance(result, liv8.JSValue) and result.context_alive
     record, = events(page)
     assert keys([record]) == [("window", "window", "XMLHttpRequest", "call")]
     assert record["outcome"] == "returned" and record["return_summary"] == "host_object"
@@ -124,7 +124,7 @@ def test_configuration_and_upload_handler_get_set_completions_have_distinct_iden
 def test_response_getter_guard_records_its_original_synchronous_exception(page):
     page.eval("xhr.responseType='json'")
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval("xhr.responseText", name="xhr-guard.js")
     assert caught.value.name == "InvalidStateError"
     record, = events(page)
@@ -156,7 +156,7 @@ def test_rejected_xhr_native_receivers_record_before_original_brand_errors_witho
         page, setup, expression, owner, member, operation, arguments):
     page.eval(setup)
     begin_debug_capture(page)
-    with pytest.raises(iv8.JSError) as caught:
+    with pytest.raises(liv8.JSError) as caught:
         page.eval(expression, name="xhr-brand.js")
     assert caught.value.name == "TypeError" and caught.value.message == "Illegal invocation"
     record, = events(page)
@@ -181,7 +181,7 @@ def test_valid_placeholder_argument_summaries_never_inspect_application_objects(
             for(const name of ['name','message','stack'])Object.defineProperty(xhr_payload,name,
                 {get:xhr_trap,configurable:true});""")
     begin_debug_capture(page)
-    assert page.eval("cached_send.call(xhr,xhr_payload)") is iv8.JSUndefined
+    assert page.eval("cached_send.call(xhr,xhr_payload)") is liv8.JSUndefined
     record, = events(page)
     assert keys([record]) == [("xml_http_request", "XMLHttpRequest", "send", "call")]
     assert record["argument_summaries"] == ["object"] and record["argument_count"] == 1
@@ -191,18 +191,18 @@ def test_valid_placeholder_argument_summaries_never_inspect_application_objects(
 
 
 def test_debug_prints_native_send_parameters_once_and_prod_is_silent(capsys):
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         bind_xhr(page)
         capsys.readouterr()
-        assert page.eval("xhr.send('payload',{marker:1})") is iv8.JSUndefined
+        assert page.eval("xhr.send('payload',{marker:1})") is liv8.JSUndefined
         assert capsys.readouterr().out.splitlines() == ['CALL XMLHttpRequest.send("payload", <Object>) -> undefined']
         assert read_debug_capture(page)["events"] == []
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         bind_xhr(page)
-        assert page.eval("xhr.send('payload',{marker:1})") is iv8.JSUndefined
+        assert page.eval("xhr.send('payload',{marker:1})") is liv8.JSUndefined
         page.run_jobs()
         page.run_timers()
         assert capsys.readouterr().out == ""
@@ -211,12 +211,12 @@ def test_debug_prints_native_send_parameters_once_and_prod_is_silent(capsys):
 
 def test_debug_send_prints_full_long_values_all_arguments_and_no_object_side_effects(capsys):
     body = ("请求😀\n\t\\\0" * 700) + "..."
-    with iv8.Page(mode="debug") as page:
+    with liv8.Page(mode="debug") as page:
         page.load(HTML, BASE)
         bind_xhr(page)
         capsys.readouterr()
         call = "xhr.send(" + json.dumps(body) + ",1,2,3,4,5,6,7,8,9,xhr_poison)"
-        assert page.eval(call) is iv8.JSUndefined
+        assert page.eval(call) is liv8.JSUndefined
         lines = capsys.readouterr().out.splitlines()
         assert len(lines) == 1 and lines[0].startswith("CALL XMLHttpRequest.send(")
         rendered_arguments = lines[0][len("CALL XMLHttpRequest.send("):]
@@ -224,10 +224,10 @@ def test_debug_send_prints_full_long_values_all_arguments_and_no_object_side_eff
         assert actual_body == body
         assert rendered_arguments[end:] == ", 1, 2, 3, 4, 5, 6, 7, 8, 9, <Object>) -> undefined"
         assert page.eval("xhr_effects.length") == 0
-    with iv8.Page(mode="prod") as page:
+    with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         bind_xhr(page)
-        assert page.eval(call) is iv8.JSUndefined
+        assert page.eval(call) is liv8.JSUndefined
         assert page.eval("xhr_effects.length") == 0
         assert capsys.readouterr().out == ""
 
@@ -281,7 +281,7 @@ def test_xhr_and_upload_type_selected_emissions_batch_and_stop_keep_channels_sep
     ]
     assert before["dropped_events"] == 0
     end_debug_capture(page)
-    assert page.eval("xhr.send('stopped')") is iv8.JSUndefined
+    assert page.eval("xhr.send('stopped')") is liv8.JSUndefined
     after = read_debug_capture(page, clear=False)
     assert after["events"] == before["events"] and after["dropped_events"] == 0
     begin_debug_capture(page, select_types=["xml_http_request_upload"])
@@ -298,7 +298,7 @@ def test_monitoring_generation_and_page_isolation_preserve_new_upload_identities
     page.eval("xhr.timeout;upload.onprogress")
     before = events(page)
     assert len(before) == 2 and before[0]["object_id"] != before[1]["object_id"]
-    with iv8.Page() as other:
+    with liv8.Page() as other:
         other.load(HTML, BASE)
         bind_xhr(other)
         assert read_debug_capture(other)["events"] == []

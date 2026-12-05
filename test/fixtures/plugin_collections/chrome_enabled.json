@@ -1,0 +1,2612 @@
+{
+  "browser": "Google Chrome 158.0.8127.88",
+  "captured_at_utc": "2026-11-29T02:51:28.164500+00:00",
+  "probe_sha256": "24725bda3c7186a58678b9b2597ca82b4756b0fa3a7e182884796c62cca79a64",
+  "html_sha256": "ff94e9dffb64939af5b35aee9bc127763b381dfada1df2b2e408179d86b786a5",
+  "execution": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "profile": "fresh temporary headless profile",
+    "profile_path": "<temporary-profile>",
+    "preferences": {
+      "plugins": {
+        "always_open_pdf_externally": false
+      }
+    },
+    "origin": "data: (opaque origin)",
+    "network": "inline data: document; background networking and external DNS disabled; no XHR or business traffic",
+    "arguments": [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "--headless=new",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-domain-reliability",
+      "--disable-sync",
+      "--disable-extensions",
+      "--no-pings",
+      "--metrics-recording-only",
+      "--disable-crash-reporter",
+      "--safebrowsing-disable-auto-update",
+      "--disable-features=MediaRouter,OptimizationHints",
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--no-proxy-server",
+      "--lang=en-US",
+      "--user-data-dir=<temporary-profile>",
+      "--dump-dom",
+      "data:text/html;charset=utf-8,<inline-probe>"
+    ],
+    "transport": "local Chrome CLI --dump-dom",
+    "timeout_seconds": 40
+  },
+  "result": {
+    "conditions": {
+      "pdfViewerEnabled": true
+    },
+    "interfaces": {
+      "Plugin": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "Plugin",
+            "length": 0,
+            "source": "function Plugin() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "Plugin",
+          "length": 0,
+          "source": "function Plugin() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "Plugin"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "name": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get name",
+              "length": 0,
+              "source": "function get name() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "filename": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get filename",
+              "length": 0,
+              "source": "function get filename() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "description": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get description",
+              "length": 0,
+              "source": "function get description() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "length": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get length",
+              "length": 0,
+              "source": "function get length() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "item": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "item",
+              "length": 1,
+              "source": "function item() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "namedItem": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "namedItem",
+              "length": 1,
+              "source": "function namedItem() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "Plugin",
+              "length": 0,
+              "source": "function Plugin() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "Plugin"
+          },
+          "Symbol(Symbol.iterator)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "values",
+              "length": 0,
+              "source": "function values() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          }
+        },
+        "prototypeKeys": [
+          "name",
+          "filename",
+          "description",
+          "length",
+          "item",
+          "namedItem",
+          "constructor",
+          "Symbol(Symbol.toStringTag)",
+          "Symbol(Symbol.iterator)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'Plugin': Illegal constructor"
+        }
+      },
+      "PluginArray": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "PluginArray",
+            "length": 0,
+            "source": "function PluginArray() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "PluginArray",
+          "length": 0,
+          "source": "function PluginArray() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "PluginArray"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object PluginArray]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "length": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get length",
+              "length": 0,
+              "source": "function get length() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "item": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "item",
+              "length": 1,
+              "source": "function item() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "namedItem": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "namedItem",
+              "length": 1,
+              "source": "function namedItem() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "refresh": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "refresh",
+              "length": 0,
+              "source": "function refresh() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "PluginArray",
+              "length": 0,
+              "source": "function PluginArray() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "PluginArray"
+          },
+          "Symbol(Symbol.iterator)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "values",
+              "length": 0,
+              "source": "function values() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          }
+        },
+        "prototypeKeys": [
+          "length",
+          "item",
+          "namedItem",
+          "refresh",
+          "constructor",
+          "Symbol(Symbol.toStringTag)",
+          "Symbol(Symbol.iterator)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'PluginArray': Illegal constructor"
+        }
+      },
+      "MimeTypeArray": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "MimeTypeArray",
+            "length": 0,
+            "source": "function MimeTypeArray() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "MimeTypeArray",
+          "length": 0,
+          "source": "function MimeTypeArray() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeTypeArray"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeTypeArray]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "length": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get length",
+              "length": 0,
+              "source": "function get length() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "item": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "item",
+              "length": 1,
+              "source": "function item() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "namedItem": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "namedItem",
+              "length": 1,
+              "source": "function namedItem() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "MimeTypeArray",
+              "length": 0,
+              "source": "function MimeTypeArray() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeTypeArray"
+          },
+          "Symbol(Symbol.iterator)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "values",
+              "length": 0,
+              "source": "function values() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          }
+        },
+        "prototypeKeys": [
+          "length",
+          "item",
+          "namedItem",
+          "constructor",
+          "Symbol(Symbol.toStringTag)",
+          "Symbol(Symbol.iterator)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'MimeTypeArray': Illegal constructor"
+        }
+      },
+      "MimeType": {
+        "globalDescriptor": {
+          "enumerable": false,
+          "configurable": true,
+          "kind": "data",
+          "writable": true,
+          "value": {
+            "name": "MimeType",
+            "length": 0,
+            "source": "function MimeType() { [native code] }",
+            "ownPrototype": true,
+            "constructable": true,
+            "ownKeys": [
+              "length",
+              "name",
+              "prototype"
+            ],
+            "parentIsFunctionPrototype": true
+          }
+        },
+        "function": {
+          "name": "MimeType",
+          "length": 0,
+          "source": "function MimeType() { [native code] }",
+          "ownPrototype": true,
+          "constructable": true,
+          "ownKeys": [
+            "length",
+            "name",
+            "prototype"
+          ],
+          "parentIsFunctionPrototype": true
+        },
+        "constructorSurface": {
+          "length": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": 0
+          },
+          "name": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeType"
+          },
+          "prototype": {
+            "enumerable": false,
+            "configurable": false,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "prototypeSurface": {
+          "type": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get type",
+              "length": 0,
+              "source": "function get type() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "suffixes": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get suffixes",
+              "length": 0,
+              "source": "function get suffixes() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "description": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get description",
+              "length": 0,
+              "source": "function get description() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "enabledPlugin": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "accessor",
+            "get": {
+              "name": "get enabledPlugin",
+              "length": 0,
+              "source": "function get enabledPlugin() { [native code] }",
+              "ownPrototype": false,
+              "constructable": false,
+              "ownKeys": [
+                "length",
+                "name"
+              ],
+              "parentIsFunctionPrototype": true
+            },
+            "set": null
+          },
+          "constructor": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": {
+              "name": "MimeType",
+              "length": 0,
+              "source": "function MimeType() { [native code] }",
+              "ownPrototype": true,
+              "constructable": true,
+              "ownKeys": [
+                "length",
+                "name",
+                "prototype"
+              ],
+              "parentIsFunctionPrototype": true
+            }
+          },
+          "Symbol(Symbol.toStringTag)": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": "MimeType"
+          }
+        },
+        "prototypeKeys": [
+          "type",
+          "suffixes",
+          "description",
+          "enabledPlugin",
+          "constructor",
+          "Symbol(Symbol.toStringTag)"
+        ],
+        "prototypeParentIsObject": true,
+        "prototypeConstructorIdentity": true,
+        "call": {
+          "name": "TypeError",
+          "message": "Illegal constructor"
+        },
+        "construct": {
+          "name": "TypeError",
+          "message": "Failed to construct 'MimeType': Illegal constructor"
+        }
+      }
+    },
+    "collections": {
+      "PluginArray": {
+        "tag": "[object PluginArray]",
+        "prototypeIdentity": true,
+        "isArray": false,
+        "extensible": true,
+        "frozen": false,
+        "ownKeys": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "PDF Viewer",
+          "Chrome PDF Viewer",
+          "Chromium PDF Viewer",
+          "Microsoft Edge PDF Viewer",
+          "WebKit built-in PDF"
+        ],
+        "keys": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "ownSurface": {
+          "0": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "1": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "2": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "3": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "4": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "PDF Viewer": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "Chrome PDF Viewer": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "Chromium PDF Viewer": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "Microsoft Edge PDF Viewer": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "WebKit built-in PDF": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          }
+        },
+        "entries": [
+          {
+            "tag": "[object Plugin]",
+            "name": "PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format",
+            "length": 2
+          },
+          {
+            "tag": "[object Plugin]",
+            "name": "Chrome PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format",
+            "length": 2
+          },
+          {
+            "tag": "[object Plugin]",
+            "name": "Chromium PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format",
+            "length": 2
+          },
+          {
+            "tag": "[object Plugin]",
+            "name": "Microsoft Edge PDF Viewer",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format",
+            "length": 2
+          },
+          {
+            "tag": "[object Plugin]",
+            "name": "WebKit built-in PDF",
+            "filename": "internal-pdf-viewer",
+            "description": "Portable Document Format",
+            "length": 2
+          }
+        ],
+        "sameObject": true
+      },
+      "MimeTypeArray": {
+        "tag": "[object MimeTypeArray]",
+        "prototypeIdentity": true,
+        "isArray": false,
+        "extensible": true,
+        "frozen": false,
+        "ownKeys": [
+          "0",
+          "1",
+          "application/pdf",
+          "text/pdf"
+        ],
+        "keys": [
+          "0",
+          "1"
+        ],
+        "ownSurface": {
+          "0": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "1": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "application/pdf": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "text/pdf": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "entries": [
+          {
+            "tag": "[object MimeType]",
+            "type": "application/pdf",
+            "suffixes": "pdf",
+            "description": "Portable Document Format",
+            "enabledPluginName": "PDF Viewer"
+          },
+          {
+            "tag": "[object MimeType]",
+            "type": "text/pdf",
+            "suffixes": "pdf",
+            "description": "Portable Document Format",
+            "enabledPluginName": "PDF Viewer"
+          }
+        ],
+        "sameObject": true
+      },
+      "Plugin": {
+        "tag": "[object Plugin]",
+        "prototypeIdentity": true,
+        "isArray": false,
+        "extensible": true,
+        "frozen": false,
+        "ownKeys": [
+          "0",
+          "1",
+          "application/pdf",
+          "text/pdf"
+        ],
+        "keys": [
+          "0",
+          "1"
+        ],
+        "ownSurface": {
+          "0": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "1": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "application/pdf": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "text/pdf": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "entries": [
+          {
+            "tag": "[object MimeType]",
+            "type": "application/pdf",
+            "suffixes": "pdf",
+            "description": "Portable Document Format",
+            "enabledPluginName": "PDF Viewer"
+          },
+          {
+            "tag": "[object MimeType]",
+            "type": "text/pdf",
+            "suffixes": "pdf",
+            "description": "Portable Document Format",
+            "enabledPluginName": "PDF Viewer"
+          }
+        ]
+      },
+      "MimeType": {
+        "tag": "[object MimeType]",
+        "prototypeIdentity": true,
+        "isArray": false,
+        "extensible": true,
+        "frozen": false,
+        "ownKeys": [],
+        "keys": [],
+        "ownSurface": {},
+        "entries": null
+      }
+    },
+    "lookups": {
+      "PluginArray": {
+        "index0": {
+          "tag": "[object Plugin]",
+          "name": "PDF Viewer",
+          "filename": "internal-pdf-viewer",
+          "description": "Portable Document Format",
+          "length": 2
+        },
+        "index1": {
+          "tag": "[object Plugin]",
+          "name": "Chrome PDF Viewer",
+          "filename": "internal-pdf-viewer",
+          "description": "Portable Document Format",
+          "length": 2
+        },
+        "index999": "<undefined>",
+        "knownName": {
+          "tag": "[object Plugin]",
+          "name": "PDF Viewer",
+          "filename": "internal-pdf-viewer",
+          "description": "Portable Document Format",
+          "length": 2
+        },
+        "unknownName": "<undefined>",
+        "hasZero": true,
+        "has999": false,
+        "hasName": true,
+        "hasUnknown": false,
+        "itemMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'item' on 'PluginArray': 1 argument required, but only 0 present."
+        },
+        "namedMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'namedItem' on 'PluginArray': 1 argument required, but only 0 present."
+        },
+        "item999": {
+          "returned": null
+        },
+        "namedUnknown": {
+          "returned": null
+        },
+        "iteratorIdentity": true
+      },
+      "MimeTypeArray": {
+        "index0": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "index1": {
+          "tag": "[object MimeType]",
+          "type": "text/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "index999": "<undefined>",
+        "knownName": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "unknownName": "<undefined>",
+        "hasZero": true,
+        "has999": false,
+        "hasName": true,
+        "hasUnknown": false,
+        "itemMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'item' on 'MimeTypeArray': 1 argument required, but only 0 present."
+        },
+        "namedMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'namedItem' on 'MimeTypeArray': 1 argument required, but only 0 present."
+        },
+        "item999": {
+          "returned": null
+        },
+        "namedUnknown": {
+          "returned": null
+        },
+        "iteratorIdentity": true
+      },
+      "Plugin": {
+        "index0": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "index1": {
+          "tag": "[object MimeType]",
+          "type": "text/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "index999": "<undefined>",
+        "knownName": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "unknownName": "<undefined>",
+        "hasZero": true,
+        "has999": false,
+        "hasName": true,
+        "hasUnknown": false,
+        "itemMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'item' on 'Plugin': 1 argument required, but only 0 present."
+        },
+        "namedMissing": {
+          "name": "TypeError",
+          "message": "Failed to execute 'namedItem' on 'Plugin': 1 argument required, but only 0 present."
+        },
+        "item999": {
+          "returned": null
+        },
+        "namedUnknown": {
+          "returned": null
+        },
+        "iteratorIdentity": true
+      }
+    },
+    "conversions": {
+      "PluginArray": {
+        "item": {
+          "undefined": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "null": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "zero": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "one": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "Chrome PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "negative": {
+            "returned": null
+          },
+          "fraction": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "Chrome PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "wrap": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "nan": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "infinity": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "string": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "Chrome PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "true": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "Chrome PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "bigint": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'PluginArray': Cannot convert a BigInt value to a number"
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'PluginArray': Cannot convert a Symbol value to a number"
+          }
+        },
+        "namedItem": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "known": {
+            "returned": {
+              "tag": "[object Plugin]",
+              "name": "PDF Viewer",
+              "filename": "internal-pdf-viewer",
+              "description": "Portable Document Format",
+              "length": 2
+            }
+          },
+          "upper": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "bigint": {
+            "returned": null
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'namedItem' on 'PluginArray': Cannot convert a Symbol value to a string"
+          }
+        },
+        "itemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        },
+        "namedItemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        }
+      },
+      "MimeTypeArray": {
+        "item": {
+          "undefined": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "null": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "zero": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "one": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "negative": {
+            "returned": null
+          },
+          "fraction": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "wrap": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "nan": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "infinity": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "string": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "true": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "bigint": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'MimeTypeArray': Cannot convert a BigInt value to a number"
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'MimeTypeArray': Cannot convert a Symbol value to a number"
+          }
+        },
+        "namedItem": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "known": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "upper": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "bigint": {
+            "returned": null
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'namedItem' on 'MimeTypeArray': Cannot convert a Symbol value to a string"
+          }
+        },
+        "itemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        },
+        "namedItemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        }
+      },
+      "Plugin": {
+        "item": {
+          "undefined": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "null": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "zero": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "one": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "negative": {
+            "returned": null
+          },
+          "fraction": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "wrap": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "nan": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "infinity": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "string": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "true": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "text/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "bigint": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'Plugin': Cannot convert a BigInt value to a number"
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'item' on 'Plugin': Cannot convert a Symbol value to a number"
+          }
+        },
+        "namedItem": {
+          "undefined": {
+            "returned": null
+          },
+          "null": {
+            "returned": null
+          },
+          "known": {
+            "returned": {
+              "tag": "[object MimeType]",
+              "type": "application/pdf",
+              "suffixes": "pdf",
+              "description": "Portable Document Format",
+              "enabledPluginName": "PDF Viewer"
+            }
+          },
+          "upper": {
+            "returned": null
+          },
+          "zero": {
+            "returned": null
+          },
+          "bigint": {
+            "returned": null
+          },
+          "symbol": {
+            "name": "TypeError",
+            "message": "Failed to execute 'namedItem' on 'Plugin': Cannot convert a Symbol value to a string"
+          }
+        },
+        "itemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        },
+        "namedItemThrows": {
+          "coercions": 1,
+          "sameSentinel": true
+        }
+      }
+    },
+    "invalid_receivers": {
+      "PluginArray": {
+        "length": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "item": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "namedItem": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "refresh": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "MimeTypeArray": {
+        "length": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "item": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "namedItem": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "Plugin": {
+        "name": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "filename": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "description": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "length": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "item": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "namedItem": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      },
+      "MimeType": {
+        "type": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "suffixes": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "description": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        },
+        "enabledPlugin": {
+          "name": "TypeError",
+          "message": "Illegal invocation"
+        }
+      }
+    },
+    "identities": {
+      "pluginsStable": true,
+      "mimesStable": true,
+      "pluginsIndexStable": true,
+      "pluginsItemStable": true,
+      "pluginIndexItem": true,
+      "pluginIndexNamed": true,
+      "pluginIndexNamedProperty": true,
+      "pluginMimeIndexStable": false,
+      "pluginMimeItemStable": false,
+      "pluginMimeNamedStable": false,
+      "pluginMimeIndexItem": false,
+      "mimeEnabledStable": true,
+      "mimeEnabledOwner": true,
+      "navMimeIndexStable": true,
+      "navMimeIndexItem": true,
+      "navMimeIndexNamed": true,
+      "navMimeEnabledOwner": true,
+      "pluginMimeVersusNav": false
+    },
+    "prototype_shadow": {
+      "PluginArray": {
+        "value": "prototype shadow",
+        "hasOwn": false,
+        "descriptor": "<undefined>",
+        "ownKeys": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "PDF Viewer",
+          "Chrome PDF Viewer",
+          "Chromium PDF Viewer",
+          "Microsoft Edge PDF Viewer",
+          "WebKit built-in PDF"
+        ],
+        "objectKeys": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "namedItem": {
+          "tag": "[object Plugin]",
+          "name": "PDF Viewer",
+          "filename": "internal-pdf-viewer",
+          "description": "Portable Document Format",
+          "length": 2
+        },
+        "defineOwn": true,
+        "ownValue": "own shadow",
+        "ownProperty": true,
+        "restored": {
+          "tag": "[object Plugin]",
+          "name": "PDF Viewer",
+          "filename": "internal-pdf-viewer",
+          "description": "Portable Document Format",
+          "length": 2
+        }
+      },
+      "MimeTypeArray": {
+        "value": "prototype shadow",
+        "hasOwn": false,
+        "descriptor": "<undefined>",
+        "ownKeys": [
+          "0",
+          "1",
+          "application/pdf",
+          "text/pdf"
+        ],
+        "objectKeys": [
+          "0",
+          "1"
+        ],
+        "namedItem": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "defineOwn": true,
+        "ownValue": "own shadow",
+        "ownProperty": true,
+        "restored": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        }
+      },
+      "Plugin": {
+        "value": "prototype shadow",
+        "hasOwn": false,
+        "descriptor": "<undefined>",
+        "ownKeys": [
+          "0",
+          "1",
+          "application/pdf",
+          "text/pdf"
+        ],
+        "objectKeys": [
+          "0",
+          "1"
+        ],
+        "namedItem": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        },
+        "defineOwn": true,
+        "ownValue": "own shadow",
+        "ownProperty": true,
+        "restored": {
+          "tag": "[object MimeType]",
+          "type": "application/pdf",
+          "suffixes": "pdf",
+          "description": "Portable Document Format",
+          "enabledPluginName": "PDF Viewer"
+        }
+      }
+    },
+    "refresh": {
+      "omitted": {
+        "returned": "<undefined>"
+      },
+      "false": {
+        "returned": "<undefined>"
+      },
+      "undefined": {
+        "returned": "<undefined>"
+      },
+      "null": {
+        "returned": "<undefined>"
+      },
+      "zero": {
+        "returned": "<undefined>"
+      },
+      "empty": {
+        "returned": "<undefined>"
+      }
+    },
+    "mutations": {
+      "PluginArray": {
+        "0": {
+          "before": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "delete": {
+            "returned": false
+          },
+          "afterDelete": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          }
+        },
+        "999": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "PDF Viewer": {
+          "before": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "delete": {
+            "returned": false
+          },
+          "afterDelete": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          },
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object Plugin]"
+            }
+          }
+        },
+        "custom": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "length": {
+          "before": null,
+          "set": {
+            "returned": false
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "reflectPrevent": {
+          "returned": false
+        },
+        "objectPrevent": {
+          "name": "TypeError",
+          "message": "Cannot prevent extensions"
+        },
+        "seal": {
+          "name": "TypeError",
+          "message": "Cannot seal"
+        },
+        "freeze": {
+          "name": "TypeError",
+          "message": "Cannot freeze"
+        },
+        "extensible": true,
+        "frozen": false
+      },
+      "MimeTypeArray": {
+        "0": {
+          "before": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "delete": {
+            "returned": false
+          },
+          "afterDelete": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "999": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "application/pdf": {
+          "before": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "delete": {
+            "returned": false
+          },
+          "afterDelete": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "custom": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "length": {
+          "before": null,
+          "set": {
+            "returned": false
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "reflectPrevent": {
+          "returned": false
+        },
+        "objectPrevent": {
+          "name": "TypeError",
+          "message": "Cannot prevent extensions"
+        },
+        "seal": {
+          "name": "TypeError",
+          "message": "Cannot seal"
+        },
+        "freeze": {
+          "name": "TypeError",
+          "message": "Cannot freeze"
+        },
+        "extensible": true,
+        "frozen": false
+      },
+      "Plugin": {
+        "0": {
+          "before": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "delete": {
+            "returned": false
+          },
+          "afterDelete": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "999": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": null
+        },
+        "application/pdf": {
+          "before": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "delete": {
+            "returned": false
+          },
+          "afterDelete": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          },
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": false,
+            "configurable": true,
+            "kind": "data",
+            "writable": false,
+            "value": {
+              "tag": "[object MimeType]"
+            }
+          }
+        },
+        "custom": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "length": {
+          "before": null,
+          "set": {
+            "returned": false
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "reflectPrevent": {
+          "returned": false
+        },
+        "objectPrevent": {
+          "name": "TypeError",
+          "message": "Cannot prevent extensions"
+        },
+        "seal": {
+          "name": "TypeError",
+          "message": "Cannot seal"
+        },
+        "freeze": {
+          "name": "TypeError",
+          "message": "Cannot freeze"
+        },
+        "extensible": true,
+        "frozen": false
+      },
+      "MimeType": {
+        "0": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "999": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "type": {
+          "before": null,
+          "set": {
+            "returned": false
+          },
+          "afterSet": null,
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "custom": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "length": {
+          "before": null,
+          "set": {
+            "returned": true
+          },
+          "afterSet": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "changed"
+          },
+          "delete": {
+            "returned": true
+          },
+          "afterDelete": null,
+          "define": {
+            "returned": true
+          },
+          "afterDefine": {
+            "enumerable": true,
+            "configurable": true,
+            "kind": "data",
+            "writable": true,
+            "value": "defined"
+          }
+        },
+        "reflectPrevent": {
+          "returned": true
+        },
+        "objectPrevent": {
+          "returned": "same"
+        },
+        "seal": {
+          "returned": "same"
+        },
+        "freeze": {
+          "returned": "same"
+        },
+        "extensible": false,
+        "frozen": true
+      }
+    }
+  }
+}

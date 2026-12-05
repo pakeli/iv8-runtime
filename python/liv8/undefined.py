@@ -26,7 +26,7 @@ class _JSUndefinedType:
         return False
 
 
-# The one and only instance. Exported as iv8.JSUndefined.
+# The one and only instance. Exported as liv8.JSUndefined.
 JSUndefined = _JSUndefinedType()
 
 __all__ = ["JSUndefined"]

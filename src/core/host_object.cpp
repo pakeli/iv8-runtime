@@ -1064,13 +1064,15 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
     // cannot be distinguished from an explicit descriptor query.
     // Named form controls additionally supply their legacy native property
     // semantics. Other hosts retain normal lookup, descriptors and enumeration.
-    const auto handler_flags = static_cast<v8::PropertyHandlerFlags>(
-        static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings));
-    tmpl->SetHandler(v8::NamedPropertyHandlerConfiguration(
-        &named_property_getter, &named_property_setter, &named_property_query,
-        &named_property_deleter, &named_property_enumerator,
-        &named_property_definer, nullptr,
-        v8::Local<v8::Value>(), handler_flags));
+    if (!host->configure_object_template(isolate, tmpl)) {
+        const auto handler_flags = static_cast<v8::PropertyHandlerFlags>(
+            static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings));
+        tmpl->SetHandler(v8::NamedPropertyHandlerConfiguration(
+            &named_property_getter, &named_property_setter, &named_property_query,
+            &named_property_deleter, &named_property_enumerator,
+            &named_property_definer, nullptr,
+            v8::Local<v8::Value>(), handler_flags));
+    }
 
     // Data properties are getter-computed. Read-only ones use ReadOnly|DontDelete
     // (a JS write is a no-op in sloppy mode / TypeError in strict). Writable ones
