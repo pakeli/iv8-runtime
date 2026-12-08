@@ -9,10 +9,21 @@
 
 ## 0.0.2 — 2026-12-03 Python 包名迁移为 liv8
 
-2026-12-08 Windows CPython 3.11/3.12 重新构建：**验证待完成**。使用已提交源码
-`ccaa4ecc260ea9023f61f8ad429618a146ee8c05`，全部 205 个构建输入与既有 0.0.2
-清单一致；仅调整独立构建分支的 CI 驱动，保持包版本 0.0.2。构建、测试、
-SHA-256、安装收据及运行标识将记入 `data/windows-cp311-cp312-2026-12-08/`。
+2026-12-08 原版 Windows x64 / CPython 3.11、3.12 wheel **构建、安装与产物核验通过**。
+运行时使用已提交的 `ccaa4ecc260ea9023f61f8ad429618a146ee8c05`；205 个构建输入
+与既有 0.0.2 清单一致，保持版本 0.0.2，未包含 0.0.3 frameElement 修复。
+两个 ABI 各自：针对性 **52 passed, 1 skipped**，发布检查 **1372 passed**，
+全量 **3745 passed, 4 skipped**。run [47974681734](https://github.com/pakeli/iv8-runtime/actions/runs/47974681734)，
+独立构建驱动提交 `469374e1a55c53280f463c4774875a1e529a899a`。
+
+- cp311 wheel SHA-256：`9ee21774facb40690670a0342953ebef35b88722a75cabafe0a25ab2f72cd373`。
+- cp312 wheel SHA-256：`1e47d9e7b6d188ad67fb83f3950daac0f7848a7cc35446756fa9f3874611e555`。
+- 产物：`data/windows-cp311-cp312-2026-12-08/dist/`；旧 wheel 保留。
+- [源码/提交清单](data/windows-cp311-cp312-2026-12-08/build-source.json)、
+  [安装收据](data/windows-cp311-cp312-2026-12-08/installation.json)、
+  [详细报告](docs/liv8_windows_cp311.md#2026-12-08--windows-python-311312-重建)。
+  安装仅发生在临时 Windows runner，无用户环境替换；其他发布矩阵不在本次范围内。
+
 
 状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；跨平台发布验证待完成。
 
