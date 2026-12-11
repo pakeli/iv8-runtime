@@ -3,11 +3,58 @@
 按版本记录用户可见的修改、验证结果和对应产物，最新版本在前。
 
 从 2026-12-02 起，修改 iv8 代码后重新编译，必须先递增
-`pyproject.toml` 中的包版本号，再更新本文件。当前增量修复默认递增末位：
-`0.0.1 → 0.0.2 → 0.0.3`。构建前标明待验证，测试和安装后补齐实际结果。
+`pyproject.toml` 中的包版本号，再更新本文件（历史增量演进为 `0.0.1 → 0.0.2 → 0.0.3`；
+2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.0.0 — 2026-12-11 版本基线升级至 1.0.0
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；其他平台/ABI 发布验证待完成。
+
+- 按用户要求将当前提交源码的包版本基线升级为 `1.0.0`，并约定后续主线 A（监控显微镜优化）改动版本号为 `1.0.1`。
+- 包含 `2026-12-06` `window.frameElement` 可配置原生 getter 修复及既有 `0.0.2`/`0.0.3` 运行时能力；除 `pyproject.toml` 版本元数据外，全部 204 个 C++/CMake/Python 运行时构建输入与 `0.0.3` 保持一致。不扩展子上下文或网络能力。
+- 同步三端发布门禁聚焦测试列表（补入 `test_frame_element_descriptor.py`）、`.gitattributes` fixture 换行规则，以及 `README.md`、`docs/project_guide_zh.md`、`docs/runtime_surface.md` 当前版本与属性说明。
+- 针对性检查 **97 passed**；`audit_move` 回归 **83 passed**；全量离线回归 **3751 passed, 2 skipped**。详细证据见 [修复与基线升级记录](docs/frame_element_descriptor.md#100-baseline-promotion--2026-12-11)。
+- wheel：`liv8-1.0.0-cp311-cp311-macosx_11_0_arm64.whl`（位于 `data/liv8-1.0.0-2026-12-11/dist/`），
+  SHA-256：`309d83c48387e1fbd00a5fb54e5009be7c8f79f83a66fd48e98e5f77c68f289a`。
+- [源码清单](data/liv8-1.0.0-2026-12-11/source-manifest.json)绑定 Git 基线 `ccaa4ecc260ea9023f61f8ad429618a146ee8c05` 及全部 205 个构建输入；
+  [独立安装收据](data/liv8-1.0.0-2026-12-11/installation.json)记录独立环境 `/Users/lil/Desktop/iv8-runtime/data/liv8-1.0.0-2026-12-11/venv` 与 14 个包内文件逐字节校验。
+- 保留 `0.0.3`、`0.0.2`、`0.0.1` 历史 wheel 与验证记录，不覆盖既有用户环境。
+
+## 0.0.3 — 2026-12-06 Window.frameElement 属性描述符修复
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过；其他平台/ABI 发布验证待完成。
+
+- 将已有的 `window.frameElement` 改为可配置、可枚举的原生 getter，
+  匹配 Chrome 158 的属性描述符、函数形状及接收者检查。
+- 保留单顶层上下文返回 `null` 的边界；不新增 iframe 上下文或网络能力。
+- 修正普通脚本 `Object.defineProperty(window, 'frameElement', ...)` 意外抛错的问题。
+- 详细参照、测试、构建与独立安装证据见
+  [修复记录](docs/frame_element_descriptor.md)。本次不覆盖既有测试环境。
+- 针对性 **26 passed**；全量 **3751 passed, 2 skipped**。修复前同一新增检查为
+  **3 failed, 1 passed**。初次使用外部测试解释器的完整运行有一项隔离子进程导入失败，
+  已改用候选环境自身解释器复验；无需修改测试或重新构建。
+- wheel：`liv8-0.0.3-cp311-cp311-macosx_11_0_arm64.whl`，
+  SHA-256：`6628f5a2542051df4a5189eb9dc28a2bdb773e3ea8308a6418acdbc3de2dbd4d`。
+- [源码清单](data/frame-element-2026-12-06/source-manifest.json)绑定 Git 基线及全部 205 个构建输入；
+  [独立安装收据](data/frame-element-2026-12-06/installation.json)核对 14 个包内文件。
+
 ## 0.0.2 — 2026-12-03 Python 包名迁移为 liv8
+
+2026-12-08 原版 Windows x64 / CPython 3.11、3.12 wheel **构建、安装与产物核验通过**。
+运行时使用已提交的 `ccaa4ecc260ea9023f61f8ad429618a146ee8c05`；205 个构建输入
+与既有 0.0.2 清单一致，保持版本 0.0.2，未包含 0.0.3 frameElement 修复。
+两个 ABI 各自：针对性 **52 passed, 1 skipped**，发布检查 **1372 passed**，
+全量 **3745 passed, 4 skipped**。run [47974681734](https://github.com/pakeli/iv8-runtime/actions/runs/47974681734)，
+独立构建驱动提交 `469374e1a55c53280f463c4774875a1e529a899a`。
+
+- cp311 wheel SHA-256：`9ee21774facb40690670a0342953ebef35b88722a75cabafe0a25ab2f72cd373`。
+- cp312 wheel SHA-256：`1e47d9e7b6d188ad67fb83f3950daac0f7848a7cc35446756fa9f3874611e555`。
+- 产物：`data/windows-cp311-cp312-2026-12-08/dist/`；旧 wheel 保留。
+- [源码/提交清单](data/windows-cp311-cp312-2026-12-08/build-source.json)、
+  [安装收据](data/windows-cp311-cp312-2026-12-08/installation.json)、
+  [详细报告](docs/liv8_windows_cp311.md#2026-12-08--windows-python-311312-重建)。
+  安装仅发生在临时 Windows runner，无用户环境替换；其他发布矩阵不在本次范围内。
 
 状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；跨平台发布验证待完成。
 

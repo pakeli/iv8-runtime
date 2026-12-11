@@ -1,5 +1,10 @@
 # Current Status
 
+**Latest locally verified baseline (2026-12-11): `liv8 1.0.0` (promotes the 2026-12-06 `window.frameElement` descriptor repair; next Mainline A changes use `1.0.1`).** Package version in `pyproject.toml` is `1.0.0`, with all 204 C++/CMake/Python runtime inputs identical to the 2026-12-06 `0.0.3` candidate. Fresh macOS arm64/CPython 3.11.18 wheel (`309d83c48387e1fbd00a5fb54e5009be7c8f79f83a66fd48e98e5f77c68f289a`) in an isolated installation passes **97 focused, 83 move-audit, and 3751 passed, 2 skipped full**. Other platform/ABI release lanes remain pending; child realms and networking remain outside scope. See [scope, source and install evidence](frame_element_descriptor.md).
+
+**Previous locally verified candidate (2026-12-06): liv8 0.0.3 frameElement descriptor.** Chrome 158 reference, 26 focused tests, and the full macOS arm64/CPython 3.11 suite (3751 passed, 2 skipped) pass. Historical `0.0.3` wheel and receipt remain preserved under `data/frame-element-2026-12-06/`.
+
+
 **Pre-master review (`2026-12-05`):** all 205 build inputs match the recorded liv8 0.0.2 wheel. Existing macOS arm64/CPython 3.11 installation: **250 focused passed; 3747 passed, 2 skipped full; 83 move-audit passed**. No rebuild or runtime change; other ABI/Linux release verification remains pending. Evidence: `docs/liv8_package_rename.md`, pre-master review section.
 
 **Windows CPython 3.11 wheel verified (`2026-12-03`): `liv8 0.0.2`, x64.** Same 205 build inputs as the macOS 0.0.2 wheel; fixed snapshot `a36893f` / tree `1957f31`. Hosted run `47080405918`, artifact `15706621536`: **52 focused passed, 1 skipped; 1372 release-gate passed; 3745 passed, 4 skipped full**. Repaired wheel downloaded and source/PE/ABI/RECORD/license/DLL hashes verified. Other ABI/Linux release lanes remain pending. Source, wheel hash and install receipt: `docs/liv8_windows_cp311.md`.

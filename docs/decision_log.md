@@ -1,5 +1,12 @@
 # Decision Log
 
+**Latest locally verified baseline (2026-12-11): `liv8 1.0.0` (promotes the 2026-12-06 `window.frameElement` descriptor repair; next Mainline A changes use `1.0.1`).** Fresh macOS arm64/CPython 3.11.18 wheel (`309d83c48387e1fbd00a5fb54e5009be7c8f79f83a66fd48e98e5f77c68f289a`) passes **97 focused, 83 move-audit, and 3751 passed, 2 skipped full** in an isolated installation. Other platform/ABI release lanes remain pending. See [scope, source and install evidence](frame_element_descriptor.md).
+
+## 2026-12-11 — Promote baseline to liv8 1.0.0 and reserve 1.0.1 for Mainline A
+
+User direction: commit the current project changes (including the 2026-12-06 `window.frameElement` configurable native accessor repair and 2026-12-08 `liv8 0.0.2` Windows `cp311`/`cp312` documentation record) under package version `1.0.0`, and assign version `1.0.1` to the upcoming Mainline A trace-microscope changes. Keep all 204 C++/CMake/Python runtime inputs identical to `0.0.3`, sync release-gate focused test lists and `.gitattributes`, build and verify an isolated macOS arm64/CPython 3.11.18 `liv8-1.0.0` wheel (97 focused, 83 move-audit, 3751 passed / 2 skipped full), preserve historical `0.0.3`/`0.0.2`/`0.0.1` wheels and receipts, and create a path-limited commit excluding `Claude outputs/`, `data/`, and local environments.
+
+
 ## 2026-12-05 — Review and submit current project to master
 
 The user requests code review and submission to remote master. Review the current native/Python/packaging changes and reuse the isolated liv8 0.0.2 wheel after verifying all 205 build-input hashes and 14 installed package files. macOS arm64/CPython 3.11 checks: 250 focused passed; 3747 passed, 2 skipped full; 83 move-audit passed. No runtime edits, rebuild or installation, so no version bump. Use a path-limited commit excluding local Claude outputs, environments and build artifacts; update master by normal fast-forward push. Existing release evidence remains tied to its recorded sources, with other ABI/Linux lanes pending. Evidence: `docs/liv8_package_rename.md`, pre-master review section.

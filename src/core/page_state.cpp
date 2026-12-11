@@ -2274,7 +2274,19 @@ void PageState::install_page(const std::string& base_url,
                 define_traced_readonly("origin");
                 define_traced_readonly("crossOriginIsolated");
                 define_traced_readonly("closed");
-                define_traced_readonly("frameElement");
+                // Chrome exposes frameElement as an ordinary configurable
+                // accessor. Keeping DontDelete here incorrectly prevents a
+                // script from installing its own accessor on the Window.
+                v8::Local<v8::Function> frame_element_getter;
+                if (!make_web_method(isolate, context, "get frameElement", 0,
+                        &window_frame_element_getter).ToLocal(&frame_element_getter)) return;
+                v8::PropertyDescriptor frame_element_descriptor(
+                    frame_element_getter, v8::Undefined(isolate));
+                frame_element_descriptor.set_enumerable(true);
+                frame_element_descriptor.set_configurable(true);
+                if (!global->DefineProperty(context,
+                        v8::String::NewFromUtf8Literal(isolate, "frameElement"),
+                        frame_element_descriptor).FromMaybe(false)) return;
                 // M11-50: no layout engine, so the viewport never scrolls.
                 // scrollX/scrollY are always 0 and the legacy pageXOffset /
                 // pageYOffset names alias them; scroll()/scrollTo()/scrollBy()

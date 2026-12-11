@@ -1,5 +1,8 @@
 # iv8-runtime Runtime Surface Index
 
+**Latest locally verified baseline (2026-12-11): `liv8 1.0.0` (promotes the 2026-12-06 `window.frameElement` descriptor repair; next Mainline A changes use `1.0.1`).** Chrome 158 reference, 97 focused tests, 83 move-audit tests, and the full macOS arm64/CPython 3.11 suite (3751 passed, 2 skipped) pass in an isolated `1.0.0` wheel installation; all 205 build inputs match `data/liv8-1.0.0-2026-12-11/source-manifest.json`. Other platform/ABI release lanes remain pending. Child realms and networking remain outside scope. See [scope, source and install evidence](frame_element_descriptor.md).
+
+
 **Pre-master review (`2026-12-05`):** no surface changes. Existing liv8 0.0.2 build inputs match the recorded wheel; macOS arm64/CPython 3.11 full regression **3747 passed, 2 skipped**. This does not complete remaining release lanes. Evidence: `docs/liv8_package_rename.md`, pre-master review section.
 
 **Windows CPython 3.11 wheel verified (`2026-12-03`): `liv8 0.0.2`, x64.** Same 205 build inputs as the macOS 0.0.2 wheel; fixed snapshot `a36893f` / tree `1957f31`. Hosted run `47080405918`, artifact `15706621536`: **52 focused passed, 1 skipped; 1372 release-gate passed; 3745 passed, 4 skipped full**. Repaired wheel downloaded and source/PE/ABI/RECORD/license/DLL hashes verified. Other ABI/Linux release lanes remain pending. Source, wheel hash and install receipt: `docs/liv8_windows_cp311.md`.
@@ -630,8 +633,9 @@ Installed per generation by `install_page`:
   EventTarget listeners/synthetic dispatch and onresize/onscroll/onscrollend
   handler slots. No device-generated scroll/zoom/resize events or layout changes
   are introduced; see `docs/bom_01_capabilities.md`. Read-only `window.origin`,
-  `crossOriginIsolated` (`false`), `closed` (`false`), and `frameElement`
-  (`null`). The window `parent`/`top`/`frames`/`opener` aliases are traced
+  `crossOriginIsolated` (`false`), and `closed` (`false`); configurable native
+  accessor `frameElement` (`null`, repaired 2026-12-06; see
+  `docs/frame_element_descriptor.md`). The window `parent`/`top`/`frames`/`opener` aliases are traced
   accessors under step 5i with unchanged replaceable/read-only behavior;
 - **window scroll / focus / UI completion** (M11-50) — read-only, access-traced
   `scrollX` / `scrollY` (always `0`) and `pageXOffset` / `pageYOffset`

@@ -247,4 +247,19 @@ void window_metadata_getter(v8::Local<v8::Name> property,
     info.GetReturnValue().Set(page->window_metadata_value(isolate, name));
 }
 
+void window_frame_element_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    const auto sequence = window_trace_record(
+        isolate, "frameElement", AccessOperation::kGet);
+    AccessFunctionPropertyCompletion completion(
+        isolate, sequence, info, AccessOperation::kGet);
+    if (info.This() != isolate->GetCurrentContext()->Global()) {
+        isolate->ThrowException(v8::Exception::TypeError(
+            v8::String::NewFromUtf8Literal(isolate, "Illegal invocation")));
+        return;
+    }
+    // The hosted runtime still owns one top-level browsing context only.
+    info.GetReturnValue().Set(v8::Null(isolate));
+}
+
 }  // namespace iv8
