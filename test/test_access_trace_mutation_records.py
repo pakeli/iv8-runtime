@@ -265,7 +265,11 @@ def test_delete_and_user_redefinition_preserve_current_data_property_behavior(pa
         return deleted && mutation_record.type==='manual' && descriptor.value==='manual' &&
             descriptor.writable && descriptor.enumerable && descriptor.configurable;
     })()""")
-    assert not [event for event in record_events(page) if event["member"] == "type"]
+    assert [(event["member"], event["operation"])
+            for event in record_events(page) if event["member"] == "type"] == [
+        ("type", "define_property"),
+        ("type", "get_own_property_descriptor"),
+    ]
     page.eval("globalThis.mutation_getter_reads=0")
     read_debug_capture(page, clear=True)
     page.eval("""Object.defineProperty(mutation_record,'oldValue',{
@@ -376,11 +380,19 @@ def test_inherited_setter_preserves_actual_own_data_value_and_flags(page, config
             !descriptor.enumerable && descriptor.configurable===""" + str(configurable).lower() + ";})()",
                      name="mutation-inherited.js")
     records = record_events(page)
+    summary_tuples = [
+        (event["member"], event["operation"], event.get("value_summary"), event.get("return_summary"))
+        for event in records
+    ]
     if configurable:
-        assert [(event["member"], event["operation"], event["value_summary"])
-                for event in records] == [("type", "get", "string:17:hooked:attributes")]
+        assert summary_tuples == [
+            ("type", "get_own_property_descriptor", None, "object"),
+            ("type", "get", "string:17:hooked:attributes", None),
+        ]
     else:
-        assert records == []
+        assert summary_tuples == [
+            ("type", "get_own_property_descriptor", None, "object"),
+        ]
     calls = [event for event in read_debug_capture(page, clear=False)["events"] if event["operation"] == "call"]
     assert [(event["label"], event["member"]) for event in calls] == [("MutationObserver", "takeRecords")]
     assert read_debug_capture(page, clear=False)["dropped_events"] == 0
@@ -405,8 +417,10 @@ def test_inherited_bound_native_setter_is_user_work_without_diagnostic_getter_re
             for event in report["events"]] == [
         ("host_object", "MutationObserver", "takeRecords", "call"),
         ("element", "aside", "id", "set"),
+        ("host_object", "MutationRecord", "type", "has"),
     ]
     assert report["events"][1]["value_summary"] == "string:10:attributes"
+    assert report["events"][2]["return_summary"] == "boolean:false"
     assert all(event["outcome"] == "returned" for event in report["events"])
     assert report["dropped_events"] == 0
     end_debug_capture(page)

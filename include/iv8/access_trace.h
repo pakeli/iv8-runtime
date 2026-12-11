@@ -152,6 +152,12 @@ public:
         return enabled_.load(std::memory_order_acquire);
     }
 
+    // Suppresses the internal V8 CreateDataProperty -> NamedPropertyQueryCallback
+    // probe that immediately follows a pass-through setter at the exact same JS
+    // instruction position (script_id, line, column).
+    void mark_setter_passthrough(const void* identity, std::string_view member) noexcept;
+    bool consume_setter_passthrough(const void* identity, std::string_view member) noexcept;
+
     // Record an event before the concrete host operation runs. Returns the
     // event's seq when it was retained, or 0 when tracing is disabled,
     // the capacity is full, or allocation failed. Never throws.
@@ -212,6 +218,14 @@ private:
     v8::Isolate* origin_isolate_ = nullptr;
     std::unordered_set<int> runtime_script_ids_;
     OriginMark origin_;
+    struct PendingSetterPassthrough {
+        const void* identity = nullptr;
+        std::string member;
+        int script_id = 0;
+        int line = -1;
+        int column = -1;
+    };
+    PendingSetterPassthrough pending_setter_;
     int user_stack_depth() noexcept;
 };
 

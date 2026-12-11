@@ -926,15 +926,17 @@ std::string access_member_name(v8::Isolate* isolate,
     return "<non-primitive-key>";
 }
 
-std::uint64_t record_access_query(v8::Isolate* isolate,
-                                  const AccessTargetInfo& target,
+std::uint64_t record_native_query(v8::Isolate* isolate,
+                                  v8::Local<v8::Context> context,
+                                  v8::Local<v8::Value> target,
                                   const std::string& member,
                                   AccessOperation operation) {
-    if (target.host == nullptr) {
+    const NativeApiTarget info = resolve_native_api_target(isolate, context, target);
+    if (info.identity == nullptr) {
         return 0;
     }
-    return access_trace_record(isolate, target.host, target.type.c_str(),
-                               target.label.c_str(), member.c_str(), operation);
+    return access_trace_record(isolate, info.identity, info.type.c_str(),
+                               info.label.c_str(), member.c_str(), operation);
 }
 
 bool call_wrapped_original(const v8::FunctionCallbackInfo<v8::Value>& info,
@@ -957,6 +959,19 @@ bool call_wrapped_original(const v8::FunctionCallbackInfo<v8::Value>& info,
         return true;
     }
     return false;
+}
+
+void invoke_query_original(v8::Isolate* isolate,
+                           std::uint64_t seq,
+                           const v8::FunctionCallbackInfo<v8::Value>& info,
+                           v8::Local<v8::Context> context,
+                           v8::Local<v8::Value> receiver) {
+    if (seq == 0) {
+        (void)call_wrapped_original(info, context, receiver);
+        return;
+    }
+    AccessCallCompletion completion(isolate, seq, info);
+    (void)call_wrapped_original(info, context, receiver);
 }
 
 // M9-4: record a Reflect.get hit if reflect-get watching is enabled (else no-op).
@@ -1008,9 +1023,8 @@ std::uint64_t reflect_has_record(v8::Isolate* isolate,
                                  v8::Local<v8::Context> context,
                                  v8::Local<v8::Value> target,
                                  v8::Local<v8::Value> key) {
-    const AccessTargetInfo target_info = access_target_info(target);
-    const std::uint64_t seq = record_access_query(
-        isolate, target_info, access_member_name(isolate, context, key),
+    const std::uint64_t seq = record_native_query(
+        isolate, context, target, access_member_name(isolate, context, key),
         AccessOperation::kHas);
     ContextState* state = state_from_isolate(isolate);
     if (state == nullptr) {
@@ -1020,6 +1034,7 @@ std::uint64_t reflect_has_record(v8::Isolate* isolate,
     if (registry == nullptr || !registry->reflect_has_enabled()) {
         return seq;
     }
+    const AccessTargetInfo target_info = access_target_info(target);
     registry->record_reflect_has(reflect_property_string(isolate, context, key),
                                  target_info.type, target_info.label);
     return seq;
@@ -1034,8 +1049,7 @@ void reflect_has_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (info.Length() > 1) {
         seq = reflect_has_record(isolate, context, info[0], info[1]);
     }
-    AccessCallCompletion completion(isolate, seq, info);
-    (void)call_wrapped_original(info, context, v8::Undefined(isolate));
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
 // M10-1: record a Reflect.ownKeys hit if reflect-ownKeys watching is enabled.
@@ -1063,20 +1077,10 @@ void reflect_ownkeys_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (info.Length() > 0) {
         target = info[0];
     }
+    const std::uint64_t seq = record_native_query(
+        isolate, context, target, std::string(), AccessOperation::kOwnKeys);
     reflect_ownkeys_record(isolate, target);
-    v8::Local<v8::Function> original = info.Data().As<v8::Function>();
-    std::vector<v8::Local<v8::Value>> args;
-    args.reserve(static_cast<std::size_t>(info.Length()));
-    for (int i = 0; i < info.Length(); i++) {
-        args.push_back(info[i]);
-    }
-    v8::Local<v8::Value> result;
-    if (original
-            ->Call(context, v8::Undefined(isolate), info.Length(), args.data())
-            .ToLocal(&result)) {
-        info.GetReturnValue().Set(result);
-    }
-    // else: the original threw; the pending exception propagates unchanged.
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
 // M10-2: record an Object.keys hit if Object.keys watching is enabled. Object.keys
@@ -1098,35 +1102,27 @@ void object_keys_record(v8::Isolate* isolate) {
 void object_keys_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
     v8::Isolate* isolate = info.GetIsolate();
     v8::Local<v8::Context> context = isolate->GetCurrentContext();
+    v8::Local<v8::Value> target = v8::Undefined(isolate);
+    if (info.Length() > 0) {
+        target = info[0];
+    }
+    const std::uint64_t seq = record_native_query(
+        isolate, context, target, std::string(), AccessOperation::kOwnKeys);
     object_keys_record(isolate);
-    v8::Local<v8::Function> original = info.Data().As<v8::Function>();
-    std::vector<v8::Local<v8::Value>> args;
-    args.reserve(static_cast<std::size_t>(info.Length()));
-    for (int i = 0; i < info.Length(); i++) {
-        args.push_back(info[i]);
-    }
-    v8::Local<v8::Value> result;
-    if (original
-            ->Call(context, v8::Undefined(isolate), info.Length(), args.data())
-            .ToLocal(&result)) {
-        info.GetReturnValue().Set(result);
-    }
-    // else: the original threw; the pending exception propagates unchanged.
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
-// Step 6d: explicit query wrappers. These are installed only while an access
-// trace session exists (or has existed) on this generation. They record a
-// request event only for HostObject targets; all other targets are left
-// unrecorded. The original function is carried as Data and is always called
-// with the original receiver/arguments.
+// Step 6d / MON-A1: explicit query wrappers. Installed only in debug mode (or
+// when private debug capture is enabled). They record an event for native
+// browser API targets (HostObjects, window, WebIDL prototypes/constructors,
+// Storage, and live DOM collections); plain JS objects stay unrecorded.
 std::uint64_t record_query_call(v8::Isolate* isolate,
                                 v8::Local<v8::Context> context,
                                 v8::Local<v8::Value> target,
                                 v8::Local<v8::Value> key,
                                 AccessOperation operation) {
-    const AccessTargetInfo target_info = access_target_info(target);
-    return record_access_query(
-        isolate, target_info, access_member_name(isolate, context, key),
+    return record_native_query(
+        isolate, context, target, access_member_name(isolate, context, key),
         operation);
 }
 
@@ -1141,8 +1137,7 @@ void object_get_own_property_descriptor_wrapper(
     const std::uint64_t seq =
         record_query_call(isolate, context, target, key,
                           AccessOperation::kGetOwnPropertyDescriptor);
-    AccessCallCompletion completion(isolate, seq, info);
-    (void)call_wrapped_original(info, context, v8::Undefined(isolate));
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
 void reflect_get_own_property_descriptor_wrapper(
@@ -1156,8 +1151,70 @@ void reflect_get_own_property_descriptor_wrapper(
     const std::uint64_t seq =
         record_query_call(isolate, context, target, key,
                           AccessOperation::kGetOwnPropertyDescriptor);
-    AccessCallCompletion completion(isolate, seq, info);
-    (void)call_wrapped_original(info, context, v8::Undefined(isolate));
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
+}
+
+void object_get_own_property_descriptors_wrapper(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+    v8::Isolate* isolate = info.GetIsolate();
+    v8::Local<v8::Context> context = isolate->GetCurrentContext();
+    v8::Local<v8::Value> target = v8::Undefined(isolate);
+    if (info.Length() > 0) target = info[0];
+    const std::uint64_t seq = record_native_query(
+        isolate, context, target, "*",
+        AccessOperation::kGetOwnPropertyDescriptor);
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
+}
+
+void object_own_keys_query_wrapper(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+    v8::Isolate* isolate = info.GetIsolate();
+    v8::Local<v8::Context> context = isolate->GetCurrentContext();
+    v8::Local<v8::Value> target = v8::Undefined(isolate);
+    if (info.Length() > 0) target = info[0];
+    const std::uint64_t seq = record_native_query(
+        isolate, context, target, std::string(), AccessOperation::kOwnKeys);
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
+}
+
+void define_property_query_wrapper(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+    v8::Isolate* isolate = info.GetIsolate();
+    v8::Local<v8::Context> context = isolate->GetCurrentContext();
+    v8::Local<v8::Value> target = v8::Undefined(isolate);
+    v8::Local<v8::Value> key = v8::Undefined(isolate);
+    if (info.Length() > 0) target = info[0];
+    if (info.Length() > 1) key = info[1];
+    // Intercepted hosts (HostObject, Dataset, NamedNodeMap, Storage) already
+    // record define_property with their own value/exception metadata.
+    if (target->IsObject() && !target->IsProxy() &&
+        target.As<v8::Object>()->HasNamedLookupInterceptor()) {
+        (void)call_wrapped_original(info, context, v8::Undefined(isolate));
+        return;
+    }
+    const std::uint64_t seq =
+        record_query_call(isolate, context, target, key,
+                          AccessOperation::kDefineProperty);
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
+}
+
+void reflect_delete_property_wrapper(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+    v8::Isolate* isolate = info.GetIsolate();
+    v8::Local<v8::Context> context = isolate->GetCurrentContext();
+    v8::Local<v8::Value> target = v8::Undefined(isolate);
+    v8::Local<v8::Value> key = v8::Undefined(isolate);
+    if (info.Length() > 0) target = info[0];
+    if (info.Length() > 1) key = info[1];
+    if (target->IsObject() && !target->IsProxy() &&
+        target.As<v8::Object>()->HasNamedLookupInterceptor()) {
+        (void)call_wrapped_original(info, context, v8::Undefined(isolate));
+        return;
+    }
+    const std::uint64_t seq =
+        record_query_call(isolate, context, target, key,
+                          AccessOperation::kDelete);
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
 void object_has_own_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
@@ -1170,8 +1227,7 @@ void object_has_own_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
     const std::uint64_t seq =
         record_query_call(isolate, context, target, key,
                           AccessOperation::kHas);
-    AccessCallCompletion completion(isolate, seq, info);
-    (void)call_wrapped_original(info, context, v8::Undefined(isolate));
+    invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
 void has_own_property_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
@@ -1181,8 +1237,7 @@ void has_own_property_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (info.Length() > 0) key = info[0];
     const std::uint64_t seq = record_query_call(
         isolate, context, info.This(), key, AccessOperation::kHas);
-    AccessCallCompletion completion(isolate, seq, info);
-    (void)call_wrapped_original(info, context, info.This());
+    invoke_query_original(isolate, seq, info, context, info.This());
 }
 
 }  // namespace browser
@@ -1441,6 +1496,9 @@ py::list PageState::read_reflect_has_hits() {
 
 void PageState::install_reflect_ownkeys_hook(v8::Isolate* isolate,
                                              v8::Local<v8::Context> context) {
+    if (reflect_ownkeys_hook_installed_) {
+        return;
+    }
     v8::Local<v8::Value> reflect_value;
     if (!context->Global()
              ->Get(context, v8_string(isolate, "Reflect"))
@@ -1494,6 +1552,9 @@ py::list PageState::read_reflect_ownkeys_hits() {
 
 void PageState::install_object_keys_hook(v8::Isolate* isolate,
                                          v8::Local<v8::Context> context) {
+    if (object_keys_hook_installed_) {
+        return;
+    }
     v8::Local<v8::Value> object_value;
     if (!context->Global()
              ->Get(context, v8_string(isolate, "Object"))
@@ -1521,9 +1582,16 @@ void PageState::install_access_trace_query_hooks(
     if (access_trace_query_hooks_installed_) {
         return;
     }
-    // Reflect.has is shared with the M9-5 channel; install it once.
+    // Reflect.has, Reflect.ownKeys, and Object.keys are shared with the M9/M10
+    // watch channels; install each once per debug generation.
     if (!reflect_has_hook_installed_) {
         install_reflect_has_hook(isolate, context);
+    }
+    if (!reflect_ownkeys_hook_installed_) {
+        install_reflect_ownkeys_hook(isolate, context);
+    }
+    if (!object_keys_hook_installed_) {
+        install_object_keys_hook(isolate, context);
     }
     const auto install_wrapper = [&](v8::Local<v8::Object> holder,
                                      const char* name, int length,
@@ -1546,6 +1614,14 @@ void PageState::install_access_trace_query_hooks(
         v8::Local<v8::Object> object_ctor = object_value.As<v8::Object>();
         install_wrapper(object_ctor, "getOwnPropertyDescriptor", 2,
                         &object_get_own_property_descriptor_wrapper);
+        install_wrapper(object_ctor, "getOwnPropertyDescriptors", 1,
+                        &object_get_own_property_descriptors_wrapper);
+        install_wrapper(object_ctor, "getOwnPropertyNames", 1,
+                        &object_own_keys_query_wrapper);
+        install_wrapper(object_ctor, "getOwnPropertySymbols", 1,
+                        &object_own_keys_query_wrapper);
+        install_wrapper(object_ctor, "defineProperty", 3,
+                        &define_property_query_wrapper);
         install_wrapper(object_ctor, "hasOwn", 2, &object_has_own_wrapper);
         v8::Local<v8::Value> prototype_value;
         if (object_ctor->Get(context, v8_string(isolate, "prototype"))
@@ -1560,9 +1636,13 @@ void PageState::install_access_trace_query_hooks(
             ->Get(context, v8_string(isolate, "Reflect"))
             .ToLocal(&reflect_value) &&
         reflect_value->IsObject()) {
-        install_wrapper(reflect_value.As<v8::Object>(),
-                        "getOwnPropertyDescriptor", 2,
+        v8::Local<v8::Object> reflect_obj = reflect_value.As<v8::Object>();
+        install_wrapper(reflect_obj, "getOwnPropertyDescriptor", 2,
                         &reflect_get_own_property_descriptor_wrapper);
+        install_wrapper(reflect_obj, "defineProperty", 3,
+                        &define_property_query_wrapper);
+        install_wrapper(reflect_obj, "deleteProperty", 2,
+                        &reflect_delete_property_wrapper);
     }
     access_trace_query_hooks_installed_ = true;
 }
@@ -2425,10 +2505,8 @@ void PageState::install_page(const std::string& base_url,
             {
                 const auto install_storage = [&](const char* name,
                                                  StorageStore* store) -> bool {
-                    v8::Local<v8::Object> storage = v8::Object::New(isolate);
-                    v8::Local<v8::Value> data =
-                        v8::External::New(isolate, store, kStorageTag);
-                    (void)storage->SetPrivate(context, storage_brand(isolate), data);
+                    v8::Local<v8::Object> storage =
+                        make_storage_object(isolate, context, store);
                     auto prototype = web_interface_prototype(isolate, context, "Storage");
                     (void)storage->SetPrototype(context, prototype);
                     const auto add_method = [&](const char* method,

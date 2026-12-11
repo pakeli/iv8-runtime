@@ -1,6 +1,8 @@
 # iv8-runtime Runtime Surface Index
 
-**Latest locally verified baseline (2026-12-11): `liv8 1.0.0` (promotes the 2026-12-06 `window.frameElement` descriptor repair; next Mainline A changes use `1.0.1`).** Chrome 158 reference, 97 focused tests, 83 move-audit tests, and the full macOS arm64/CPython 3.11 suite (3751 passed, 2 skipped) pass in an isolated `1.0.0` wheel installation; all 205 build inputs match `data/liv8-1.0.0-2026-12-11/source-manifest.json`. Other platform/ABI release lanes remain pending. Child realms and networking remain outside scope. See [scope, source and install evidence](frame_element_descriptor.md).
+**Latest locally verified candidate (`2026-12-11`): `liv8 1.0.1` (`MON-A1` existence and structural query tracing; working-tree candidate above committed `1.0.0`).** Isolated macOS arm64/CPython 3.11.18 wheel (`050d4ae9c9b055ff7a997df093c16baaaa5fa464ec44d3a7f1265ce2abaaef5e`) passes **278 focused, 83 move-audit, and 3756 passed, 2 skipped full**; all 205 build inputs match `data/mon-a1-2026-12-11/source-manifest.json`. Cross-platform release lanes remain pending; browser runtime capabilities are unchanged (`mode="debug"` monitoring only). See [MON-A1 scope and receipts](mon_a1_existence_and_structural_queries.md).
+
+**Previous locally verified committed baseline (`2026-12-11`): `liv8 1.0.0` (`d98974fbb6007b59104c4dbb780f5e5513b67cb0`, promotes the 2026-12-06 `window.frameElement` descriptor repair).** Chrome 158 reference, 97 focused tests, 83 move-audit tests, and the full macOS arm64/CPython 3.11 suite (3751 passed, 2 skipped) pass in an isolated `1.0.0` wheel installation; all 205 build inputs match `data/liv8-1.0.0-2026-12-11/source-manifest.json`. Other platform/ABI release lanes remain pending. Child realms and networking remain outside scope. See [scope, source and install evidence](frame_element_descriptor.md).
 
 
 **Pre-master review (`2026-12-05`):** no surface changes. Existing liv8 0.0.2 build inputs match the recorded wheel; macOS arm64/CPython 3.11 full regression **3747 passed, 2 skipped**. This does not complete remaining release lanes. Evidence: `docs/liv8_package_rename.md`, pre-master review section.
@@ -426,13 +428,12 @@ value/argument/return summaries and synchronous exception
 name/message/location/stack), `get_method` references (adjacent calls fold into
 `call`), step-6c `delete`/`own_keys`/`define_property` request events
 (enumeration events have an empty member; results and descriptors are
-unchanged), and step-6d explicit `has`/`get_own_property_descriptor` events for
-HostObject targets. It returns events plus a coverage report. The implemented
+unchanged), and step-6d / `MON-A1` existence, structural, and definition queries: instance `'prop' in target` (`has`) across `HostObject` wrappers, `PluginArray`/`MimeTypeArray`/`Plugin`, `NamedNodeMap`/`DOMStringMap`, `HTMLCollection`/`HTMLAllCollection`, `Storage`, and `CSSStyleDeclaration`; plus debug-only eager wrappers (`Reflect.has`, `Object.hasOwn`, `Object.prototype.hasOwnProperty`, `Object.getOwnPropertyDescriptor`, `Reflect.getOwnPropertyDescriptor`, `Object.getOwnPropertyDescriptors`, `Object.keys`, `Object.getOwnPropertyNames`, `Object.getOwnPropertySymbols`, `Reflect.ownKeys`, `Object.defineProperty`, `Reflect.defineProperty`, `Reflect.deleteProperty`) resolving `HostObject` wrappers, `window`, WebIDL `Interface.prototype`s and constructors, `Storage`, live DOM collections, and registered native API value objects (`Page()` / `Page(mode="prod")` leaves V8 builtins unwrapped; see `docs/mon_a1_existence_and_structural_queries.md`). It returns events plus a coverage report. The implemented
 WIN-MON-01 extension adds the 49 mapped PRES-03 global reads/supported writes,
 22 callable globals and declared shell method/accessor paths, with local
 acceptance passed and combined release verified above. watch_apis observes calls only. Native data
 descriptor queries can also evaluate their getter and record get without
-changing descriptor kind/value/flags. Read-only writes and construction attempts
+changing descriptor kind/value/flags (`Object.getOwnPropertyDescriptors` suppresses bulk internal data-getter noise under a single `member="*"` descriptor event). Read-only writes and construction attempts
 that V8 rejects before native entry do not create invented native events.
 Replacing a mapped data property with a user JS accessor
 ends that native data path. Promise call completion summarizes the returned
@@ -442,10 +443,11 @@ Tracing still does not cover MediaQueryList/PermissionStatus
 `onchange`/missing probes, array elements,
 unmapped global binding reads, arbitrary nested data/other plain BOM property
 reads, returned plain values,
-user-created objects, the `in` operator, non-HostObject query targets, query
-wrappers cached before tracing, asynchronous exception metadata, or missing
-probes on non-HostObject objects in this slice. See
-`docs/host_access_trace.md`.
+user-created objects, raw `'prop' in window` or `'prop' in Interface.prototype`
+(V8 15.0 `NamedPropertyQueryCallback` lacks receiver/operation context),
+asynchronous exception metadata, or missing probes on non-HostObject objects in
+this slice. See `docs/host_access_trace.md` and
+`docs/mon_a1_existence_and_structural_queries.md`.
 
 Not public surface: `_core.Page.devtools_pause_count()` is an internal test probe for
 pause evidence (M9-3).

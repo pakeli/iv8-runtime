@@ -7,6 +7,18 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.0.1 — 2026-12-11 MON-A1 存在性与结构查询监控补齐
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过（工作树候选）；跨平台发布验证待完成。
+
+- 主线 A 第一阶段（`MON-A1`）：在 `Page(mode="debug")` 下补齐实例级 `'prop' in target` 存在性检查追踪（输出 `HAS <target>.<prop> -> true/false`），覆盖 `HostObject`、`PluginArray` / `MimeTypeArray` / `Plugin`、`NamedNodeMap` / `DOMStringMap`、`HTMLCollection` / `HTMLAllCollection`、`Storage`（`localStorage` / `sessionStorage`）及 `CSSStyleDeclaration`，不额外触发用户 getter，并通过同指令位点透传标记消除属性赋值（`instance.x = 1`）触发的伪阳性 `has` 事件。
+- 将显式属性存在性、描述符、枚举与属性定义/删除查询目标从单一 `HostObject` 扩展至 `window`、WebIDL `Interface.prototype` 与接口构造器、`Storage`、`HTMLCollection` / `HTMLAllCollection` 及已登记的原生返回对象（如 `MutationRecord`、`FileReader`）；纯用户普通 JS 对象与语言内置原型保持静默，用户 `Proxy` 不提前解包，且未命中直接原生对象（`seq == 0`）时不压入 `kRuntime` 作用域以免吞没下游 `Proxy` 陷阱事件。
+- 在 `Page(mode="debug")` 初始化阶段统一安装显式结构查询与属性定义包装（新增 `Object.getOwnPropertyDescriptors`、`Object.getOwnPropertyNames`、`Object.getOwnPropertySymbols`、`Object.keys`、`Reflect.ownKeys`、`Object.defineProperty`、`Reflect.defineProperty`、`Reflect.deleteProperty` 接入 `AccessTrace`），确保用户首行缓存引用亦可被观测；`Page()` / `Page(mode="prod")` 保持原始 V8 内置函数零侵入（经 V8 Inspector 校验）。
+- 修复 `CSSStyleDeclaration` 脚本监控钩子 `script_call_end` 中 `has` / `own_keys` / `get_own_property_descriptor` / `delete` 返回值摘要未写入 `return_summary` 的问题，并清理 `window_metadata_value` 中已不再调用的 `frameElement` 遗留分支。不改变浏览器运行时能力边界；原始 `'prop' in window` 与 `'prop' in Interface.prototype` 因 V8 15.0 `NamedPropertyQueryCallback` 无法区分顶层 `var`/`function` 声明与原型链只读检查而保持不挂载底层拦截器（详见 [MON-A1 边界与验证记录](docs/mon_a1_existence_and_structural_queries.md)）。
+- 针对性检查（22 模块）**278 passed**；`audit_move` 回归 **83 passed**；全量离线回归 **3756 passed, 2 skipped**。
+- wheel：`liv8-1.0.1-cp311-cp311-macosx_11_0_arm64.whl`（位于 `data/mon-a1-2026-12-11/dist/`，`11,670,664` 字节），SHA-256：`050d4ae9c9b055ff7a997df093c16baaaa5fa464ec44d3a7f1265ce2abaaef5e`。
+- [源码清单](data/mon-a1-2026-12-11/source-manifest.json)绑定已提交 Git 基线 `d98974fbb6007b59104c4dbb780f5e5513b67cb0`（`liv8 1.0.0`）及全部 205 个构建输入（其中 15 个构建输入相对 `1.0.0` 变更）；[独立安装收据](data/mon-a1-2026-12-11/installation.json)与[验证清单](data/mon-a1-2026-12-11/verification-manifest.json)记录独立环境 `/Users/lil/Desktop/iv8-runtime/data/mon-a1-2026-12-11/venv` 及 14 个包内文件逐字节校验。保留 `1.0.0`、`0.0.3`、`0.0.2`、`0.0.1` 历史产物，不修改用户既有 `iv8-test` 环境。
+
 ## 1.0.0 — 2026-12-11 版本基线升级至 1.0.0
 
 状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；其他平台/ABI 发布验证待完成。

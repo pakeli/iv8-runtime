@@ -223,6 +223,45 @@ void trace_get(v8::Isolate* isolate, PluginHost* host, const std::string& name,
     } catch (...) {}
 }
 
+void trace_has(v8::Isolate* isolate, PluginHost* host, const std::string& name, bool present) {
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace == nullptr || !trace->enabled() || host == nullptr) return;
+    const auto sequence = trace->record(host, host->trace_object_type(), host->trace_label(), name, AccessOperation::kHas);
+    if (sequence == 0) return;
+    try {
+        AccessCompletion completion;
+        completion.outcome = "returned";
+        completion.return_summary = present ? "boolean:true" : "boolean:false";
+        trace->complete(sequence, std::move(completion));
+    } catch (...) {}
+}
+
+bool real_named_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                         v8::Local<v8::Object> holder, v8::Local<v8::Name> key) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealNamedProperty(context, key).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
+bool real_indexed_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                           v8::Local<v8::Object> holder, std::uint32_t index) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealIndexedProperty(context, index).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
 v8::Local<v8::Object> entry_descriptor(v8::Isolate* isolate,
     v8::Local<v8::Context> context, v8::Local<v8::Value> value, bool enumerable) {
     auto descriptor = v8::Object::New(isolate);
@@ -255,7 +294,15 @@ v8::Intercepted indexed_define(std::uint32_t, const v8::PropertyDescriptor&, con
 }
 v8::Intercepted indexed_query(std::uint32_t index, const v8::PropertyCallbackInfo<v8::Integer>& info) {
     auto* host = collection(info.Holder());
-    if (host == nullptr || index >= host->size()) return v8::Intercepted::kNo;
+    auto* isolate = info.GetIsolate();
+    if (host == nullptr || index >= host->size()) {
+        if (host != nullptr) {
+            const bool present = real_indexed_on_chain(isolate, isolate->GetCurrentContext(), info.Holder(), index);
+            trace_has(isolate, host, std::to_string(index), present);
+        }
+        return v8::Intercepted::kNo;
+    }
+    trace_has(isolate, host, std::to_string(index), true);
     // V8 uses query attributes when assigning through another receiver.
     // Allow that ordinary receiver write; own descriptors remain readonly
     // through indexed_descriptor and direct writes use the inert setter.
@@ -319,10 +366,23 @@ v8::Intercepted named_define(v8::Local<v8::Name> key, const v8::PropertyDescript
     return v8::Intercepted::kYes;
 }
 v8::Intercepted named_query(v8::Local<v8::Name> key, const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto* host = collection(info.Holder());
     std::string name;
-    const auto index = visible_name(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), info.Holder(), collection(info.Holder()), key, name);
+    const auto index = visible_name(isolate, context, info.Holder(), host, key, name);
     if (index == -2) return v8::Intercepted::kYes;
-    if (index < 0) return v8::Intercepted::kNo;
+    if (index < 0) {
+        if (host != nullptr && !key.IsEmpty() && key->IsString()) {
+            v8::String::Utf8Value utf8(isolate, key);
+            if (*utf8 != nullptr) {
+                const bool present = real_named_on_chain(isolate, context, info.Holder(), key);
+                trace_has(isolate, host, std::string(*utf8, static_cast<std::size_t>(utf8.length())), present);
+            }
+        }
+        return v8::Intercepted::kNo;
+    }
+    trace_has(isolate, host, name, true);
     info.GetReturnValue().Set(static_cast<int>(v8::ReadOnly | v8::DontEnum));
     return v8::Intercepted::kYes;
 }

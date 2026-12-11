@@ -28,7 +28,10 @@ def test_descriptor_inspection_does_not_invoke_native_getter():
         page.eval('globalThis.savedFrameGetter=Object.getOwnPropertyDescriptor(globalThis,"frameElement").get')
         begin_debug_capture(page)
         assert page.eval('Object.getOwnPropertyDescriptor(globalThis,"frameElement").get === savedFrameGetter')
-        assert not [e for e in read_debug_capture(page)['events'] if e['member'] == 'frameElement']
+        frame_events = [e for e in read_debug_capture(page)['events'] if e['member'] == 'frameElement']
+        assert [(e['object_type'], e['operation']) for e in frame_events] == [
+            ('window', 'get_own_property_descriptor')
+        ]
         begin_debug_capture(page)
         assert page.eval('frameElement') is None
         events = [e for e in read_debug_capture(page)['events'] if e['member'] == 'frameElement']

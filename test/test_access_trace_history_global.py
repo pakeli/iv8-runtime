@@ -71,9 +71,11 @@ def test_history_entry_shape_identity_and_receiver_exception_are_preserved():
         assert caught.value.name == 'TypeError'
         events = read_debug_capture(page)['events']
         assert [(event['member'], event['operation'], event['outcome']) for event in events] == [
-            ('window', 'get', 'returned'), ('history', 'get', 'threw'),
+            ('window', 'get', 'returned'),
+            ('history', 'get_own_property_descriptor', 'returned'),
+            ('history', 'get', 'threw'),
         ]
-        assert events[1]['exception_name'] == 'TypeError'
+        assert events[2]['exception_name'] == 'TypeError'
 
 
 def test_history_entry_trace_uses_new_generation_and_stops_recording():

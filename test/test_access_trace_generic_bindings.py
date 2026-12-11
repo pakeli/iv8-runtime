@@ -325,11 +325,14 @@ def test_prototype_method_monitoring_preserves_native_function_and_data_descript
     records = events(page)
     assert event_keys(records) == [entry for interface, member, _ in METHODS for entry in (
         ("host_object", interface + ".prototype", member, "get"),
+        ("host_object", interface + ".prototype", member, "get_own_property_descriptor"),
         ("host_object", "Function.prototype", "toString", "call"),
     )]
     assert all(record["outcome"] == "returned" and record["value_summary"] == "function"
-               for record in records[::2])
-    for record, (_, member, _) in zip(records[1::2], METHODS):
+               for record in records[::3])
+    assert all(record["outcome"] == "returned" and record["return_summary"] == "object"
+               for record in records[1::3])
+    for record, (_, member, _) in zip(records[2::3], METHODS):
         source = "function " + member + "() { [native code] }"
         assert record["outcome"] == "returned"
         assert record["argument_count"] == 0 and record["argument_summaries"] == []

@@ -3,6 +3,7 @@
 #include <limits>
 #include <string>
 
+#include "iv8/access_origin.h"
 #include "iv8/access_summary.h"
 #include "iv8/host_object.h"
 #include "../internal/trace_hooks.h"
@@ -10,6 +11,11 @@
 namespace iv8::browser {
 
 namespace {
+
+v8::Local<v8::Private> api_object_meta_key(v8::Isolate* isolate) {
+    return v8::Private::ForApi(isolate,
+        v8::String::NewFromUtf8Literal(isolate, "iv8.trace.api-object-meta"));
+}
 
 class ApiTraceStoreHost : public HostObject {
 public:
@@ -135,6 +141,99 @@ const void* native_api_identity(v8::Isolate* isolate, v8::Local<v8::Object> obje
     return identity;
 }
 
+bool register_native_api_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
+    v8::Local<v8::Object> object, std::string_view object_type, std::string_view label) {
+    if (object.IsEmpty() || object->IsProxy() ||
+        object_type.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        label.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return false;
+    if (native_api_identity(isolate, object) == nullptr) return false;
+    const auto meta_key = api_object_meta_key(isolate);
+    if (object->HasPrivate(context, meta_key).FromMaybe(false)) return true;
+    v8::Local<v8::String> type_text, label_text;
+    if (!v8::String::NewFromUtf8(isolate, object_type.data(), v8::NewStringType::kNormal,
+            static_cast<int>(object_type.size())).ToLocal(&type_text) ||
+        !v8::String::NewFromUtf8(isolate, label.data(), v8::NewStringType::kNormal,
+            static_cast<int>(label.size())).ToLocal(&label_text)) return false;
+    auto meta = v8::Array::New(isolate, 2);
+    if (!meta->CreateDataProperty(context, 0, type_text).FromMaybe(false) ||
+        !meta->CreateDataProperty(context, 1, label_text).FromMaybe(false)) return false;
+    return object->SetPrivate(context, meta_key, meta).FromMaybe(false);
+}
+
+NativeApiTarget resolve_native_api_target(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, v8::Local<v8::Value> target) {
+    if (isolate == nullptr || context.IsEmpty() || target.IsEmpty() ||
+        !target->IsObject() || target->IsProxy()) {
+        return {};
+    }
+    v8::TryCatch diagnostic(isolate);
+    auto runtime_origin = access_runtime_scope(isolate);
+    NativeApiTarget result;
+    try {
+        if (HostObject* host = host_object_backing(target)) {
+            return {host, host->trace_object_type(), host->trace_label()};
+        }
+        auto object = target.As<v8::Object>();
+        if (object == context->Global()) {
+            v8::Local<v8::Value> window_value;
+            if (object->GetPrivate(context, v8::Private::ForApi(isolate,
+                    v8::String::NewFromUtf8Literal(isolate, "iv8.webidl.window.host")))
+                    .ToLocal(&window_value) && window_value->IsExternal()) {
+                auto* host = static_cast<HostObject*>(window_value.As<v8::External>()->Value(
+                    v8::kExternalPointerTypeTagDefault));
+                if (host != nullptr) return {host, "window", "window"};
+            }
+            return {};
+        }
+        v8::Local<v8::Value> storage_value;
+        if (object->GetPrivate(context, v8::Private::ForApi(isolate,
+                v8::String::NewFromUtf8Literal(isolate, "iv8.storage.backing")))
+                .ToLocal(&storage_value) && storage_value->IsExternal()) {
+            const void* store = storage_value.As<v8::External>()->Value(
+                v8::kExternalPointerTypeTagDefault);
+            if (store != nullptr) return {store, "storage", "storage"};
+        }
+        if (object->InternalFieldCount() == 2) {
+            const void* binding = object->GetAlignedPointerFromInternalField(
+                0, v8::kEmbedderDataTypeTagDefault);
+            if (binding != nullptr) {
+                const bool all = object->GetInternalField(1).As<v8::Value>()->IsTrue();
+                return {binding, "host_object", all ? "HTMLAllCollection" : "HTMLCollection"};
+            }
+        }
+        v8::Local<v8::Value> meta_value;
+        if (object->GetPrivate(context, api_object_meta_key(isolate)).ToLocal(&meta_value) &&
+            meta_value->IsArray()) {
+            auto meta = meta_value.As<v8::Array>();
+            v8::Local<v8::Value> type_val, label_val;
+            if (meta->Length() >= 2 &&
+                meta->Get(context, 0).ToLocal(&type_val) && type_val->IsString() &&
+                meta->Get(context, 1).ToLocal(&label_val) && label_val->IsString()) {
+                const void* identity = native_api_identity(isolate, object);
+                if (identity != nullptr) {
+                    v8::String::Utf8Value type_utf8(isolate, type_val);
+                    v8::String::Utf8Value label_utf8(isolate, label_val);
+                    if (*type_utf8 != nullptr && *label_utf8 != nullptr) {
+                        result = {
+                            identity,
+                            std::string(*type_utf8, static_cast<std::size_t>(type_utf8.length())),
+                            std::string(*label_utf8, static_cast<std::size_t>(label_utf8.length())),
+                        };
+                    }
+                }
+            }
+        }
+    } catch (...) {
+        result = {};
+    }
+    if (diagnostic.HasCaught()) {
+        if (!diagnostic.CanContinue()) diagnostic.ReThrow();
+        else diagnostic.Reset();
+        return {};
+    }
+    return result;
+}
+
 std::uint64_t native_api_trace_record(v8::Isolate* isolate, v8::Local<v8::Object> object,
     const char* label, const char* member, AccessOperation operation) {
     auto* trace = access_trace_from_isolate(isolate);
@@ -215,6 +314,9 @@ bool install_traced_api_named_data_property(v8::Isolate* isolate,
         object_type.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
         label.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return false;
     if (identity == nullptr) return target->DefineOwnProperty(context, key, value, attributes).FromMaybe(false);
+    if (!receiver_identity) {
+        (void)register_native_api_object(isolate, context, target, object_type, label);
+    }
     v8::Local<v8::String> type_text, label_text;
     if (!v8::String::NewFromUtf8(isolate, object_type.data(), v8::NewStringType::kNormal,
             static_cast<int>(object_type.size())).ToLocal(&type_text) ||
@@ -233,6 +335,7 @@ bool install_traced_api_named_data_property(v8::Isolate* isolate,
 
 bool trace_native_api_data_members(v8::Isolate* isolate, v8::Local<v8::Context> context,
     v8::Local<v8::Object> object, const char* label) {
+    (void)register_native_api_object(isolate, context, object, "host_object", label);
     v8::Local<v8::Array> names;
     if (!object->GetOwnPropertyNames(context, v8::ALL_PROPERTIES, v8::KeyConversionMode::kConvertToString).ToLocal(&names)) return false;
     for (std::uint32_t index = 0; index < names->Length(); ++index) {
@@ -319,6 +422,7 @@ bool install_window_public_data_tracing(v8::Isolate* isolate,
                 member == "MessageEvent" || member == "TextEncoder" || member == "TextDecoder" ||
                 member == "URL" || member == "URLSearchParams" || member == "Blob" || member == "File" ||
                 member == "FileReader" || member == "MutationObserver")) {
+            (void)register_native_api_object(isolate, context, value.As<v8::Object>(), "host_object", member);
             v8::Local<v8::Value> prototype;
             if (!value.As<v8::Function>()->Get(context,
                     v8::String::NewFromUtf8Literal(isolate, "prototype")).ToLocal(&prototype)) return false;

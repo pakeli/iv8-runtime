@@ -222,4 +222,163 @@ void storage_length_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
     info.GetReturnValue().Set(result);
 }
 
+namespace {
+
+bool storage_real_property_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                                    v8::Local<v8::Object> holder, v8::Local<v8::Name> property) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealNamedProperty(context, property).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
+v8::Intercepted storage_noop_setter(v8::Local<v8::Name> property, v8::Local<v8::Value>,
+                                    const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    auto* isolate = info.GetIsolate();
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace != nullptr && trace->enabled() && !property.IsEmpty() && property->IsString()) {
+        v8::Local<v8::Value> brand_val;
+        if (info.Holder()->GetPrivate(isolate->GetCurrentContext(), storage_brand(isolate)).ToLocal(&brand_val) &&
+            brand_val->IsExternal()) {
+            const void* store = brand_val.As<v8::External>()->Value(kStorageTag);
+            v8::String::Utf8Value utf8(isolate, property);
+            if (store != nullptr && *utf8 != nullptr) {
+                trace->mark_setter_passthrough(store,
+                    std::string_view(*utf8, static_cast<std::size_t>(utf8.length())));
+            }
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
+v8::Intercepted storage_noop_descriptor(v8::Local<v8::Name>,
+                                        const v8::PropertyCallbackInfo<v8::Value>&) {
+    return v8::Intercepted::kNo;
+}
+
+v8::Intercepted storage_property_query(v8::Local<v8::Name> property,
+                                       const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    auto* isolate = info.GetIsolate();
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace == nullptr || !trace->enabled() || property.IsEmpty() || !property->IsString()) {
+        return v8::Intercepted::kNo;
+    }
+    auto context = isolate->GetCurrentContext();
+    v8::Local<v8::Value> brand_val;
+    if (!info.Holder()->GetPrivate(context, storage_brand(isolate)).ToLocal(&brand_val) ||
+        !brand_val->IsExternal()) {
+        return v8::Intercepted::kNo;
+    }
+    const void* store = brand_val.As<v8::External>()->Value(kStorageTag);
+    v8::String::Utf8Value utf8(isolate, property);
+    if (store != nullptr && *utf8 != nullptr) {
+        const std::string_view member(*utf8, static_cast<std::size_t>(utf8.length()));
+        if (trace->consume_setter_passthrough(store, member)) {
+            return v8::Intercepted::kNo;
+        }
+        const bool present = storage_real_property_on_chain(isolate, context, info.Holder(), property);
+        const auto seq = trace->record(store, "storage", "storage",
+            member, AccessOperation::kHas);
+        if (seq != 0) {
+            AccessCompletion completion;
+            completion.outcome = "returned";
+            completion.return_summary = present ? "boolean:true" : "boolean:false";
+            trace->complete(seq, std::move(completion));
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
+v8::Intercepted storage_property_deleter(v8::Local<v8::Name> property,
+                                         const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    auto* isolate = info.GetIsolate();
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace != nullptr && trace->enabled() && !property.IsEmpty() && property->IsString()) {
+        v8::Local<v8::Value> brand_val;
+        if (info.Holder()->GetPrivate(isolate->GetCurrentContext(), storage_brand(isolate)).ToLocal(&brand_val) &&
+            brand_val->IsExternal()) {
+            const void* store = brand_val.As<v8::External>()->Value(kStorageTag);
+            v8::String::Utf8Value utf8(isolate, property);
+            if (store != nullptr && *utf8 != nullptr) {
+                (void)trace->record(store, "storage", "storage",
+                    std::string_view(*utf8, static_cast<std::size_t>(utf8.length())),
+                    AccessOperation::kDelete);
+            }
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
+void storage_property_enumerator(const v8::PropertyCallbackInfo<v8::Array>& info) {
+    auto* isolate = info.GetIsolate();
+    auto* trace = access_trace_from_isolate(isolate);
+    std::uint64_t seq = 0;
+    if (trace != nullptr && trace->enabled()) {
+        v8::Local<v8::Value> brand_val;
+        if (info.Holder()->GetPrivate(isolate->GetCurrentContext(), storage_brand(isolate)).ToLocal(&brand_val) &&
+            brand_val->IsExternal()) {
+            const void* store = brand_val.As<v8::External>()->Value(kStorageTag);
+            if (store != nullptr) {
+                seq = trace->record(store, "storage", "storage", "", AccessOperation::kOwnKeys);
+            }
+        }
+    }
+    auto result = v8::Array::New(isolate, 0);
+    if (seq != 0 && trace != nullptr) {
+        AccessCompletion completion;
+        completion.outcome = "returned";
+        completion.return_summary = "array";
+        trace->complete(seq, std::move(completion));
+    }
+    info.GetReturnValue().Set(result);
+}
+
+v8::Intercepted storage_property_definer(v8::Local<v8::Name> property,
+                                         const v8::PropertyDescriptor&,
+                                         const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    auto* isolate = info.GetIsolate();
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace != nullptr && trace->enabled() && !property.IsEmpty() && property->IsString()) {
+        v8::Local<v8::Value> brand_val;
+        if (info.Holder()->GetPrivate(isolate->GetCurrentContext(), storage_brand(isolate)).ToLocal(&brand_val) &&
+            brand_val->IsExternal()) {
+            const void* store = brand_val.As<v8::External>()->Value(kStorageTag);
+            v8::String::Utf8Value utf8(isolate, property);
+            if (store != nullptr && *utf8 != nullptr) {
+                const auto seq = trace->record(store, "storage", "storage",
+                    std::string_view(*utf8, static_cast<std::size_t>(utf8.length())),
+                    AccessOperation::kDefineProperty);
+                if (seq != 0) {
+                    AccessCompletion completion;
+                    completion.outcome = "returned";
+                    trace->complete(seq, std::move(completion));
+                }
+            }
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
+}  // namespace
+
+v8::Local<v8::Object> make_storage_object(v8::Isolate* isolate,
+                                          v8::Local<v8::Context> context,
+                                          StorageStore* store) {
+    auto tmpl = v8::ObjectTemplate::New(isolate);
+    tmpl->SetHandler(v8::NamedPropertyHandlerConfiguration(
+        nullptr, &storage_noop_setter, &storage_property_query,
+        &storage_property_deleter, &storage_property_enumerator,
+        &storage_property_definer, &storage_noop_descriptor,
+        v8::Local<v8::Value>(), v8::PropertyHandlerFlags::kOnlyInterceptStrings));
+    v8::Local<v8::Object> storage = tmpl->NewInstance(context).ToLocalChecked();
+    v8::Local<v8::Value> data = v8::External::New(isolate, store, kStorageTag);
+    (void)storage->SetPrivate(context, storage_brand(isolate), data);
+    return storage;
+}
+
 }  // namespace iv8::browser

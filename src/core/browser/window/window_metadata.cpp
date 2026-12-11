@@ -176,9 +176,6 @@ v8::Local<v8::Value> PageState::window_metadata_value(
     if (name == "crossOriginIsolated" || name == "closed") {
         return v8::False(isolate);
     }
-    if (name == "frameElement") {
-        return v8::Null(isolate);
-    }
     // M11-50: there is no layout engine, so the viewport never scrolls; the
     // legacy pageXOffset/pageYOffset names alias scrollX/scrollY.
     if (name == "scrollX" || name == "pageXOffset" ||

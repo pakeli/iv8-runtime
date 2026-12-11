@@ -47,6 +47,7 @@ void AccessTrace::enable_debug() {
     events_.clear();
     current_resource_.clear();
     current_source_kind_ = "unknown";
+    pending_setter_ = {};
     enabled_.store(true, std::memory_order_release);
 }
 
@@ -56,6 +57,7 @@ void AccessTrace::disable_debug() noexcept {
         std::lock_guard<std::mutex> lock(mutex_);
         events_.clear();
         dropped_events_ = 0;
+        pending_setter_ = {};
     } catch (...) {
     }
 }
@@ -70,6 +72,7 @@ void AccessTrace::begin_generation(std::uint64_t generation) noexcept {
         origin_isolate_ = nullptr;
         runtime_script_ids_.clear();
         origin_ = {};
+        pending_setter_ = {};
     } catch (...) {
         // Lifecycle setup must never throw.
     }
@@ -88,6 +91,59 @@ void AccessTrace::forget_identity(const void* identity) noexcept {
 
 void AccessTrace::bind_isolate(v8::Isolate* isolate) noexcept {
     origin_isolate_ = isolate;
+}
+
+void AccessTrace::mark_setter_passthrough(const void* identity,
+                                          std::string_view member) noexcept {
+    if (identity == nullptr || origin_isolate_ == nullptr ||
+        !enabled_.load(std::memory_order_acquire)) {
+        return;
+    }
+    try {
+        int script_id = 0;
+        int line = -1;
+        int column = -1;
+        const auto stack = v8::StackTrace::CurrentStackTrace(
+            origin_isolate_, 1, v8::StackTrace::kDetailed);
+        if (!stack.IsEmpty() && stack->GetFrameCount() > 0) {
+            const auto frame = stack->GetFrame(origin_isolate_, 0);
+            script_id = frame->GetScriptId();
+            line = frame->GetLineNumber();
+            column = frame->GetColumn();
+        }
+        pending_setter_ = {identity, std::string(member), script_id, line, column};
+    } catch (...) {
+        pending_setter_ = {};
+    }
+}
+
+bool AccessTrace::consume_setter_passthrough(const void* identity,
+                                             std::string_view member) noexcept {
+    if (pending_setter_.identity == nullptr) {
+        return false;
+    }
+    if (origin_isolate_ == nullptr || !enabled_.load(std::memory_order_acquire)) {
+        pending_setter_ = {};
+        return false;
+    }
+    int script_id = 0;
+    int line = -1;
+    int column = -1;
+    const auto stack = v8::StackTrace::CurrentStackTrace(
+        origin_isolate_, 1, v8::StackTrace::kDetailed);
+    if (!stack.IsEmpty() && stack->GetFrameCount() > 0) {
+        const auto frame = stack->GetFrame(origin_isolate_, 0);
+        script_id = frame->GetScriptId();
+        line = frame->GetLineNumber();
+        column = frame->GetColumn();
+    }
+    const bool matched = pending_setter_.identity == identity &&
+                         pending_setter_.member == member &&
+                         pending_setter_.script_id == script_id &&
+                         pending_setter_.line == line &&
+                         pending_setter_.column == column;
+    pending_setter_ = {};
+    return matched;
 }
 
 void AccessTrace::register_runtime_script(int script_id) {
@@ -330,7 +386,7 @@ const std::vector<std::string>& AccessTrace::not_covered() {
         "permission-status missing probes/onchange and MediaQueryList onchange/missing probes",
         "arrays and plain values returned by host APIs",
         "user-created plain JS objects",
-        "the `in` operator, non-HostObject query targets, and explicit query wrappers cached before tracing started",
+        "raw `in` operator on `window` and shared interface prototypes (`in` on host instances and Reflect.has / Object.hasOwn / hasOwnProperty across window, prototypes, and instances are covered)",
         "read-only write attempts",
         "locations/stacks for non-throwing events and exception metadata from asynchronous sources",
     };

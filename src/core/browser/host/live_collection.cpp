@@ -97,6 +97,89 @@ void collection_method_setter(v8::Local<v8::Name> property,
     (void)data->CreateDataProperty(isolate->GetCurrentContext(), 0, value);
 }
 
+void complete_collection_has(v8::Isolate* isolate, std::uint64_t sequence, bool present) {
+    if (sequence == 0) return;
+    try {
+        AccessCompletion completion;
+        completion.outcome = "returned";
+        completion.return_summary = present ? "boolean:true" : "boolean:false";
+        if (auto* trace = access_trace_from_isolate(isolate)) trace->complete(sequence, std::move(completion));
+    } catch (...) {}
+}
+
+bool real_collection_named_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                                    v8::Local<v8::Object> holder, v8::Local<v8::Name> name) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealNamedProperty(context, name).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
+bool real_collection_index_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                                    v8::Local<v8::Object> holder, std::uint32_t index) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealIndexedProperty(context, index).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
+v8::Intercepted collection_index_noop_set(std::uint32_t index, v8::Local<v8::Value>,
+    const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    if (auto* trace = access_trace_from_isolate(info.GetIsolate());
+        trace != nullptr && trace->enabled()) {
+        if (auto* binding = collection_binding(info.Holder())) {
+            trace->mark_setter_passthrough(binding, std::to_string(index));
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
+v8::Intercepted collection_index_descriptor(std::uint32_t index,
+    const v8::PropertyCallbackInfo<v8::Value>& info) {
+    auto binding = collection_binding(info.Holder());
+    if (binding == nullptr) return v8::Intercepted::kNo;
+    auto nodes = binding->document->collection_nodes(*binding);
+    if (index >= nodes.size()) return v8::Intercepted::kNo;
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto value = binding->document->wrap_node(isolate, context, nodes[index]);
+    auto descriptor = v8::Object::New(isolate);
+    if (descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "value"), value).FromMaybe(false) &&
+        descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "writable"), v8::False(isolate)).FromMaybe(false) &&
+        descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "enumerable"), v8::True(isolate)).FromMaybe(false) &&
+        descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "configurable"), v8::True(isolate)).FromMaybe(false)) {
+        info.GetReturnValue().Set(descriptor);
+    }
+    return v8::Intercepted::kYes;
+}
+
+v8::Intercepted collection_name_noop_set(v8::Local<v8::Name> name, v8::Local<v8::Value>,
+    const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    if (!name.IsEmpty() && name->IsString()) {
+        if (auto* trace = access_trace_from_isolate(info.GetIsolate());
+            trace != nullptr && trace->enabled()) {
+            if (auto* binding = collection_binding(info.Holder())) {
+                v8::String::Utf8Value text(info.GetIsolate(), name);
+                if (*text != nullptr) {
+                    trace->mark_setter_passthrough(binding,
+                        std::string_view(*text, static_cast<std::size_t>(text.length())));
+                }
+            }
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
 }  // namespace
 
 v8::Intercepted collection_index(std::uint32_t index,
@@ -121,10 +204,21 @@ v8::Intercepted collection_index_query(std::uint32_t index,
     const v8::PropertyCallbackInfo<v8::Integer>& info) {
     auto binding = collection_binding(info.Holder());
     if (binding == nullptr) return v8::Intercepted::kNo;
+    auto* isolate = info.GetIsolate();
     const auto member = std::to_string(index);
-    (void)access_trace_record(info.GetIsolate(), binding, "host_object",
-        collection_label(info.Holder()), member.c_str(), AccessOperation::kHas);
-    if (index >= binding->document->collection_nodes(*binding).size())
+    const bool in_bounds = index < binding->document->collection_nodes(*binding).size();
+    bool suppress = false;
+    if (auto* trace = access_trace_from_isolate(isolate)) {
+        suppress = trace->consume_setter_passthrough(binding, member);
+    }
+    if (!suppress) {
+        const bool present = in_bounds ||
+            real_collection_index_on_chain(isolate, isolate->GetCurrentContext(), info.Holder(), index);
+        const auto seq = access_trace_record(isolate, binding, "host_object",
+            collection_label(info.Holder()), member.c_str(), AccessOperation::kHas);
+        complete_collection_has(isolate, seq, present);
+    }
+    if (!in_bounds)
         return v8::Intercepted::kNo;
     info.GetReturnValue().Set(static_cast<int>(v8::ReadOnly));
     return v8::Intercepted::kYes;
@@ -133,13 +227,22 @@ v8::Intercepted collection_index_query(std::uint32_t index,
 void collection_indices(const v8::PropertyCallbackInfo<v8::Array>& info) {
     auto binding = collection_binding(info.Holder());
     if (binding == nullptr) return;
-    (void)access_trace_record(info.GetIsolate(), binding, "host_object",
+    auto* isolate = info.GetIsolate();
+    const auto seq = access_trace_record(isolate, binding, "host_object",
         collection_label(info.Holder()), "", AccessOperation::kOwnKeys);
     auto nodes = binding->document->collection_nodes(*binding);
-    auto array = v8::Array::New(info.GetIsolate(), static_cast<int>(nodes.size()));
+    auto array = v8::Array::New(isolate, static_cast<int>(nodes.size()));
     for (std::uint32_t index = 0; index < nodes.size(); ++index)
-        (void)array->Set(info.GetIsolate()->GetCurrentContext(), index,
-            v8::Integer::NewFromUnsigned(info.GetIsolate(), index));
+        (void)array->Set(isolate->GetCurrentContext(), index,
+            v8::Integer::NewFromUnsigned(isolate, index));
+    if (seq != 0) {
+        try {
+            AccessCompletion completion;
+            completion.outcome = "returned";
+            completion.return_summary = "array";
+            if (auto* trace = access_trace_from_isolate(isolate)) trace->complete(seq, std::move(completion));
+        } catch (...) {}
+    }
     info.GetReturnValue().Set(array);
 }
 
@@ -170,6 +273,56 @@ v8::Intercepted collection_name(v8::Local<v8::Name> name,
     AccessPropertyCompletion completion(info.GetIsolate(), sequence, info);
     info.GetReturnValue().Set(binding->document->wrap_node(info.GetIsolate(),
         info.GetIsolate()->GetCurrentContext(), node));
+    return v8::Intercepted::kYes;
+}
+
+v8::Intercepted collection_name_query(v8::Local<v8::Name> name,
+    const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (!name->IsString()) return v8::Intercepted::kNo;
+    auto binding = collection_binding(info.Holder());
+    if (binding == nullptr) return v8::Intercepted::kNo;
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    v8::String::Utf8Value text(isolate, name);
+    const std::string member = *text != nullptr ? *text : "";
+    auto node = collection_named(binding, member);
+    if (node == nullptr) {
+        if (auto* trace = access_trace_from_isolate(isolate);
+            trace != nullptr && trace->consume_setter_passthrough(binding, member)) {
+            return v8::Intercepted::kNo;
+        }
+        const bool present = real_collection_named_on_chain(isolate, context, info.Holder(), name);
+        const auto seq = access_trace_record(isolate, binding, "host_object",
+            collection_label(info.Holder()), member.c_str(), AccessOperation::kHas);
+        complete_collection_has(isolate, seq, present);
+        return v8::Intercepted::kNo;
+    }
+    const auto seq = access_trace_record(isolate, binding, "host_object",
+        collection_label(info.Holder()), member.c_str(), AccessOperation::kHas);
+    complete_collection_has(isolate, seq, true);
+    info.GetReturnValue().Set(static_cast<int>(v8::ReadOnly | v8::DontEnum));
+    return v8::Intercepted::kYes;
+}
+
+v8::Intercepted collection_name_descriptor(v8::Local<v8::Name> name,
+    const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (!name->IsString()) return v8::Intercepted::kNo;
+    auto binding = collection_binding(info.Holder());
+    if (binding == nullptr) return v8::Intercepted::kNo;
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    v8::String::Utf8Value text(isolate, name);
+    const std::string member = *text != nullptr ? *text : "";
+    auto node = collection_named(binding, member);
+    if (node == nullptr) return v8::Intercepted::kNo;
+    auto value = binding->document->wrap_node(isolate, context, node);
+    auto descriptor = v8::Object::New(isolate);
+    if (descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "value"), value).FromMaybe(false) &&
+        descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "writable"), v8::False(isolate)).FromMaybe(false) &&
+        descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "enumerable"), v8::False(isolate)).FromMaybe(false) &&
+        descriptor->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "configurable"), v8::True(isolate)).FromMaybe(false)) {
+        info.GetReturnValue().Set(descriptor);
+    }
     return v8::Intercepted::kYes;
 }
 
@@ -243,10 +396,14 @@ v8::Local<v8::Object> DocumentHost::live_collection(v8::Isolate* isolate,
     auto object_template = v8::ObjectTemplate::New(isolate);
     object_template->SetInternalFieldCount(2); // Distinct from a HostObject wrapper.
     object_template->SetHandler(v8::IndexedPropertyHandlerConfiguration(
-        &collection_index, nullptr, &collection_index_query, nullptr, &collection_indices));
+        &collection_index, &collection_index_noop_set, &collection_index_query, nullptr,
+        &collection_indices, nullptr, &collection_index_descriptor));
     object_template->SetHandler(v8::NamedPropertyHandlerConfiguration(&collection_name,
-        nullptr, nullptr, nullptr, nullptr, v8::Local<v8::Value>(),
-        v8::PropertyHandlerFlags::kNonMasking));
+        &collection_name_noop_set, &collection_name_query, nullptr, nullptr, nullptr,
+        &collection_name_descriptor, v8::Local<v8::Value>(),
+        static_cast<v8::PropertyHandlerFlags>(
+            static_cast<int>(v8::PropertyHandlerFlags::kNonMasking) |
+            static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings))));
     if (all) {
         object_template->MarkAsUndetectable();
         object_template->SetCallAsFunctionHandler(&all_collection_call,

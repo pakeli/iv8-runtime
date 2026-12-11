@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <memory>
 #include <vector>
@@ -45,9 +46,19 @@ bool capture_window_intrinsic_names(v8::Isolate* isolate,
 bool install_window_public_data_tracing(v8::Isolate* isolate,
     v8::Local<v8::Context> context);
 
+struct NativeApiTarget {
+    const void* identity = nullptr;
+    std::string type = "unknown";
+    std::string label;
+};
+
 bool install_native_api_trace_store(v8::Isolate* isolate,
     v8::Local<v8::Context> context, std::vector<std::unique_ptr<HostObject>>& owners);
 const void* native_api_identity(v8::Isolate* isolate, v8::Local<v8::Object> object);
+bool register_native_api_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
+    v8::Local<v8::Object> object, std::string_view object_type, std::string_view label);
+NativeApiTarget resolve_native_api_target(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, v8::Local<v8::Value> target);
 std::uint64_t native_api_trace_record(v8::Isolate* isolate, v8::Local<v8::Object> object,
     const char* label, const char* member, AccessOperation operation);
 

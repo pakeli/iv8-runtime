@@ -136,6 +136,7 @@ def test_storage_manager_descriptor_does_not_evaluate_the_parent_getter():
             ("window", "navigator", "get"),
             ("navigator", "storage", "get_own_property_descriptor"),
             ("window", "Navigator", "get"),
+            ("host_object", "storage", "get_own_property_descriptor"),
             ("window", "navigator", "get"),
             ("navigator", "storage", "get"),
             ("window", "navigator", "get"),

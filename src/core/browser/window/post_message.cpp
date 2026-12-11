@@ -254,7 +254,9 @@ void script_call_end(const v8::FunctionCallbackInfo<v8::Value>& info) {
         else {
             completion.outcome = "returned";
             const auto operation_name = safe_text(isolate, operation, 64);
-            if (operation_name == "call") {
+            if (operation_name == "call" || operation_name == "has" ||
+                operation_name == "delete" || operation_name == "own_keys" ||
+                operation_name == "get_own_property_descriptor") {
                 completion.return_summary = access_value_summary(isolate, info[1]);
                 completion.return_type = access_host_type(info[1]);
             } else if (operation_name == "set" && !completion.argument_summaries.empty()) {
