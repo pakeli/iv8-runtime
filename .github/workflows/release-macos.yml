@@ -13,6 +13,9 @@ on:
   push:
     tags:
       - 'v*'
+      # v1.1.0 is assembled once from the verified manual runs and local
+      # arm64 matrix. A tag rebuild would replace the audited wheel hashes.
+      - '!v1.1.0'
 
 # Serialize runs so two jobs never race the V8 monolith cache (see
 # release-linux.yml / release-windows.yml).

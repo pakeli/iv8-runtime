@@ -1,6 +1,6 @@
 # liv8 项目说明与使用指南
 
-更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.8`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
+更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.1.0`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
 
 ## 项目定位
 
@@ -38,21 +38,20 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 
 ## 安装与检查
 
-分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.8`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
+分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.1.0`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
 
-各版本的构建、测试及产物记录见 [版本变更记录](../CHANGELOG.md)。历史 `iv8 0.0.1` 的验证结果不代表当前 `liv8` 版本已完成跨平台发布；完整跨平台发布验证仍待完成。
+各版本的构建、测试及产物记录见 [版本变更记录](../CHANGELOG.md)。V8 版本独立固定为 15.0.245.19。
 
-### 安装当前 macOS Python 3.11 wheel
+### 安装 1.1.0 稳定版
 
-先在目标 Python 3.11 环境中执行。以下安装命令以仓库根目录为当前目录：
+在 [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases) 选择 1.1.0，下载与操作系统、CPU 架构和 CPython 版本匹配的 wheel。文件名中的 cp311、cp312、cp313、cp314 分别表示 CPython 3.11、3.12、3.13、3.14。macOS 选择 arm64，Windows 选择 win_amd64，Linux 选择 manylinux x86_64。可用同一发布页的 SHA256SUMS 校验文件。
+
+在下载目录中打开终端，先激活目标虚拟环境。pip 会在本地目录中选择兼容的 wheel。
 
 ```bash
 python -V
-python -m pip install --force-reinstall --no-deps \
-  data/mon-a5-2026-12-12/dist/liv8-1.0.8-cp311-cp311-macosx_11_0_arm64.whl
+python -m pip install --no-index --find-links=. liv8==1.1.0
 ```
-
-这个文件适用于 Apple Silicon 的 macOS arm64，不适用于 Intel Mac。`data/` 是忽略的本地产物目录，不会随 Git 仓库分发；在其他机器上使用时，需要取得匹配的 wheel 或自行构建。
 
 检查实际加载的安装包：
 

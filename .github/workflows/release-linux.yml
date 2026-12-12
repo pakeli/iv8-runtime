@@ -9,6 +9,9 @@ on:
   push:
     tags:
       - 'v*'
+      # v1.1.0 is assembled once from the verified manual runs and local
+      # arm64 matrix. A tag rebuild would replace the audited wheel hashes.
+      - '!v1.1.0'
 
 # Serialize runs of this workflow: the V8 monolith cache is keyed on the build
 # scripts + pin, so two overlapping runs (e.g. a re-dispatch) share one key. A

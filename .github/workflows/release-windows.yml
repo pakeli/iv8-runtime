@@ -10,6 +10,9 @@ on:
   push:
     tags:
       - 'v*'
+      # v1.1.0 is assembled once from the verified manual runs and local
+      # arm64 matrix. A tag rebuild would replace the audited wheel hashes.
+      - '!v1.1.0'
 
 # Serialize runs of this workflow so overlapping runs don't race the V8 monolith
 # cache (a cache being created by an in-flight run is invisible to a concurrent
