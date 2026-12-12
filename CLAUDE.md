@@ -1,8 +1,10 @@
 # CLAUDE.md
 
-**MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](docs/mon_a3_protocols_and_attempts.md).
+**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](docs/mon_a4_async_monitoring.md).
 
-Work on `codex/mon-a3` is based on `v1.0.4`. Run `test/test_mon_a3_monitoring.py` alongside the MON-A2 parity and conversion-boundary checks. MON-A4 is next in the queue. Derive the next patch from the project metadata and changelog.
+The local `codex/mon-a4` branch starts from MON-A3 commit `217d26e`. Run `test/test_mon_a4_async_monitoring.py` when changing Promise, callback or debug lifecycle behavior. Keep `v1.0.4` as the rollback tag. MON-A5 scope has not been specified.
+
+**MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](docs/mon_a3_protocols_and_attempts.md).
 
 **Local rollback baseline `v1.0.4` on 2026-12-12** points to `626f3fa` on `codex/bom-10-crypto-storage`. The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](docs/mon_a2_review_repairs.md).
 
@@ -140,8 +142,8 @@ both channels in a sweep. Combined release verification is recorded above; the s
 SDK is unchanged. Evidence: `docs/window_monitoring_report.md`.
 Descriptor evaluation may record an extra get; read-only writes or
 construction blocked before native entry have no invented event. User JS
-accessor replacement, arbitrary nested data reads and Promise settlement remain
-outside the native path. watch_apis stays call-only.
+accessor replacement and arbitrary nested data reads were outside that
+milestone. MON-A4 adds settlement diagnostics. watch_apis stays call-only.
 
 **Previous local acceptance (`2026-11-15`): PRES-03.** Read
 `docs/presence_03_window.md` for the user-approved 49 ordinary Window names.

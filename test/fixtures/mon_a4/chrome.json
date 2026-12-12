@@ -1,0 +1,41 @@
+{
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "secure": true,
+  "active": false,
+  "result": {
+    "shapes": [
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true
+      ]
+    ],
+    "order": [
+      "sync",
+      "microtask",
+      "reaction"
+    ],
+    "invalid": "TypeError",
+    "task": [
+      true,
+      "RangeError",
+      "sentinel",
+      1
+    ],
+    "text": "offline"
+  },
+  "browser": "Google Chrome 158.0.8127.109",
+  "date": "2026-12-12",
+  "execution": "macOS arm64, headless, temporary profile, local file, no extensions or user activation, 2000 ms virtual time budget, result sampled at 500 ms",
+  "sha256": "234d4acf48978c67a12cb9eab581ea7ca41e2326c868a8a5b9b352c736e6dd4f"
+}

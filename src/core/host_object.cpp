@@ -506,7 +506,7 @@ void property_getter(v8::Local<v8::Name> property,
                 completion.value_summary = access_value_summary(isolate, result);
                 completion.value_type = access_host_type(result);
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {
             // Summaries are best-effort and must never affect JS behavior.
         }
@@ -681,7 +681,7 @@ void idl_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 completion.value_summary = access_value_summary(isolate, result);
                 completion.value_type = access_host_type(result);
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {}
     }
     if (caught.HasCaught()) { caught.ReThrow(); return; }
@@ -934,7 +934,7 @@ void method_callback(const v8::FunctionCallbackInfo<v8::Value>& info) {
                     access_value_summary(isolate, result);
                 completion.return_type = access_host_type(result);
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {
             // Summaries are best-effort and must never affect JS behavior.
         }

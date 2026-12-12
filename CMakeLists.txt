@@ -49,6 +49,7 @@ if(IV8_LINK_V8)
       src/core/web_method.cpp
       src/core/web_interface.cpp
       src/core/access_trace.cpp
+      src/core/async_trace.cpp
       src/core/access_summary.cpp
       src/core/selector_parser.cpp
       src/core/cookie_jar.cpp

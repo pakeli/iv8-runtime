@@ -1673,10 +1673,12 @@ void PageState::set_debug_logging(bool enabled) {
         [this, enabled](v8::Isolate* isolate, v8::Local<v8::Context> context) {
             if (enabled) {
                 require_to_string_monitoring(isolate, context);
+                isolate->SetCaptureStackTraceForUncaughtExceptions(true, 20, v8::StackTrace::kDetailed);
                 access_trace_.enable_debug();
                 install_access_trace_query_hooks(isolate, context);
             } else {
                 access_trace_.disable_debug();
+                isolate->SetCaptureStackTraceForUncaughtExceptions(false);
             }
         });
 }
@@ -1685,6 +1687,7 @@ py::dict PageState::drain_debug_log() {
     AccessSnapshot snapshot;
     state_->with_scope(
         [this, &snapshot](v8::Isolate*, v8::Local<v8::Context>) {
+            py::gil_scoped_release release_gil;
             snapshot = access_trace_.drain();
         });
 
@@ -1709,6 +1712,7 @@ py::dict PageState::drain_debug_log() {
         if (!event.outcome.empty()) {
             record["outcome"] = event.outcome;
         }
+        if (!event.promise_state.empty()) record["promise_state"] = event.promise_state;
         if (!event.value_summary.empty()) {
             record["value_summary"] = event.value_summary;
         }
@@ -1754,6 +1758,34 @@ py::dict PageState::drain_debug_log() {
         events.append(record);
     }
     report["events"] = events;
+    py::list async_events;
+    for (const auto& event : snapshot.async_events) {
+        py::dict record;
+        record["kind"] = event.kind;
+        record["generation"] = event.generation;
+        record["outcome"] = event.outcome;
+        record["resource_name"] = event.resource_name;
+        record["source_kind"] = event.source_kind;
+        record["value_summary"] = event.value_summary;
+        if (!event.value_type.empty()) record["value_type"] = event.value_type;
+        if (event.origin_seq) {
+            record["origin_seq"] = event.origin_seq;
+            record["object_id"] = event.object_id;
+            record["object_type"] = event.object_type;
+            record["label"] = event.label;
+            record["member"] = event.member;
+            if (!event.member_kind.empty()) record["member_kind"] = event.member_kind;
+        }
+        if (event.outcome == "rejected") record["unhandled"] = event.unhandled;
+        if (!event.exception_name.empty()) record["exception_name"] = event.exception_name;
+        if (!event.exception_message.empty()) record["exception_message"] = event.exception_message;
+        if (!event.exception_location.empty()) record["exception_location"] = event.exception_location;
+        if (!event.exception_stack.empty()) record["exception_stack"] = event.exception_stack;
+        async_events.append(record);
+    }
+    report["async_events"] = async_events;
+    report["pending_promises"] = snapshot.pending_promises;
+    report["dropped_async_events"] = snapshot.dropped_async_events;
     report["enabled"] = snapshot.enabled;
     report["generation"] = py::cast(snapshot.generation);
     report["max_events"] = py::cast(snapshot.max_events);
@@ -2070,6 +2102,7 @@ void PageState::install_page(const std::string& base_url,
     // whatever this generation installed below. DocumentHost forwards to its
     // wrapped elements; window_events_ holds window's listeners.
     state_->set_on_teardown([this]() {
+        access_trace_.reset_async();
         // M9-1: tear down this generation's Inspector (session before inspector)
         // while the isolate is still alive, before releasing host handles.
         if (inspector_) {
@@ -2904,6 +2937,7 @@ void PageState::install_page(const std::string& base_url,
             // Debug persists across load. Only debug generations replace the
             // toString builtins and install explicit query monitoring.
             if (access_trace_.enabled()) {
+                isolate->SetCaptureStackTraceForUncaughtExceptions(true, 20, v8::StackTrace::kDetailed);
                 require_to_string_monitoring(isolate, context);
                 install_access_trace_query_hooks(isolate, context);
             }

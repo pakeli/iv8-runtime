@@ -19,8 +19,11 @@ from liv8._trace_format import format_access_trace
 def _capture_emission(page):
     state = page._test_debug_log_capture
     batch = page._native._drain_debug_log()
-    state["metadata"] = {key: value for key, value in batch.items() if key != "events"}
+    state["metadata"] = {key: value for key, value in batch.items()
+                         if key not in {"events", "async_events", "dropped_async_events"}}
     state["events"].extend(batch["events"])
+    state["async_events"].extend(batch.get("async_events", []))
+    state["dropped_async_events"] += batch.get("dropped_async_events", 0)
 
 
 def begin_debug_capture(page, *, select_types=None):
@@ -29,7 +32,7 @@ def begin_debug_capture(page, *, select_types=None):
         page._native._set_debug_logging(True)
         page._debug_trace = True
         page._test_debug_log_capture = {
-            "metadata": {}, "events": [],
+            "metadata": {}, "events": [], "async_events": [], "dropped_async_events": 0,
             "select_types": None if select_types is None else frozenset(select_types),
         }
         page_ref = weakref.ref(page)
@@ -61,10 +64,14 @@ def read_debug_capture(page, clear=True, *, format="raw"):
             _capture_emission(page)
             report = deepcopy(state["metadata"])
             report["events"] = deepcopy(state["events"])
+            report["async_events"] = deepcopy(state["async_events"])
+            report["dropped_async_events"] = state["dropped_async_events"]
             selection = state["select_types"]
             if selection is not None:
                 report["events"] = [event for event in report["events"]
                                     if event["object_type"] in selection]
             if clear:
                 state["events"].clear()
+                state["async_events"].clear()
+                state["dropped_async_events"] = 0
     return format_access_trace(report) if format == "text" else report

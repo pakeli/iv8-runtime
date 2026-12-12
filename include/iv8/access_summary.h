@@ -39,6 +39,10 @@ void access_capture_exception(v8::Isolate* isolate,
                               v8::TryCatch& try_catch,
                               AccessCompletion& completion);
 
+// Read engine metadata without evaluating user error accessors or stack hooks.
+void access_async_error_details(v8::Isolate* isolate, v8::Local<v8::Value> error,
+                                v8::Local<v8::Message> message, AsyncAccessEvent& event);
+
 // RAII completion for a recorded native function callback. The constructor
 // installs a TryCatch (only when seq != 0), captures argument summaries, and
 // the destructor attaches returned/threw outcome, return summary, and safe

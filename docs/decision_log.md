@@ -1,5 +1,11 @@
 # Decision Log
 
+**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
+
+## 2026-12-12 — Observe host Promises at debug output boundaries
+
+Start `codex/mon-a4` from `217d26e70d2de7a8c78b70c3517a9dac71bfa909`. Retain the original synchronous call or getter and correlate a separate terminal result by its sequence. Sample the V8 Promise directly to avoid attaching a reaction or changing unhandled rejection behavior. Keep pending observations weak across batches and release them on reload and teardown. The independent opt-in public error buffer retains its existing behavior.
+
 **MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
 
 ## 2026-12-12 — Preserve `v1.0.4` and develop MON-A3 separately

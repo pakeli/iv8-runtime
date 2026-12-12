@@ -165,6 +165,8 @@ def _event_line(event, complete_strings=False):
         if message.startswith(name + ": "):
             message = message[len(name) + 2:]
         return line + " !! " + _inline(name) + (": " + _inline(message) if message else "")
+    if event.get("promise_state"):
+        return f"{line} -> <Promise #{event['seq']} {event['promise_state']}>"
     if operation == "get_probe":
         return line + (" -> undefined" if event.get("resolution") == "missing"
                        else " -> <value not recorded>")
@@ -182,10 +184,36 @@ def _event_line(event, complete_strings=False):
     return line + " -> " + result
 
 
+def _async_line(event, complete_strings):
+    value = _summary(event["value_summary"], "<value not recorded>", complete_strings,
+                     event.get("value_type"))
+    if event["kind"] == "promise":
+        prefix = f"PROMISE #{event['origin_seq']} {_path(event)} {event['outcome']}"
+        if event["outcome"] == "fulfilled":
+            return prefix + " -> " + value
+        if event["unhandled"]:
+            prefix += " [unhandled]"
+    else:
+        prefix = "ASYNC_ERROR " + _inline(event["kind"])
+    name = event.get("exception_name")
+    message = event.get("exception_message")
+    detail = _inline(name) if name else value
+    if message:
+        detail += ": " + _inline(message)
+    location = event.get("exception_location")
+    if location:
+        detail += " at " + _inline(location)
+    return prefix + " !! " + detail
+
+
 def format_access_trace(report):
     """Render one snapshot without inspecting live values or mutating events."""
     complete_strings = report.get("coverage", {}).get("string_capture") == "full"
     lines = [_event_line(event, complete_strings) for event in report["events"]]
+    lines.extend(_async_line(event, complete_strings) for event in report.get("async_events", []))
+    dropped_async = report.get("dropped_async_events", 0)
+    if dropped_async:
+        lines.append(f"WARNING: {dropped_async} async observation(s) dropped.")
     dropped = report.get("dropped_events", 0)
     if dropped:
         lines.append(f"WARNING: {dropped} trace event(s) dropped "

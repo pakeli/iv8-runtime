@@ -1,6 +1,6 @@
 # liv8 项目说明与使用指南
 
-更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.6`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
+更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.7`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
 
 ## 项目定位
 
@@ -38,7 +38,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 
 ## 安装与检查
 
-分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.6`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
+分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.7`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
 
 各版本的构建、测试及产物记录见 [版本变更记录](../CHANGELOG.md)。历史 `iv8 0.0.1` 的验证结果不代表当前 `liv8` 版本已完成跨平台发布；完整跨平台发布验证仍待完成。
 
@@ -49,7 +49,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 ```bash
 python -V
 python -m pip install --force-reinstall --no-deps \
-  data/mon-a3-1.0.6-2026-12-12/dist/liv8-1.0.6-cp311-cp311-macosx_11_0_arm64.whl
+  data/mon-a4-2026-12-12/dist/liv8-1.0.7-cp311-cp311-macosx_11_0_arm64.whl
 ```
 
 这个文件适用于 Apple Silicon 的 macOS arm64，不适用于 Intel Mac。`data/` 是忽略的本地产物目录，不会随 Git 仓库分发；在其他机器上使用时，需要取得匹配的 wheel 或自行构建。
@@ -145,7 +145,7 @@ GET navigator["Symbol.iterator"] -> undefined
 SET_ATTEMPT navigator.userAgent = "new" [read-only]
 ```
 
-`SET_ATTEMPT` 表示捕获到写入尝试。严格模式下原有异常仍会抛出，普通模式下原有只读值保持不变。代理转发赋值返回 `false` 时可能显示 `[rejected]`。直接写入未安装拦截器的普通原型、用户对象以及异步 Promise 结算不在本阶段覆盖范围内。参见 [MON-A3 验证报告](mon_a3_protocols_and_attempts.md)。
+`SET_ATTEMPT` 表示捕获到写入尝试。严格模式下原有异常仍会抛出，普通模式下原有只读值保持不变。代理转发赋值返回 `false` 时可能显示 `[rejected]`。对未安装拦截器的普通原型和用户对象的直接写入仍可能无法观测。参见 [MON-A3 验证报告](mon_a3_protocols_and_attempts.md)。
 
 prod 关闭 API 日志，但不会禁用独立的 `console`、watch 或异步错误收集。API 日志写入标准输出；`console.log()` 等走 Python 的 `iv8.console` logger，两者不是同一通道。
 需要显示 `console.log()` 的 INFO 级消息时，可在宿主程序中通过 Python 的 `logging.basicConfig(level=logging.INFO)` 等方式配置日志。
@@ -373,7 +373,18 @@ with liv8.Page(mode="debug") as page:
         print(error.stack)
 ```
 
-异步回调中的错误不一定直接从执行方法抛到 Python。需要收集时显式开启：
+从 1.0.7 开始，`mode="debug"` 会显示宿主调用或属性读取返回的 Promise 状态。下面的 `#2` 是原始访问序号，用来关联跨批次的结果。实际序号随脚本变化。
+
+```text
+GET window.scheduler -> <Scheduler>
+CALL scheduler.postTask(<Function>, <Object>) -> <Promise #2 pending>
+PROMISE #2 scheduler.postTask fulfilled -> 17
+ASYNC_ERROR timer !! TypeError: boom at timer.js:1:19
+```
+
+仍需显式调用 `advance()`、`run_jobs()` 等方法推进任务。调试日志在每批输出时检查状态，不记录精确的结算时间。`[unhandled]` 表示当时尚无处理器，后续添加处理器不会撤回已经打印的日志。跨批次仅保留弱引用，回收或容量限制导致的观测丢失会显示警告。详细范围见 [MON-A4 验证报告](mon_a4_async_monitoring.md)。
+
+如果需要在 Python 中读取异步异常，可以单独启用错误收集。这个缓冲区与调试日志分开管理。
 
 ```python
 import liv8

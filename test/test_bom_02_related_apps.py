@@ -4,6 +4,7 @@ from debug_log_capture import begin_debug_capture, end_debug_capture, read_debug
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -361,8 +362,15 @@ def test_debug_outputs_completed_call_and_prod_stays_quiet(capsys):
         assert capsys.readouterr().out == ""
         value.eval("navigator.getInstalledRelatedApps()")
         output = capsys.readouterr().out
-        assert output.count("CALL navigator.getInstalledRelatedApps() -> <Object>") == 1
+        calls = [line for line in output.splitlines() if line.startswith("CALL ")]
+        assert len(calls) == 1
+        match = re.fullmatch(r"CALL navigator\.getInstalledRelatedApps\(\) -> <Promise #(\d+) pending>", calls[0])
+        assert match is not None
         assert value.tick()
+        assert capsys.readouterr().out.splitlines() == [
+            f"PROMISE #{match.group(1)} navigator.getInstalledRelatedApps fulfilled -> <Array>"
+        ]
+        assert not value.tick()
         assert capsys.readouterr().out == ""
     with liv8.Page(mode="prod") as value:
         value.load(HTML, BASE)

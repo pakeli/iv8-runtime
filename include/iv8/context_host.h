@@ -110,7 +110,8 @@ public:
     pybind11::dict read_async_errors(bool clear);
     void record_async_error(v8::Isolate* isolate, v8::Local<v8::Context> context,
                             v8::TryCatch& caught, const std::string& kind) noexcept;
-    void observe_async_message(v8::Local<v8::Value> exception) noexcept;
+    void observe_async_message(v8::Local<v8::Message> message,
+                               v8::Local<v8::Value> exception) noexcept;
     void observe_promise_rejection(v8::PromiseRejectMessage message) noexcept;
 
     // --- M11-29 deterministic event-loop facade (timers + microtasks) ----------
@@ -221,6 +222,8 @@ private:
         std::string kind;
         v8::Global<v8::Promise> promise;
     };
+    void store_async_error(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                           v8::TryCatch& caught, const std::string& kind) noexcept;
     bool async_error_capture_ = false;
     std::vector<AsyncErrorRecord> async_errors_;
     std::uint64_t dropped_async_errors_ = 0;

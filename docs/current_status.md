@@ -1,5 +1,7 @@
 # Current Status
 
+**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
+
 **MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
 
 **Local rollback baseline `v1.0.4` on 2026-12-12** points to `626f3fa` on `codex/bom-10-crypto-storage`. The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
@@ -118,8 +120,8 @@ Boundary/report: `docs/window_monitoring.md` / `docs/window_monitoring_report.md
 Descriptor queries may evaluate a native data getter and also record get.
 Read-only writes or construction rejected before native callback entry do not
 invent events; replacement with a user JS accessor ends that native data path.
-Arbitrary nested data reads remain outside scope, and Promise calls record the
-returned Promise without settlement tracing. watch_apis remains call-only.
+That milestone covered synchronous Promise returns. MON-A4 adds separate
+settlement observations. watch_apis remains call-only.
 
 **Previous local acceptance (`2026-11-15`): PRES-03.** The user-approved
 Window presence batch exposes the 49 ordinary names from the fixed Chrome

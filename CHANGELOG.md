@@ -7,6 +7,17 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.0.7 — 2026-12-12 MON-A4 异步异常和 Promise 结果监控
+
+状态：macOS arm64 / CPython 3.11.18 构建及独立安装验证通过。其他平台及 ABI 的发布验证待完成。
+
+- 在调试模式记录宿主 API 返回的 Promise 初始状态，用原访问序号关联后续成功或拒绝结果。只观察已有执行批次，不注册 Promise 处理器，不主动推动任务队列。
+- 记录异步回调失败和批次结束时仍未处理的拒绝。保留现有 `capture_async_errors()` 开关及读取语义，独立限制诊断队列，页面重载和销毁时释放句柄。
+- 跨批次只保留弱引用。已回收的 Promise 无法补记，未观测任意用户 Promise 链或精确结算时刻。
+- MON-A4 专项 **32 passed**，聚焦 **1158 passed, 1 skipped**，移动审计 **83 passed**，全量离线 **3873 passed, 2 skipped**。两个跳过项仅适用于未链接 V8 的构建。详见[边界与验证报告](docs/mon_a4_async_monitoring.md)。
+- 基于 MON-A3 提交 `217d26e70d2de7a8c78b70c3517a9dac71bfa909` 和[源码清单](data/mon-a4-2026-12-12/source-manifest.json)。206 项构建输入中 15 项变更。安装在独立环境 `data/mon-a4-2026-12-12/venv`，已核对 14 个包内文件，保留[安装收据](data/mon-a4-2026-12-12/installation.json)及[验证清单](data/mon-a4-2026-12-12/verification-manifest.json)。
+- [`liv8-1.0.7-cp311-cp311-macosx_11_0_arm64.whl`](data/mon-a4-2026-12-12/dist/liv8-1.0.7-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `17252ee8f0fa07441c819b3003fdce01301a12d9046284e299cfb3622c47aef6`。
+
 ## 1.0.6 — 2026-12-12 MON-A3 符号协议、非法接收者和只读写入监控
 
 状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。其他平台及 ABI 的发布验证待完成。

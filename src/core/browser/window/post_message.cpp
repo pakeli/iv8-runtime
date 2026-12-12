@@ -269,7 +269,9 @@ void script_call_end(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 completion.value_type = access_host_type(info[1]);
             }
         }
-        if (auto* trace = access_trace_from_isolate(isolate)) trace->complete(sequence, std::move(completion));
+        if (auto* trace = access_trace_from_isolate(isolate)) {
+            trace->complete(sequence, std::move(completion), info[1]);
+        }
         if (!token->CreateDataProperty(context, 0, v8::BigInt::NewFromUnsigned(isolate, 0)).FromMaybe(false)) return;
     } catch (...) {
         // The original JS catch/finally retains the returned/thrown value.

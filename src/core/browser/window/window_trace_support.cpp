@@ -271,7 +271,7 @@ void complete_structure_trap(v8::Isolate* isolate,
                     completion.return_type = access_host_type(result);
                 }
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {
             // Best-effort diagnostics must not alter trap results.
         }

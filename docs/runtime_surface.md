@@ -1,5 +1,7 @@
 # iv8-runtime Runtime Surface Index
 
+**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
+
 **MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
 
 **Local rollback baseline `v1.0.4` on 2026-12-12** points to `626f3fa` on `codex/bom-10-crypto-storage`. The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
@@ -444,8 +446,13 @@ descriptor queries can also evaluate their getter and record get without
 changing descriptor kind/value/flags (`Object.getOwnPropertyDescriptors` suppresses bulk internal data-getter noise under a single `member="*"` descriptor event). Read-only writes and construction attempts
 that V8 rejects before native entry do not create invented native events.
 Replacing a mapped data property with a user JS accessor
-ends that native data path. Promise call completion summarizes the returned
-Promise and does not observe settlement. See `docs/window_monitoring.md`.
+ends that native data path. See `docs/window_monitoring.md`.
+
+[MON-A4](mon_a4_async_monitoring.md) records a host Promise's initial state
+and links the terminal result to its original call or getter. The debug drain
+also reports callback failures and rejections without a handler at that
+boundary. Pending observations are weak between drains. The opt-in
+`capture_async_errors()` buffer and explicit job pumps stay independent.
 
 [MON-A3](mon_a3_protocols_and_attempts.md) observes native iterator and async
 iterator reads, missing symbol probes, rejected independent callbacks and
@@ -461,7 +468,7 @@ symbol reads on uninstrumented plain prototypes and unknown Proxy chains,
 raw `'prop' in window` or `'prop' in Interface.prototype`
 (V8 15.0 `NamedPropertyQueryCallback` lacks receiver/operation context),
 direct writes on plain targets without native setter interception,
-asynchronous exception/Promise-settlement metadata (`MON-A4`), or missing probes on
+exact settlement timing, arbitrary handled user Promise chains, callback paths without error hooks or missing probes on
 non-HostObject prototypes in this slice. See `docs/host_access_trace.md`,
 `docs/mon_a1_existence_and_structural_queries.md`, and
 `docs/mon_a2_returned_structure_tracing.md`.

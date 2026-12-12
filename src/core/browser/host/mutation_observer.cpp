@@ -338,6 +338,10 @@ void mutation_observer_delivery(
         return callback->Call(context, self.As<v8::Value>(), 2, argv);
     });
     if (try_catch.HasCaught()) {
+        if (auto* trace = access_trace_from_isolate(isolate);
+            trace && trace->enabled() && try_catch.CanContinue()) {
+            trace->record_callback_error("mutation_observer", try_catch.Exception(), try_catch.Message());
+        }
         try_catch.Reset();
     }
 }

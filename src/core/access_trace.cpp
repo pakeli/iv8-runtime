@@ -42,6 +42,7 @@ const char* operation_name(AccessOperation operation) {
 }  // namespace
 
 void AccessTrace::enable_debug() {
+    reset_async();
     std::lock_guard<std::mutex> lock(mutex_);
     max_events_ = static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max());
     dropped_events_ = 0;
@@ -54,6 +55,7 @@ void AccessTrace::enable_debug() {
 }
 
 void AccessTrace::disable_debug() noexcept {
+    reset_async();
     enabled_.store(false, std::memory_order_release);
     try {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -292,10 +294,13 @@ std::uint64_t AccessTrace::promote_last_method_read(
     }
 }
 
-void AccessTrace::complete(std::uint64_t seq,
-                           AccessCompletion completion) noexcept {
+void AccessTrace::complete(std::uint64_t seq, AccessCompletion completion,
+                           v8::Local<v8::Value> result) noexcept {
     if (seq == 0 || completion.outcome.empty()) {
         return;
+    }
+    if (completion.outcome == "returned" && !result.IsEmpty() && result->IsPromise()) {
+        observe_return(seq, result.As<v8::Promise>());
     }
     try {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -337,8 +342,9 @@ void AccessTrace::complete(std::uint64_t seq,
 }
 
 AccessSnapshot AccessTrace::drain() {
-    std::lock_guard<std::mutex> lock(mutex_);
     AccessSnapshot snapshot;
+    if (enabled()) drain_async(snapshot);
+    std::lock_guard<std::mutex> lock(mutex_);
     snapshot.enabled = enabled_.load(std::memory_order_acquire);
     snapshot.generation = generation_;
     snapshot.max_events = max_events_;
@@ -396,7 +402,8 @@ const std::vector<std::string>& AccessTrace::not_covered() {
         "user-created plain JS objects",
         "raw `in` operator on `window` and shared interface prototypes (`in` on host instances and Reflect.has / Object.hasOwn / hasOwnProperty across window, prototypes, and instances are covered)",
         "direct read-only writes on plain objects without a native setter interceptor",
-        "locations/stacks for non-throwing events and exception metadata from asynchronous sources",
+        "exact settlement timestamps, arbitrary handled JS Promise chains and callback paths without error hooks",
+        "locations/stacks for non-throwing synchronous events",
     };
     return gaps;
 }

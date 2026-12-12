@@ -1,5 +1,7 @@
 # Host Access Trace
 
+> [MON-A4](mon_a4_async_monitoring.md) adds a separate async batch for observed host Promise results, callback failures and unhandled rejections on 2026-12-12. Earlier statements about synchronous-only monitoring describe historical releases.
+
 > [MON-A3](mon_a3_protocols_and_attempts.md) adds symbol keys, independent receiver rejections and read-only attempts as of 2026-12-12. Historical stage boundaries below describe earlier releases.
 
 > Interface update (`2026-11-28`): manual Page trace control/read/report APIs
@@ -799,7 +801,7 @@ inside the new channel. A traced native method call is recorded once in the new
 channel even if the old manual `watch_record` site also records the call in the
 old channel.
 
-## 7. Historical coverage limits before MON-A1 through MON-A3
+## 7. Historical coverage limits before Mainline A
 
 The earlier limits below describe the original trace implementation. The
 [current surface](runtime_surface.md) and [MON-A3 report](mon_a3_protocols_and_attempts.md)
