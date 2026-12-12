@@ -173,11 +173,13 @@ void deliver_task_value(const v8::FunctionCallbackInfo<v8::Value>& info) {
         return;
     }
     auto resolver = resolver_val.As<v8::Promise::Resolver>();
-    (void)access_user_operation(isolate, [&] {
-        return is_reject_val->BooleanValue(isolate)
-            ? resolver->Reject(context, payload)
-            : resolver->Resolve(context, payload);
-    });
+    if (is_reject_val->BooleanValue(isolate)) {
+        (void)access_user_operation(isolate, [&] {
+            return resolver->Reject(context, payload);
+        });
+    } else {
+        (void)resolve_host_promise_value(isolate, context, resolver, payload);
+    }
 }
 
 v8::Local<v8::Value> schedule_task_value(v8::Isolate* isolate,
@@ -735,7 +737,7 @@ v8::Local<v8::Value> DOMRectReadOnlyHost::call_method(v8::Isolate* isolate,
         (void)json->CreateDataProperty(context,
             v8_string(isolate, key).As<v8::Name>(), v8::Number::New(isolate, val));
     }
-    return json;
+    return trace_returned_structure(isolate, context, json, "DOMRectJSON");
 }
 
 void DOMRectHost::set_property(v8::Isolate* isolate,
@@ -798,7 +800,7 @@ v8::Local<v8::Value> MediaDeviceInfoHost::call_method(v8::Isolate* isolate,
         v8_string(isolate, "label").As<v8::Name>(), v8_string(isolate, label_));
     (void)json->CreateDataProperty(context,
         v8_string(isolate, "groupId").As<v8::Name>(), v8_string(isolate, group_id_));
-    return json;
+    return trace_returned_structure(isolate, context, json, "MediaDeviceInfoJSON");
 }
 
 v8::Local<v8::Value> InputDeviceInfoHost::call_method(v8::Isolate* isolate,
@@ -806,7 +808,8 @@ v8::Local<v8::Value> InputDeviceInfoHost::call_method(v8::Isolate* isolate,
     const v8::FunctionCallbackInfo<v8::Value>& arguments) {
     if (name == "getCapabilities") {
         watch_record(isolate, trace_label(), name);
-        return v8::Object::New(isolate);
+        return trace_returned_structure(
+            isolate, context, v8::Object::New(isolate), "MediaTrackCapabilities");
     }
     return MediaDeviceInfoHost::call_method(isolate, context, name, arguments);
 }
@@ -843,7 +846,8 @@ v8::Local<v8::Value> MediaDevicesHost::call_method(v8::Isolate* isolate,
             (void)result->CreateDataProperty(context,
                 v8_string(isolate, key).As<v8::Name>(), v8::True(isolate));
         }
-        return result;
+        return trace_returned_structure(
+            isolate, context, result, "MediaTrackSupportedConstraints");
     }
     if (name == "enumerateDevices") {
         auto list = v8::Array::New(isolate, 3);
@@ -856,7 +860,9 @@ v8::Local<v8::Value> MediaDevicesHost::call_method(v8::Isolate* isolate,
         (void)list->CreateDataProperty(context, 0, audio_in);
         (void)list->CreateDataProperty(context, 1, video_in);
         (void)list->CreateDataProperty(context, 2, audio_out);
-        return schedule_task_value(isolate, context, false, list);
+        return schedule_task_value(
+            isolate, context, false,
+            trace_returned_structure(isolate, context, list, "MediaDevices.devices"));
     }
     if (name == "getUserMedia") {
         const std::string prefix =
@@ -1402,8 +1408,12 @@ v8::Local<v8::Value> StorageBucketHost::call_method(v8::Isolate* isolate,
         (void)est->CreateDataProperty(context,
             v8_string(isolate, "usage").As<v8::Name>(), v8::Integer::New(isolate, 0));
         (void)est->CreateDataProperty(context,
-            v8_string(isolate, "usageDetails").As<v8::Name>(), v8::Object::New(isolate));
-        return schedule_task_value(isolate, context, false, est);
+            v8_string(isolate, "usageDetails").As<v8::Name>(),
+            trace_returned_structure(isolate, context, v8::Object::New(isolate),
+                                     "StorageUsageDetails"));
+        return schedule_task_value(
+            isolate, context, false,
+            trace_returned_structure(isolate, context, est, "StorageEstimate"));
     }
     if (name == "expires") {
         v8::Local<v8::Value> value = (state_ && state_->expires.has_value())

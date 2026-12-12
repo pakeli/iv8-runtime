@@ -275,9 +275,9 @@ v8::Local<v8::Array> DocumentHost::build_records_array(
         field("target",
                           wrap_node(isolate, context, record.target));
         field("addedNodes",
-                          nodes_array(isolate, context, record.added));
+                          nodes_array(isolate, context, record.added, false));
         field("removedNodes",
-                          nodes_array(isolate, context, record.removed));
+                          nodes_array(isolate, context, record.removed, false));
         field("previousSibling",
                           wrap_node(isolate, context,
                                        record.previous_sibling));
@@ -503,13 +503,14 @@ void mo_observe(const v8::FunctionCallbackInfo<v8::Value>& info) {
                  .ToLocal(&filter_value)) {
             return;
         }
-        if (!filter_value->IsArray()) {
+        const auto unwrapped_filter = unwrap_traced_returned_structure(filter_value);
+        if (!unwrapped_filter->IsArray()) {
             throw_mo_type_error(isolate,
                                 "observe: attributeFilter must be an array");
             return;
         }
-        v8::Local<v8::Array> filter_array = filter_value.As<v8::Array>();
-        const std::uint32_t length = filter_array->Length();
+        v8::Local<v8::Object> filter_array = filter_value.As<v8::Object>();
+        const std::uint32_t length = unwrapped_filter.As<v8::Array>()->Length();
         for (std::uint32_t i = 0; i < length; ++i) {
             v8::Local<v8::Value> item;
             if (!filter_array->Get(context, i).ToLocal(&item)) {

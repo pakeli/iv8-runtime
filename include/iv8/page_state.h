@@ -152,6 +152,7 @@ public:
         const v8::Global<v8::Object>** out_weak_wrapper = nullptr);
     void collect_garbage_for_testing();
     std::size_t ephemeral_host_object_count();
+    std::size_t traced_structure_count();
     // Virtual OPFS contents survive generations and remain private to this Page.
     browser::FileSystemStore* file_system_store();
     std::string file_system_origin() const;

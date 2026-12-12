@@ -27,6 +27,7 @@
 #include "legacy_quota.h"
 #include "plugin_interface.h"
 #include "../web/file_system.h"
+#include "../window/window_trace_support.h"
 
 namespace iv8 {
 
@@ -186,7 +187,8 @@ public:
                         v8_string(isolate, languages[i]));
                 });
             }
-            return array;
+            return trace_returned_structure(isolate, context, array,
+                                            "navigator.languages");
         }
         if (name == "onLine") {
             return v8::Boolean::New(isolate, environment_->on_line);

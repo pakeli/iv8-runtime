@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <string>
+#include <unordered_map>
 
 #include "iv8/access_origin.h"
 #include "iv8/access_summary.h"
@@ -18,6 +19,19 @@ v8::Local<v8::Private> api_object_meta_key(v8::Isolate* isolate) {
 }
 
 class ApiTraceStoreHost : public HostObject {
+    struct StructureIdentity {
+        ApiTraceStoreHost* store;
+        AccessTrace* trace;
+        v8::Global<v8::Object> handler;
+    };
+
+    static void release_structure(const v8::WeakCallbackInfo<StructureIdentity>& info) {
+        auto* identity = info.GetParameter();
+        identity->handler.Reset();
+        identity->trace->forget_identity(identity);
+        identity->store->structures_.erase(identity);
+    }
+
 public:
     std::string global_name() const override { return {}; }
     std::vector<std::string> property_names() const override { return {}; }
@@ -28,13 +42,72 @@ public:
         const std::string&, const v8::FunctionCallbackInfo<v8::Value>&) override {
         return v8::Undefined(isolate);
     }
+    void release_v8_handles() noexcept override {
+        structures_.clear();
+        handler_template_.Reset();
+    }
+    // Each temporary snapshot owns one handler. The weak handle keeps native
+    // identity stable across log drains without rooting the JS snapshot.
+    void* track_structure(v8::Isolate* isolate, AccessTrace* trace,
+                          v8::Local<v8::Object> handler) {
+        auto entry = std::make_unique<StructureIdentity>();
+        entry->store = this;
+        entry->trace = trace;
+        entry->handler.Reset(isolate, handler);
+        auto* identity = entry.get();
+        structures_.emplace(identity, std::move(entry));
+        identity->handler.SetWeak(identity, release_structure, v8::WeakCallbackType::kParameter);
+        return identity;
+    }
+    std::size_t structure_count() const { return structures_.size(); }
     const void* allocate() {
         tokens_.push_back(std::make_unique<char>(0));
         return tokens_.back().get();
     }
+    v8::Local<v8::ObjectTemplate> ensure_handler_template(v8::Isolate* isolate) {
+        if (handler_template_.IsEmpty()) {
+            auto tpl = v8::ObjectTemplate::New(isolate);
+            tpl->SetInternalFieldCount(3);
+            handler_template_.Reset(isolate, tpl);
+        }
+        return handler_template_.Get(isolate);
+    }
+    void arm_promise_then_suppression(const void* identity) noexcept {
+        suppress_promise_then_identity_ = identity;
+    }
+    bool consume_promise_then_suppression(const void* identity) noexcept {
+        if (identity != nullptr && suppress_promise_then_identity_ == identity) {
+            suppress_promise_then_identity_ = nullptr;
+            return true;
+        }
+        return false;
+    }
 private:
+    std::unordered_map<StructureIdentity*, std::unique_ptr<StructureIdentity>> structures_;
     std::vector<std::unique_ptr<char>> tokens_;
+    v8::Global<v8::ObjectTemplate> handler_template_;
+    const void* suppress_promise_then_identity_ = nullptr;
 };
+
+ApiTraceStoreHost* api_trace_store_from_context(v8::Isolate* isolate,
+                                                v8::Local<v8::Context> context) {
+    v8::Local<v8::Value> store_value;
+    if (!context->Global()
+             ->GetPrivate(context, v8::Private::ForApi(
+                                       isolate, v8::String::NewFromUtf8Literal(
+                                                    isolate, "iv8.trace.api-object-store")))
+             .ToLocal(&store_value) ||
+        !store_value->IsExternal()) {
+        return nullptr;
+    }
+    return static_cast<ApiTraceStoreHost*>(
+        store_value.As<v8::External>()->Value(v8::kExternalPointerTypeTagDefault));
+}
+
+v8::Local<v8::Private> returned_structure_proto_key(v8::Isolate* isolate) {
+    return v8::Private::ForApi(isolate,
+        v8::String::NewFromUtf8Literal(isolate, "iv8.trace.returned-structure-proto"));
+}
 
 v8::Local<v8::Private> api_trace_store_key(v8::Isolate* isolate) {
     return v8::Private::ForApi(isolate,
@@ -104,6 +177,246 @@ void window_data_setter(v8::Local<v8::Name> property,
     if (!info.Data().As<v8::Array>()->CreateDataProperty(context, 0, value).FromMaybe(false)) return;
 }
 
+bool read_returned_structure_meta(v8::Isolate* isolate,
+    v8::Local<v8::Value> holder_val, const void** out_identity,
+    std::string* out_label) {
+    if (holder_val.IsEmpty() || !holder_val->IsObject() || holder_val->IsProxy()) {
+        return false;
+    }
+    auto holder = holder_val.As<v8::Object>();
+    if (holder->InternalFieldCount() != 3 ||
+        holder->GetAlignedPointerFromInternalField(
+            0, v8::kEmbedderDataTypeTagDefault) !=
+            returned_structure_handler_token()) {
+        return false;
+    }
+    const void* identity = holder->GetAlignedPointerFromInternalField(
+        1, v8::kEmbedderDataTypeTagDefault);
+    v8::Local<v8::Value> label_val = holder->GetInternalField(2).As<v8::Value>();
+    if (identity == nullptr || label_val.IsEmpty() || !label_val->IsString()) {
+        return false;
+    }
+    v8::String::Utf8Value utf8(isolate, label_val);
+    if (*utf8 == nullptr) return false;
+    *out_identity = identity;
+    out_label->assign(*utf8, static_cast<std::size_t>(utf8.length()));
+    return true;
+}
+
+void complete_structure_trap(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, AccessTrace* trace, std::uint64_t seq,
+    AccessOperation operation, AccessCompletion& completion,
+    v8::TryCatch& try_catch, v8::Local<v8::Value> result,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+    const bool caught = try_catch.HasCaught();
+    if (seq != 0 && trace != nullptr) {
+        try {
+            if (caught) {
+                completion.outcome = "threw";
+                access_capture_exception(isolate, context, try_catch, completion);
+            } else {
+                completion.outcome = "returned";
+                if (operation == AccessOperation::kGet) {
+                    completion.value_summary = access_value_summary(isolate, result);
+                    completion.value_type = access_host_type(result);
+                } else if (operation != AccessOperation::kSet) {
+                    completion.return_summary = access_value_summary(isolate, result);
+                    completion.return_type = access_host_type(result);
+                }
+            }
+            trace->complete(seq, std::move(completion));
+        } catch (...) {
+            // Best-effort diagnostics must not alter trap results.
+        }
+    }
+    if (caught) {
+        try_catch.ReThrow();
+        return;
+    }
+    if (!result.IsEmpty()) {
+        info.GetReturnValue().Set(result);
+    }
+}
+
+void returned_structure_get_trap(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto fn = info.Data().As<v8::Function>();
+    v8::Local<v8::Value> argv[3] = {info[0], info[1], info[2]};
+    std::uint64_t seq = 0;
+    auto* trace = access_trace_from_isolate(isolate);
+    const void* identity = nullptr;
+    std::string label;
+    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
+        info[1]->IsName() &&
+        read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
+        const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
+        bool suppressed = false;
+        if (member == "then") {
+            if (auto* store = api_trace_store_from_context(isolate, context)) {
+                suppressed = store->consume_promise_then_suppression(identity);
+            }
+        }
+        if (!suppressed) {
+            seq = trace->record(identity, "host_object", label.c_str(),
+                                member.c_str(), AccessOperation::kGet);
+        }
+    }
+    AccessCompletion completion;
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    (void)fn->Call(context, v8::Undefined(isolate), 3, argv).ToLocal(&result);
+    complete_structure_trap(isolate, context, trace, seq, AccessOperation::kGet,
+                            completion, try_catch, result, info);
+}
+
+void returned_structure_set_trap(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto fn = info.Data().As<v8::Function>();
+    v8::Local<v8::Value> argv[4] = {info[0], info[1], info[2], info[3]};
+    std::uint64_t seq = 0;
+    auto* trace = access_trace_from_isolate(isolate);
+    const void* identity = nullptr;
+    std::string label;
+    AccessCompletion completion;
+    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
+        info[1]->IsName() &&
+        read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
+        const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
+        seq = trace->record(identity, "host_object", label.c_str(),
+                            member.c_str(), AccessOperation::kSet);
+        if (seq != 0) {
+            try {
+                completion.value_summary = access_value_summary(isolate, info[2]);
+                completion.value_type = access_host_type(info[2]);
+            } catch (...) {}
+        }
+    }
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    (void)fn->Call(context, v8::Undefined(isolate), 4, argv).ToLocal(&result);
+    complete_structure_trap(isolate, context, trace, seq, AccessOperation::kSet,
+                            completion, try_catch, result, info);
+}
+
+void returned_structure_has_trap(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto fn = info.Data().As<v8::Function>();
+    v8::Local<v8::Value> argv[2] = {info[0], info[1]};
+    std::uint64_t seq = 0;
+    auto* trace = access_trace_from_isolate(isolate);
+    const void* identity = nullptr;
+    std::string label;
+    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
+        info[1]->IsName() &&
+        read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
+        const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
+        seq = trace->record(identity, "host_object", label.c_str(),
+                            member.c_str(), AccessOperation::kHas);
+    }
+    AccessCompletion completion;
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    (void)fn->Call(context, v8::Undefined(isolate), 2, argv).ToLocal(&result);
+    complete_structure_trap(isolate, context, trace, seq, AccessOperation::kHas,
+                            completion, try_catch, result, info);
+}
+
+void returned_structure_delete_trap(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto fn = info.Data().As<v8::Function>();
+    v8::Local<v8::Value> argv[2] = {info[0], info[1]};
+    std::uint64_t seq = 0;
+    auto* trace = access_trace_from_isolate(isolate);
+    const void* identity = nullptr;
+    std::string label;
+    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
+        info[1]->IsName() &&
+        read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
+        const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
+        seq = trace->record(identity, "host_object", label.c_str(),
+                            member.c_str(), AccessOperation::kDelete);
+    }
+    AccessCompletion completion;
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    (void)fn->Call(context, v8::Undefined(isolate), 2, argv).ToLocal(&result);
+    complete_structure_trap(isolate, context, trace, seq, AccessOperation::kDelete,
+                            completion, try_catch, result, info);
+}
+
+void returned_structure_own_keys_trap(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto fn = info.Data().As<v8::Function>();
+    v8::Local<v8::Value> argv[1] = {info[0]};
+    std::uint64_t seq = 0;
+    auto* trace = access_trace_from_isolate(isolate);
+    const void* identity = nullptr;
+    std::string label;
+    if (trace != nullptr && trace->enabled() &&
+        read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
+        seq = trace->record(identity, "host_object", label.c_str(),
+                            "", AccessOperation::kOwnKeys);
+    }
+    AccessCompletion completion;
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    (void)fn->Call(context, v8::Undefined(isolate), 1, argv).ToLocal(&result);
+    complete_structure_trap(isolate, context, trace, seq,
+                            AccessOperation::kOwnKeys, completion, try_catch,
+                            result, info);
+}
+
+bool install_returned_structure_handler_proto(v8::Isolate* isolate,
+                                              v8::Local<v8::Context> context) {
+    v8::Local<v8::Value> reflect_val;
+    if (!context->Global()
+             ->Get(context, v8::String::NewFromUtf8Literal(isolate, "Reflect"))
+             .ToLocal(&reflect_val) ||
+        !reflect_val->IsObject()) {
+        return false;
+    }
+    auto reflect = reflect_val.As<v8::Object>();
+    auto proto = v8::Object::New(isolate);
+    if (!proto->SetPrototype(context, v8::Null(isolate)).FromMaybe(false)) {
+        return false;
+    }
+    const struct {
+        const char* trap_name;
+        const char* reflect_name;
+        v8::FunctionCallback callback;
+    } kTraps[] = {
+        {"get", "get", &returned_structure_get_trap},
+        {"set", "set", &returned_structure_set_trap},
+        {"has", "has", &returned_structure_has_trap},
+        {"deleteProperty", "deleteProperty", &returned_structure_delete_trap},
+        {"ownKeys", "ownKeys", &returned_structure_own_keys_trap},
+    };
+    for (const auto& entry : kTraps) {
+        v8::Local<v8::String> reflect_key, trap_key;
+        v8::Local<v8::Value> orig;
+        v8::Local<v8::Function> trap_fn;
+        if (!v8::String::NewFromUtf8(isolate, entry.reflect_name).ToLocal(&reflect_key) ||
+            !v8::String::NewFromUtf8(isolate, entry.trap_name).ToLocal(&trap_key) ||
+            !reflect->Get(context, reflect_key).ToLocal(&orig) ||
+            !orig->IsFunction() ||
+            !v8::Function::New(context, entry.callback, orig, 0,
+                               v8::ConstructorBehavior::kThrow)
+                 .ToLocal(&trap_fn) ||
+            !proto->CreateDataProperty(context, trap_key, trap_fn)
+                 .FromMaybe(false)) {
+            return false;
+        }
+    }
+    return context->Global()
+        ->SetPrivate(context, returned_structure_proto_key(isolate), proto)
+        .FromMaybe(false);
+}
+
 }  // namespace
 
 bool install_native_api_trace_store(v8::Isolate* isolate,
@@ -111,6 +424,7 @@ bool install_native_api_trace_store(v8::Isolate* isolate,
     auto store = std::make_unique<ApiTraceStoreHost>();
     if (!context->Global()->SetPrivate(context, api_trace_store_key(isolate),
             v8::External::New(isolate, store.get(), v8::kExternalPointerTypeTagDefault)).FromMaybe(false)) return false;
+    if (!install_returned_structure_handler_proto(isolate, context)) return false;
     owners.push_back(std::move(store));
     return true;
 }
@@ -160,10 +474,104 @@ bool register_native_api_object(v8::Isolate* isolate, v8::Local<v8::Context> con
     return object->SetPrivate(context, meta_key, meta).FromMaybe(false);
 }
 
+std::size_t traced_structure_count(v8::Isolate* isolate, v8::Local<v8::Context> context) {
+    auto* store = api_trace_store_from_context(isolate, context);
+    return store ? store->structure_count() : 0;
+}
+
+v8::Local<v8::Object> trace_returned_structure(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, v8::Local<v8::Object> target,
+    std::string_view label) {
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace == nullptr || !trace->enabled() || target.IsEmpty() ||
+        label.empty() ||
+        label.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        is_traced_returned_structure_proxy(target)) {
+        return target;
+    }
+    v8::TryCatch diagnostic(isolate);
+    auto runtime_origin = access_runtime_scope(isolate);
+    try {
+        v8::Local<v8::Value> store_value, proto_value;
+        if (!context->Global()->GetPrivate(context, api_trace_store_key(isolate)).ToLocal(&store_value) ||
+            !store_value->IsExternal() ||
+            !context->Global()->GetPrivate(context, returned_structure_proto_key(isolate)).ToLocal(&proto_value) ||
+            !proto_value->IsObject()) {
+            return target;
+        }
+        auto* store = static_cast<ApiTraceStoreHost*>(
+            store_value.As<v8::External>()->Value(v8::kExternalPointerTypeTagDefault));
+        if (store == nullptr) return target;
+        v8::Local<v8::String> label_text;
+        if (!v8::String::NewFromUtf8(isolate, label.data(), v8::NewStringType::kNormal,
+                                     static_cast<int>(label.size()))
+                 .ToLocal(&label_text)) {
+            return target;
+        }
+        v8::Local<v8::Object> handler;
+        if (!store->ensure_handler_template(isolate)->NewInstance(context).ToLocal(&handler) ||
+            !handler->SetPrototype(context, proto_value).FromMaybe(false)) {
+            return target;
+        }
+        handler->SetAlignedPointerInInternalField(
+            0, returned_structure_handler_token(), v8::kEmbedderDataTypeTagDefault);
+        handler->SetAlignedPointerInInternalField(
+            1, store->track_structure(isolate, trace, handler), v8::kEmbedderDataTypeTagDefault);
+        handler->SetInternalField(2, label_text);
+        v8::Local<v8::Proxy> proxy;
+        if (v8::Proxy::New(context, target, handler).ToLocal(&proxy)) {
+            return proxy;
+        }
+    } catch (...) {
+        // Fallback to raw target if diagnostic allocation fails.
+    }
+    if (diagnostic.HasCaught()) {
+        if (!diagnostic.CanContinue()) diagnostic.ReThrow();
+        else diagnostic.Reset();
+    }
+    return target;
+}
+
+v8::Maybe<bool> resolve_host_promise_value(v8::Isolate* isolate,
+    v8::Local<v8::Context> context,
+    v8::Local<v8::Promise::Resolver> resolver, v8::Local<v8::Value> value) {
+    ApiTraceStoreHost* store = nullptr;
+    const void* identity = nullptr;
+    if (is_traced_returned_structure_proxy(value)) {
+        std::string ignored_label;
+        if (read_returned_structure_meta(isolate,
+                value.As<v8::Proxy>()->GetHandler(), &identity, &ignored_label)) {
+            store = api_trace_store_from_context(isolate, context);
+        }
+    }
+    if (store != nullptr && identity != nullptr) {
+        store->arm_promise_then_suppression(identity);
+    }
+    auto result = access_user_operation(isolate, [&] {
+        return resolver->Resolve(context, value);
+    });
+    if (store != nullptr) {
+        store->arm_promise_then_suppression(nullptr);
+    }
+    return result;
+}
+
 NativeApiTarget resolve_native_api_target(v8::Isolate* isolate,
     v8::Local<v8::Context> context, v8::Local<v8::Value> target) {
     if (isolate == nullptr || context.IsEmpty() || target.IsEmpty() ||
-        !target->IsObject() || target->IsProxy()) {
+        !target->IsObject()) {
+        return {};
+    }
+    if (is_traced_returned_structure_proxy(target)) {
+        const void* identity = nullptr;
+        std::string label;
+        if (read_returned_structure_meta(isolate,
+                target.As<v8::Proxy>()->GetHandler(), &identity, &label)) {
+            return {identity, "host_object", std::move(label)};
+        }
+        return {};
+    }
+    if (target->IsProxy()) {
         return {};
     }
     v8::TryCatch diagnostic(isolate);

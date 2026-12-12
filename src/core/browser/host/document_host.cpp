@@ -15,6 +15,7 @@
 #include "../dom/html_serializer.h"
 #include "../dom/selector_match.h"
 #include "../internal/trace_hooks.h"
+#include "../window/window_trace_support.h"
 
 namespace iv8::browser {
 
@@ -686,17 +687,19 @@ v8::Local<v8::Value> DocumentHost::wrap_node(v8::Isolate* isolate, v8::Local<v8:
         return wrapper.Get(isolate);
     }
 
-v8::Local<v8::Array> DocumentHost::nodes_array(v8::Isolate* isolate, v8::Local<v8::Context> context, const std::vector<DomNode*>& nodes) {
+v8::Local<v8::Object> DocumentHost::nodes_array(v8::Isolate* isolate, v8::Local<v8::Context> context, const std::vector<DomNode*>& nodes, bool trace_result) {
         v8::Local<v8::Array> array =
             v8::Array::New(isolate, static_cast<int>(nodes.size()));
         for (std::size_t k = 0; k < nodes.size(); ++k) {
             (void)array->Set(context, static_cast<std::uint32_t>(k),
                              wrap_node(isolate, context, nodes[k]));
         }
-        return array;
+        return trace_result
+            ? trace_returned_structure(isolate, context, array, "NodeList")
+            : array.As<v8::Object>();
     }
 
-v8::Local<v8::Array> DocumentHost::elements_array(v8::Isolate* isolate, v8::Local<v8::Context> context, const std::vector<DomNode*>& nodes) {
+v8::Local<v8::Object> DocumentHost::elements_array(v8::Isolate* isolate, v8::Local<v8::Context> context, const std::vector<DomNode*>& nodes) {
         return nodes_array(isolate, context, nodes);
     }
 

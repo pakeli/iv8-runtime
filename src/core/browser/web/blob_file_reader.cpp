@@ -161,15 +161,16 @@ bool blob_initialize(v8::Isolate* isolate, v8::Local<v8::Context> context,
                      v8::Local<v8::Object> self, const char* label) {
     std::vector<std::uint8_t> bytes;
     if (!parts->IsUndefined() && !parts->IsNull()) {
-        if (!parts->IsArray()) {
+        const auto unwrapped_parts = unwrap_traced_returned_structure(parts);
+        if (!unwrapped_parts->IsArray()) {
             throw_blob_type_error(isolate, "Blob: parts must be an Array");
             return false;
         }
-        const v8::Local<v8::Array> array = parts.As<v8::Array>();
-        const std::uint32_t length = array->Length();
+        const v8::Local<v8::Object> parts_obj = parts.As<v8::Object>();
+        const std::uint32_t length = unwrapped_parts.As<v8::Array>()->Length();
         for (std::uint32_t i = 0; i < length; i++) {
             v8::Local<v8::Value> part;
-            if (!access_user_operation(isolate, [&] { return array->Get(context, i); }).ToLocal(&part)) {
+            if (!access_user_operation(isolate, [&] { return parts_obj->Get(context, i); }).ToLocal(&part)) {
                 return false;
             }
             if (!blob_append_part(isolate, context, part, &bytes)) {

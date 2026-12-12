@@ -375,7 +375,8 @@ void deliver_lock_manager_query(const v8::FunctionCallbackInfo<v8::Value>& info)
     }
     auto* mgr = static_cast<LockManagerHost*>(
         mgr_ext.As<v8::External>()->Value(v8::kExternalPointerTypeTagDefault));
-    auto make_list = [&](const std::vector<LockManagerHost::LockEntry>& entries) {
+    auto make_list = [&](const std::vector<LockManagerHost::LockEntry>& entries,
+                         const char* list_label) {
         auto arr = v8::Array::New(isolate, static_cast<int>(entries.size()));
         for (std::uint32_t i = 0; i < entries.size(); ++i) {
             auto item = v8::Object::New(isolate);
@@ -388,18 +389,23 @@ void deliver_lock_manager_query(const v8::FunctionCallbackInfo<v8::Value>& info)
             (void)item->CreateDataProperty(context,
                 v8_string(isolate, "name").As<v8::String>(),
                 v8_string(isolate, entries[i].name));
-            (void)arr->CreateDataProperty(context, i, item);
+            (void)arr->CreateDataProperty(
+                context, i,
+                trace_returned_structure(isolate, context, item, "LockInfo"));
         }
-        return arr;
+        return trace_returned_structure(isolate, context, arr, list_label);
     };
     auto snapshot = v8::Object::New(isolate);
     (void)snapshot->CreateDataProperty(context,
-        v8_string(isolate, "held").As<v8::String>(), make_list(mgr->held_locks()));
+        v8_string(isolate, "held").As<v8::String>(),
+        make_list(mgr->held_locks(), "LockManagerSnapshot.held"));
     (void)snapshot->CreateDataProperty(context,
-        v8_string(isolate, "pending").As<v8::String>(), make_list(mgr->pending_locks()));
-    (void)access_user_operation(isolate, [&] {
-        return resolver_val.As<v8::Promise::Resolver>()->Resolve(context, snapshot);
-    });
+        v8_string(isolate, "pending").As<v8::String>(),
+        make_list(mgr->pending_locks(), "LockManagerSnapshot.pending"));
+    auto traced_snapshot = trace_returned_structure(
+        isolate, context, snapshot, "LockManagerSnapshot");
+    (void)resolve_host_promise_value(
+        isolate, context, resolver_val.As<v8::Promise::Resolver>(), traced_snapshot);
 }
 
 void deliver_lock_manager_pump(const v8::FunctionCallbackInfo<v8::Value>& info) {
@@ -592,9 +598,8 @@ void forward_microtask_resolve(const v8::FunctionCallbackInfo<v8::Value>& info) 
         !data->Get(context, 1).ToLocal(&payload)) {
         return;
     }
-    (void)access_user_operation(isolate, [&] {
-        return resolver_val.As<v8::Promise::Resolver>()->Resolve(context, payload);
-    });
+    (void)resolve_host_promise_value(
+        isolate, context, resolver_val.As<v8::Promise::Resolver>(), payload);
 }
 
 }  // namespace
@@ -2156,6 +2161,8 @@ v8::Local<v8::Value> MediaCapabilitiesHost::call_method(
     (void)info->CreateDataProperty(context,
         v8_string(isolate, "supported").As<v8::String>(),
         v8::Boolean::New(isolate, supported));
+    auto traced_info = trace_returned_structure(
+        isolate, context, info, "MediaCapabilitiesInfo");
     if (is_decode && has_video && supported) {
         v8::Local<v8::Promise::Resolver> outer;
         v8::Local<v8::Promise::Resolver> hop;
@@ -2166,7 +2173,7 @@ v8::Local<v8::Value> MediaCapabilitiesHost::call_method(
         }
         auto data = v8::Array::New(isolate, 2);
         (void)data->CreateDataProperty(context, 0, outer);
-        (void)data->CreateDataProperty(context, 1, info);
+        (void)data->CreateDataProperty(context, 1, traced_info);
         v8::Local<v8::Function> next_fn;
         if (v8::Function::New(context, &forward_microtask_resolve, data, 0,
                 v8::ConstructorBehavior::kThrow).ToLocal(&next_fn)) {
@@ -2174,7 +2181,7 @@ v8::Local<v8::Value> MediaCapabilitiesHost::call_method(
         }
         return outer->GetPromise();
     }
-    return resolved_promise(isolate, context, info);
+    return resolved_promise(isolate, context, traced_info);
 }
 
 // --- Interface installation ---

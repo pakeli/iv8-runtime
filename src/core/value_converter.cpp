@@ -1,11 +1,12 @@
 #include "iv8/value_converter.h"
 #include "iv8/access_origin.h"
+#include "iv8/access_summary.h"
 
+#include <bit>
 #include <cmath>
 #include <cstdint>
-#include <optional>
-#include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -16,54 +17,69 @@ namespace iv8 {
 
 namespace {
 
-constexpr double kInt64UpperExclusive = 9223372036854775808.0;  // 2^63
-constexpr double kInt64Lower = -9223372036854775808.0;          // -2^63
-
 py::object convert_number(double value) {
     const bool integral = std::isfinite(value) && std::trunc(value) == value;
-    const bool negative_zero = (value == 0.0) && std::signbit(value);
-    if (integral && !negative_zero && value >= kInt64Lower &&
-        value < kInt64UpperExclusive) {
-        return py::int_(static_cast<std::int64_t>(value));
-    }
-    return py::float_(value);
+    if (!integral || (value == 0.0 && std::signbit(value))) return py::float_(value);
+    PyObject* number = PyLong_FromDouble(value);
+    if (number == nullptr) throw py::error_already_set();
+    return py::reinterpret_steal<py::object>(number);
 }
 
-bool extract_bigint_decimal(v8::Isolate* isolate, v8::Local<v8::Context> context,
-                            v8::Local<v8::Value> value, std::string& out) {
-    v8::Local<v8::String> as_string;
-    if (value->ToString(context).ToLocal(&as_string)) {
-        v8::String::Utf8Value utf8(isolate, as_string);
-        if (*utf8 != nullptr) {
-            out.assign(*utf8, static_cast<std::size_t>(utf8.length()));
-            return true;
+// Extract only native data while the GIL is released. V8 returns the least
+// significant word first, independent of the platform's byte order.
+struct BigIntWords {
+    int negative = 0;
+    std::vector<std::uint64_t> words;
+};
+
+BigIntWords extract_bigint(v8::Local<v8::BigInt> value) {
+    BigIntWords result;
+    int count = value->WordCount();
+    if (count > 0) {
+        result.words.resize(count);
+        value->ToWordsArray(&result.negative, &count, result.words.data());
+    }
+    return result;
+}
+
+py::object bigint_to_py(const BigIntWords& value) {
+    if (value.words.empty()) return py::int_(0);
+    py::object magnitude;
+    if (value.words.size() == 1) {
+        magnitude = py::int_(value.words.front());
+    } else {
+        // int.from_bytes is available across all supported CPython versions
+        // and does not consult the process-wide decimal string digit limit.
+        std::string bytes;
+        bytes.reserve(value.words.size() * sizeof(std::uint64_t));
+        for (auto word : value.words) {
+            for (int shift = 0; shift < 64; shift += 8) {
+                bytes.push_back(static_cast<char>((word >> shift) & 0xff));
+            }
         }
+        magnitude = py::int_(0).attr("from_bytes")(py::bytes(bytes), "little");
     }
-    return false;
+    if (value.negative) return -magnitude;
+    return magnitude;
 }
 
-py::object bigint_decimal_to_py(const std::string& decimal) {
-    PyObject* number = PyLong_FromString(decimal.c_str(), nullptr, 10);
-    if (number != nullptr) {
-        return py::reinterpret_steal<py::object>(number);
-    }
-    PyErr_Clear();
-    throw std::runtime_error("failed to convert BigInt value");
+using StringUnits = std::vector<std::uint16_t>;
+
+StringUnits extract_string(v8::Isolate* isolate, v8::Local<v8::String> value) {
+    StringUnits units(value->Length());
+    if (!units.empty()) value->Write(isolate, 0, value->Length(), units.data());
+    return units;
 }
 
-py::object convert_bigint(v8::Isolate* isolate, v8::Local<v8::Context> context,
-                          v8::Local<v8::Value> value) {
-    std::string decimal;
-    {
-        py::gil_scoped_release release_gil;
-        if (!extract_bigint_decimal(isolate, context, value, decimal)) {
-            decimal.clear();
-        }
-    }
-    if (decimal.empty()) {
-        throw std::runtime_error("failed to convert BigInt value");
-    }
-    return bigint_decimal_to_py(decimal);
+py::object string_to_py(const StringUnits& units) {
+    if (units.empty()) return py::str("");
+    // Specify native byte order explicitly to retain a leading U+FEFF.
+    // Combine valid pairs, preserving every unpaired surrogate as a code point.
+    int byte_order = std::endian::native == std::endian::little ? -1 : 1;
+    auto* text = PyUnicode_DecodeUTF16(reinterpret_cast<const char*>(units.data()),
+        static_cast<Py_ssize_t>(units.size() * sizeof(std::uint16_t)), "surrogatepass", &byte_order);
+    if (text == nullptr) throw py::error_already_set();
+    return py::reinterpret_steal<py::object>(text);
 }
 
 // A "plain" data object convertible to dict: an Object that is not any of the
@@ -87,41 +103,29 @@ bool is_plain_object(v8::Local<v8::Value> value) {
 
 struct UndefinedValue {};
 struct NullValue {};
-struct BigIntDecimal {
-    std::string digits;
-};
 
 struct ConvertedNode {
     using ArrayItems = std::vector<ConvertedNode>;
-    using ObjectEntries = std::vector<std::pair<std::string, ConvertedNode>>;
+    using ObjectEntries = std::vector<std::pair<StringUnits, ConvertedNode>>;
     using Storage = std::variant<
         UndefinedValue,
         NullValue,
         bool,
         double,
-        BigIntDecimal,
-        std::string,
+        BigIntWords,
+        StringUnits,
         ArrayItems,
         ObjectEntries>;
 
     Storage value;
 };
 
-enum class ExtractFailureKind {
-    kNone,
-    kConversionError,
-    kRuntimeError,
-};
-
-struct ExtractError {
-    ExtractFailureKind kind = ExtractFailureKind::kNone;
-    std::string message;
-};
-
 bool extract_deep_nogil(v8::Isolate* isolate, v8::Local<v8::Context> context,
                         v8::Local<v8::Value> value, int depth,
                         std::vector<v8::Local<v8::Object>>& ancestors,
-                        ConvertedNode& out, ExtractError& err) {
+                        ConvertedNode& out, std::string& err) {
+    const auto receiver = value;
+    value = unwrap_traced_returned_structure(value);
     if (value->IsUndefined()) {
         out.value = UndefinedValue{};
         return true;
@@ -135,13 +139,7 @@ bool extract_deep_nogil(v8::Isolate* isolate, v8::Local<v8::Context> context,
         return true;
     }
     if (value->IsBigInt()) {
-        std::string decimal;
-        if (!extract_bigint_decimal(isolate, context, value, decimal)) {
-            err = {ExtractFailureKind::kRuntimeError,
-                   "failed to convert BigInt value"};
-            return false;
-        }
-        out.value = BigIntDecimal{std::move(decimal)};
+        out.value = extract_bigint(value.As<v8::BigInt>());
         return true;
     }
     if (value->IsNumber()) {
@@ -149,38 +147,29 @@ bool extract_deep_nogil(v8::Isolate* isolate, v8::Local<v8::Context> context,
         return true;
     }
     if (value->IsString()) {
-        v8::String::Utf8Value utf8(isolate, value);
-        if (*utf8 == nullptr) {
-            err = {ExtractFailureKind::kRuntimeError,
-                   "failed to convert JavaScript string"};
-            return false;
-        }
-        out.value = std::string(*utf8, static_cast<std::size_t>(utf8.length()));
+        out.value = extract_string(isolate, value.As<v8::String>());
         return true;
     }
 
     const bool is_array = value->IsArray();
     const bool is_object = !is_array && is_plain_object(value);
     if (!is_array && !is_object) {
-        err = {ExtractFailureKind::kConversionError,
-               "unsupported JavaScript type for to_py=True: " +
-                   describe_js_type(value)};
+        err = "unsupported JavaScript type for to_py=True: " +
+              describe_js_type(value);
         return false;
     }
 
     if (depth > kMaxConversionDepth) {
-        err = {ExtractFailureKind::kConversionError,
-               "maximum conversion depth (" +
-                   std::to_string(kMaxConversionDepth) +
-                   ") exceeded during to_py conversion"};
+        err = "maximum conversion depth (" +
+              std::to_string(kMaxConversionDepth) +
+              ") exceeded during to_py conversion";
         return false;
     }
 
     v8::Local<v8::Object> object = value.As<v8::Object>();
     for (const v8::Local<v8::Object>& ancestor : ancestors) {
         if (object->SameValue(ancestor)) {
-            err = {ExtractFailureKind::kConversionError,
-                   "circular reference detected during to_py conversion"};
+            err = "circular reference detected during to_py conversion";
             return false;
         }
     }
@@ -194,10 +183,10 @@ bool extract_deep_nogil(v8::Isolate* isolate, v8::Local<v8::Context> context,
         for (uint32_t index = 0; index < length; ++index) {
             v8::TryCatch try_catch(isolate);
             v8::Local<v8::Value> element;
-            if (!array->Get(context, index).ToLocal(&element)) {
+            if (!array->Get(context, v8::Integer::NewFromUnsigned(isolate, index),
+                            receiver.As<v8::Object>()).ToLocal(&element)) {
                 ancestors.pop_back();
-                err = {ExtractFailureKind::kConversionError,
-                       "property access raised during to_py conversion"};
+                err = "property access raised during to_py conversion";
                 return false;
             }
             ConvertedNode child;
@@ -213,10 +202,11 @@ bool extract_deep_nogil(v8::Isolate* isolate, v8::Local<v8::Context> context,
         v8::Local<v8::Array> keys;
         {
             v8::TryCatch try_catch(isolate);
-            if (!object->GetOwnPropertyNames(context).ToLocal(&keys)) {
+            if (!object->GetOwnPropertyNames(context,
+                    static_cast<v8::PropertyFilter>(v8::ONLY_ENUMERABLE | v8::SKIP_SYMBOLS),
+                    v8::KeyConversionMode::kConvertToString).ToLocal(&keys)) {
                 ancestors.pop_back();
-                err = {ExtractFailureKind::kConversionError,
-                       "failed to enumerate object properties"};
+                err = "failed to enumerate object properties";
                 return false;
             }
         }
@@ -225,25 +215,19 @@ bool extract_deep_nogil(v8::Isolate* isolate, v8::Local<v8::Context> context,
         entries.reserve(count);
         for (uint32_t index = 0; index < count; ++index) {
             v8::Local<v8::Value> key;
-            if (!keys->Get(context, index).ToLocal(&key)) {
+            if (!keys->Get(context, index).ToLocal(&key) || !key->IsString()) {
                 ancestors.pop_back();
-                err = {ExtractFailureKind::kConversionError,
-                       "failed to read object property name"};
+                err = "failed to read object property name";
                 return false;
             }
             v8::TryCatch try_catch(isolate);
             v8::Local<v8::Value> property;
-            if (!object->Get(context, key).ToLocal(&property)) {
+            if (!object->Get(context, key, receiver.As<v8::Object>()).ToLocal(&property)) {
                 ancestors.pop_back();
-                err = {ExtractFailureKind::kConversionError,
-                       "property access raised during to_py conversion"};
+                err = "property access raised during to_py conversion";
                 return false;
             }
-            v8::String::Utf8Value key_utf8(isolate, key);
-            std::string key_string =
-                (*key_utf8 != nullptr)
-                    ? std::string(*key_utf8, static_cast<size_t>(key_utf8.length()))
-                    : std::string();
+            auto key_string = extract_string(isolate, key.As<v8::String>());
             ConvertedNode child;
             if (!extract_deep_nogil(isolate, context, property, depth + 1,
                                     ancestors, child, err)) {
@@ -272,10 +256,10 @@ py::object materialize_py_node(const ConvertedNode& node,
                 return py::bool_(item);
             } else if constexpr (std::is_same_v<T, double>) {
                 return convert_number(item);
-            } else if constexpr (std::is_same_v<T, BigIntDecimal>) {
-                return bigint_decimal_to_py(item.digits);
-            } else if constexpr (std::is_same_v<T, std::string>) {
-                return py::str(item.data(), item.size());
+            } else if constexpr (std::is_same_v<T, BigIntWords>) {
+                return bigint_to_py(item);
+            } else if constexpr (std::is_same_v<T, StringUnits>) {
+                return string_to_py(item);
             } else if constexpr (std::is_same_v<T, ConvertedNode::ArrayItems>) {
                 py::list list(item.size());
                 for (std::size_t i = 0; i < item.size(); ++i) {
@@ -284,9 +268,8 @@ py::object materialize_py_node(const ConvertedNode& node,
                 return list;
             } else {
                 py::dict mapping;
-                for (const auto& [k, v] : item) {
-                    mapping[py::str(k.data(), k.size())] =
-                        materialize_py_node(v, js_undefined_singleton);
+                for (const auto& [key, child] : item) {
+                    mapping[string_to_py(key)] = materialize_py_node(child, js_undefined_singleton);
                 }
                 return mapping;
             }
@@ -297,6 +280,7 @@ py::object materialize_py_node(const ConvertedNode& node,
 }  // namespace
 
 std::string describe_js_type(v8::Local<v8::Value> value) {
+    value = unwrap_traced_returned_structure(value);
     if (value->IsArray()) return "Array";
     if (value->IsFunction()) return "Function";
     if (value->IsPromise()) return "Promise";
@@ -331,7 +315,12 @@ bool try_convert_primitive(v8::Isolate* isolate, v8::Local<v8::Context> context,
         return true;
     }
     if (value->IsBigInt()) {
-        out = convert_bigint(isolate, context, value);
+        BigIntWords words;
+        {
+            py::gil_scoped_release release_gil;
+            words = extract_bigint(value.As<v8::BigInt>());
+        }
+        out = bigint_to_py(words);
         return true;
     }
     if (value->IsNumber()) {
@@ -339,11 +328,7 @@ bool try_convert_primitive(v8::Isolate* isolate, v8::Local<v8::Context> context,
         return true;
     }
     if (value->IsString()) {
-        v8::String::Utf8Value utf8(isolate, value);
-        if (*utf8 == nullptr) {
-            throw std::runtime_error("failed to convert JavaScript string");
-        }
-        out = py::str(*utf8, static_cast<size_t>(utf8.length()));
+        out = string_to_py(extract_string(isolate, value.As<v8::String>()));
         return true;
     }
     return false;
@@ -357,7 +342,7 @@ py::object to_python_deep(v8::Isolate* isolate, v8::Local<v8::Context> context,
     }
 
     ConvertedNode root;
-    ExtractError err;
+    std::string err;
     bool ok = false;
     {
         py::gil_scoped_release release_gil;
@@ -367,10 +352,7 @@ py::object to_python_deep(v8::Isolate* isolate, v8::Local<v8::Context> context,
     }
 
     if (!ok) {
-        if (err.kind == ExtractFailureKind::kRuntimeError) {
-            throw std::runtime_error(err.message);
-        }
-        throw ConversionError(err.message);
+        throw ConversionError(std::move(err));
     }
 
     py::object js_undefined_singleton =

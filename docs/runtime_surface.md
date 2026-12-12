@@ -1,6 +1,12 @@
 # iv8-runtime Runtime Surface Index
 
-**Latest locally verified candidate (`2026-12-11`): `liv8 1.0.1` (`MON-A1` existence and structural query tracing; working-tree candidate above committed `1.0.0`).** Isolated macOS arm64/CPython 3.11.18 wheel (`050d4ae9c9b055ff7a997df093c16baaaa5fa464ec44d3a7f1265ce2abaaef5e`) passes **278 focused, 83 move-audit, and 3756 passed, 2 skipped full**; all 205 build inputs match `data/mon-a1-2026-12-11/source-manifest.json`. Cross-platform release lanes remain pending; browser runtime capabilities are unchanged (`mode="debug"` monitoring only). See [MON-A1 scope and receipts](mon_a1_existence_and_structural_queries.md).
+**Latest locally verified candidate on 2026-12-12 is `liv8 1.0.4`.** The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
+
+Since 1.0.4, debug History prepares state with a depth-first work stack and an 8192-level guard before V8 serialization. The existing structured clone depth bound remains 512. Accessors see their public receiver. Snapshot identity tokens follow handler reachability, and the M1 conversion rules apply to scalar, nested and retained values.
+
+**Previous local candidate (`2026-12-11`): `liv8 1.0.2` (`MON-A2` secondary field and index read tracing on host-returned arrays and dictionaries; working-tree candidate above committed `1.0.1`).** Isolated macOS arm64/CPython 3.11.18 wheel (`94fc157545dda5fefdcaeb489623c2c62b439f4684c09d4e195cd3b05309d985`) passes **318 focused, 83 move-audit, and 3759 passed, 2 skipped full**; all 205 build inputs match `data/mon-a2-2026-12-11/source-manifest.json`. Cross-platform release lanes remain pending; browser runtime capabilities are unchanged (`mode="debug"` monitoring only). See [MON-A2 scope and receipts](mon_a2_returned_structure_tracing.md).
+
+**Previous locally verified committed baseline (`2026-12-11`): `liv8 1.0.1` (`595171d072cc91b52b0a2043b9a705b74d4772ce`, `MON-A1` existence and structural query tracing).** Isolated macOS arm64/CPython 3.11.18 wheel (`050d4ae9c9b055ff7a997df093c16baaaa5fa464ec44d3a7f1265ce2abaaef5e`) passes **278 focused, 83 move-audit, and 3756 passed, 2 skipped full**; all 205 build inputs match `data/mon-a1-2026-12-11/source-manifest.json`. See [MON-A1 scope and receipts](mon_a1_existence_and_structural_queries.md).
 
 **Previous locally verified committed baseline (`2026-12-11`): `liv8 1.0.0` (`d98974fbb6007b59104c4dbb780f5e5513b67cb0`, promotes the 2026-12-06 `window.frameElement` descriptor repair).** Chrome 158 reference, 97 focused tests, 83 move-audit tests, and the full macOS arm64/CPython 3.11 suite (3751 passed, 2 skipped) pass in an isolated `1.0.0` wheel installation; all 205 build inputs match `data/liv8-1.0.0-2026-12-11/source-manifest.json`. Other platform/ABI release lanes remain pending. Child realms and networking remain outside scope. See [scope, source and install evidence](frame_element_descriptor.md).
 
@@ -428,7 +434,7 @@ value/argument/return summaries and synchronous exception
 name/message/location/stack), `get_method` references (adjacent calls fold into
 `call`), step-6c `delete`/`own_keys`/`define_property` request events
 (enumeration events have an empty member; results and descriptors are
-unchanged), and step-6d / `MON-A1` existence, structural, and definition queries: instance `'prop' in target` (`has`) across `HostObject` wrappers, `PluginArray`/`MimeTypeArray`/`Plugin`, `NamedNodeMap`/`DOMStringMap`, `HTMLCollection`/`HTMLAllCollection`, `Storage`, and `CSSStyleDeclaration`; plus debug-only eager wrappers (`Reflect.has`, `Object.hasOwn`, `Object.prototype.hasOwnProperty`, `Object.getOwnPropertyDescriptor`, `Reflect.getOwnPropertyDescriptor`, `Object.getOwnPropertyDescriptors`, `Object.keys`, `Object.getOwnPropertyNames`, `Object.getOwnPropertySymbols`, `Reflect.ownKeys`, `Object.defineProperty`, `Reflect.defineProperty`, `Reflect.deleteProperty`) resolving `HostObject` wrappers, `window`, WebIDL `Interface.prototype`s and constructors, `Storage`, live DOM collections, and registered native API value objects (`Page()` / `Page(mode="prod")` leaves V8 builtins unwrapped; see `docs/mon_a1_existence_and_structural_queries.md`). It returns events plus a coverage report. The implemented
+unchanged), and step-6d / `MON-A1` existence, structural, and definition queries: instance `'prop' in target` (`has`) across `HostObject` wrappers, `PluginArray`/`MimeTypeArray`/`Plugin`, `NamedNodeMap`/`DOMStringMap`, `HTMLCollection`/`HTMLAllCollection`, `Storage`, and `CSSStyleDeclaration`; plus debug-only eager wrappers (`Reflect.has`, `Object.hasOwn`, `Object.prototype.hasOwnProperty`, `Object.getOwnPropertyDescriptor`, `Reflect.getOwnPropertyDescriptor`, `Object.getOwnPropertyDescriptors`, `Object.keys`, `Object.getOwnPropertyNames`, `Object.getOwnPropertySymbols`, `Reflect.ownKeys`, `Object.defineProperty`, `Reflect.defineProperty`, `Reflect.deleteProperty`) resolving `HostObject` wrappers, `window`, WebIDL `Interface.prototype`s and constructors, `Storage`, live DOM collections, and registered native API value objects (`Page()` / `Page(mode="prod")` leaves V8 builtins unwrapped; see `docs/mon_a1_existence_and_structural_queries.md`), and `MON-A2` debug-only secondary field/index/missing-property tracing on host-returned BOM/Performance/DOM arrays and dictionaries (`navigator.languages`, `NavigatorUAData` `brands`/`toJSON()`/`getHighEntropyValues()`, `StorageEstimate`/`StorageUsageDetails`, `Performance*JSON`/`PerformanceEntryList`, `PerformanceObserver` `supportedEntryTypes`/`takeRecords()`/`entryList.getEntries*()`/callback options, `navigator.getGamepads()`/`getInstalledRelatedApps()`, `MediaDevices`/`MediaCapabilities`/`MediaKeySystemConfiguration`/`DOMRectJSON`, `LockManagerSnapshot`/`LockInfo`, `ValidityState`, and DOM snapshot `NodeList` arrays; `Page()` / `Page(mode="prod")` returns raw unproxied V8 arrays/objects; see `docs/mon_a2_returned_structure_tracing.md`). It returns events plus a coverage report. The implemented
 WIN-MON-01 extension adds the 49 mapped PRES-03 global reads/supported writes,
 22 callable globals and declared shell method/accessor paths, with local
 acceptance passed and combined release verified above. watch_apis observes calls only. Native data
@@ -440,14 +446,16 @@ ends that native data path. Promise call completion summarizes the returned
 Promise and does not observe settlement. See `docs/window_monitoring.md`.
 
 Tracing still does not cover MediaQueryList/PermissionStatus
-`onchange`/missing probes, array elements,
-unmapped global binding reads, arbitrary nested data/other plain BOM property
-reads, returned plain values,
-user-created objects, raw `'prop' in window` or `'prop' in Interface.prototype`
+`onchange`/missing probes,
+unmapped global binding reads, arbitrary user-created plain JS objects,
+`Symbol.iterator` and non-`toStringTag` symbol protocols (`MON-A3`),
+raw `'prop' in window` or `'prop' in Interface.prototype`
 (V8 15.0 `NamedPropertyQueryCallback` lacks receiver/operation context),
-asynchronous exception metadata, or missing probes on non-HostObject objects in
-this slice. See `docs/host_access_trace.md` and
-`docs/mon_a1_existence_and_structural_queries.md`.
+read-only property write attempts (`MON-A3`),
+asynchronous exception/Promise-settlement metadata (`MON-A4`), or missing probes on
+non-HostObject prototypes in this slice. See `docs/host_access_trace.md`,
+`docs/mon_a1_existence_and_structural_queries.md`, and
+`docs/mon_a2_returned_structure_tracing.md`.
 
 Not public surface: `_core.Page.devtools_pause_count()` is an internal test probe for
 pause evidence (M9-3).

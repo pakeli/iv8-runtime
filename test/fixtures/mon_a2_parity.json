@@ -1,0 +1,39 @@
+{
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "secure": true,
+  "active": false,
+  "result": {
+    "receivers": [
+      "TypeError",
+      "TypeError",
+      true,
+      false,
+      true
+    ],
+    "shape": [
+      "hasOwnProperty",
+      1,
+      "function hasOwnProperty() { [native code] }",
+      false,
+      "TypeError"
+    ],
+    "vibration": false,
+    "receiver": true,
+    "ownKey": [
+      true,
+      true,
+      true
+    ],
+    "historyResult": [
+      true,
+      false,
+      true,
+      true,
+      "DataCloneError"
+    ]
+  },
+  "browser": "Google Chrome 158.0.8127.109",
+  "date": "2026-12-12",
+  "execution": "macOS arm64, headless, temporary profile, file URL, no user activation, no extensions",
+  "sha256": "11dc2c4d4efe2767144819b4eabf89f902e63c2bbeb812192e70bc71e5318784"
+}

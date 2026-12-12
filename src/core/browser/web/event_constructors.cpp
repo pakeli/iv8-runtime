@@ -484,9 +484,10 @@ void message_event_constructor(const v8::FunctionCallbackInfo<v8::Value>& info) 
         return;
     }
     v8::Local<v8::Array> ports = v8::Array::New(isolate);
-    if (ports_value->IsArray()) {
-        v8::Local<v8::Array> source_ports = ports_value.As<v8::Array>();
-        const std::uint32_t length = source_ports->Length();
+    const auto unwrapped_ports = unwrap_traced_returned_structure(ports_value);
+    if (unwrapped_ports->IsArray()) {
+        v8::Local<v8::Object> source_ports = ports_value.As<v8::Object>();
+        const std::uint32_t length = unwrapped_ports.As<v8::Array>()->Length();
         for (std::uint32_t i = 0; i < length; ++i) {
             v8::Local<v8::Value> item;
             if (!access_user_operation(isolate, [&] { return source_ports->Get(context, i); }).ToLocal(&item) ||

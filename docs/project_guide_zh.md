@@ -1,6 +1,6 @@
 # liv8 项目说明与使用指南
 
-更新日期：2026-12-11。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.1`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
+更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.4`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
 
 ## 项目定位
 
@@ -38,7 +38,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 
 ## 安装与检查
 
-分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.1`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
+分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.4`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
 
 各版本的构建、测试及产物记录见 [版本变更记录](../CHANGELOG.md)。历史 `iv8 0.0.1` 的验证结果不代表当前 `liv8` 版本已完成跨平台发布；完整跨平台发布验证仍待完成。
 
@@ -49,7 +49,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 ```bash
 python -V
 python -m pip install --force-reinstall --no-deps \
-  data/mon-a1-2026-12-11/dist/liv8-1.0.1-cp311-cp311-macosx_11_0_arm64.whl
+  data/review-repair-1.0.4-2026-12-12/dist/liv8-1.0.4-cp311-cp311-macosx_11_0_arm64.whl
 ```
 
 这个文件适用于 Apple Silicon 的 macOS arm64，不适用于 Intel Mac。`data/` 是忽略的本地产物目录，不会随 Git 仓库分发；在其他机器上使用时，需要取得匹配的 wheel 或自行构建。

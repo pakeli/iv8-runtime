@@ -119,8 +119,45 @@ std::string render_stack(v8::Isolate* isolate,
 
 }  // namespace
 
+void* returned_structure_handler_token() noexcept {
+    alignas(void*) static char token = 0;
+    return &token;
+}
+
+bool is_traced_returned_structure_proxy(v8::Local<v8::Value> value) noexcept {
+    try {
+        if (value.IsEmpty() || !value->IsProxy()) return false;
+        v8::Local<v8::Value> handler = value.As<v8::Proxy>()->GetHandler();
+        if (handler.IsEmpty() || !handler->IsObject() || handler->IsProxy()) {
+            return false;
+        }
+        v8::Local<v8::Object> handler_obj = handler.As<v8::Object>();
+        return handler_obj->InternalFieldCount() == 3 &&
+               handler_obj->GetAlignedPointerFromInternalField(
+                   0, v8::kEmbedderDataTypeTagDefault) ==
+                   returned_structure_handler_token();
+    } catch (...) {
+        return false;
+    }
+}
+
+v8::Local<v8::Value> unwrap_traced_returned_structure(
+    v8::Local<v8::Value> value) noexcept {
+    try {
+        for (int depth = 0;
+             depth < 32 && is_traced_returned_structure_proxy(value);
+             ++depth) {
+            value = value.As<v8::Proxy>()->GetTarget();
+        }
+    } catch (...) {
+        // Diagnostic unwrapping must never alter script outcomes.
+    }
+    return value;
+}
+
 std::string access_value_summary(v8::Isolate* isolate,
                                  v8::Local<v8::Value> value) {
+    value = unwrap_traced_returned_structure(value);
     if (value.IsEmpty() || value->IsUndefined()) {
         return "undefined";
     }

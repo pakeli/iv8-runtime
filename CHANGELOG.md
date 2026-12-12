@@ -7,9 +7,43 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
-## 1.0.1 — 2026-12-11 MON-A1 存在性与结构查询监控补齐
+## 1.0.4 — 2026-12-12 History 深层对象、错误原因和缓冲区
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。跨平台发布验证待完成。
+
+- 使用显式栈遍历容器，保留结构化克隆原有的 512 层限制。History 的 debug 预处理独立执行，支持深层共享引用和循环的 `Error.cause`，并由 V8 校验最终的序列化结果。
+- 保留 History 中可调整大小的缓冲区、视图的动态长度和共享关系。已分离的缓冲区按 V8 规则抛出 `DataCloneError`。
+- debug 预处理设有 8192 层保护，以限制不断返回新对象的 getter。没有新增传输列表支持。
+- 新增测试 **34 passed**，聚焦 **509 passed, 1 skipped**，移动审计 **83 passed**，全量 **3793 passed, 2 skipped**。120 万次读取，12 次强制回收后临时结构计数均为零。详见[修复范围和验证报告](docs/mon_a2_review_repairs.md)。
+- 基于 `595171d072cc91b52b0a2043b9a705b74d4772ce` 和[工作树源码清单](data/review-repair-1.0.4-2026-12-12/source-manifest.json)。安装到独立环境 `data/review-repair-1.0.4-2026-12-12/venv`，已核对[安装收据](data/review-repair-1.0.4-2026-12-12/installation.json)和[验证清单](data/review-repair-1.0.4-2026-12-12/verification-manifest.json)。未覆盖既有环境。
+- [`liv8-1.0.4-cp311-cp311-macosx_11_0_arm64.whl`](data/review-repair-1.0.4-2026-12-12/dist/liv8-1.0.4-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `39ac6aa7a4507c189adeed3c375ec1bf957cff64023ea4391a24e0ca7bd09e0d`。
+
+## 1.0.3 — 2026-12-12 MON-A2 审查修复与 M1 值转换
+
+状态：macOS arm64 / CPython 3.11.18 本地验证通过。随后新增的 History 测试发现剩余差异，已转入 1.0.4。未进行跨平台发布验证。
+
+- 修复 debug 下 History 序列化的字段选择、共享引用、访问器、Map / Set 和不可克隆对象处理。结构化克隆与 Python 转换保留访问器接收者，克隆使用自有数据属性，避免触发原型 setter。
+- 修复 `navigator.vibrate` 数组重载和 `hasOwnProperty` 空接收者行为。临时结构的跟踪标记随 V8 弱引用回收。
+- 保留 JS 字符串与键中的未配对代理码元。完整转换大整数和 BigInt，保持负零及非有限数语义。
+- 保留现有单页面、无传输列表和有界克隆范围。未扩展浏览器 API 或 M1 公开接口。
+
+- 新增测试 **26 passed**，聚焦 **501 passed, 1 skipped**，移动审计 **83 passed**，全量 **3785 passed, 2 skipped**。后续补充的 8 个 History 用例在本版 **3 failed, 5 passed**。
+- Git 基线 `595171d072cc91b52b0a2043b9a705b74d4772ce`，另含[工作树源码清单](data/review-repair-2026-12-12/source-manifest.json)中的改动。独立环境 `data/review-repair-2026-12-12/venv`，[安装收据](data/review-repair-2026-12-12/installation.json)和[验证清单](data/review-repair-2026-12-12/verification-manifest.json)均保留。
+- `liv8-1.0.3-cp311-cp311-macosx_11_0_arm64.whl`，SHA-256 `a6d30b4ac02ab4480f1c4c1d51a9fa655dcbd12457b4aa781e1588608aaa9cf6`。
+
+## 1.0.2 — 2026-12-11 MON-A2 宿主返回数组与字典二次字段读取监控
 
 状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过（工作树候选）；跨平台发布验证待完成。
+
+- 主线 A 第二阶段（`MON-A2`）：在 `Page(mode="debug")` 下补齐宿主 API 返回数组与纯字典结构（`navigator.languages`、`navigator.userAgentData.brands` / `toJSON()` / `getHighEntropyValues()`、`navigator.storage.estimate()`、`StorageBucket.prototype.estimate()`、`performance.toJSON()` / `timing.toJSON()` / `navigation.toJSON()` / `PerformanceEntry.prototype.toJSON()`、`performance.getEntries*()`、`PerformanceObserver.supportedEntryTypes` / `takeRecords()` / `PerformanceObserverEntryList.prototype.getEntries*()` / 回调选项、`navigator.getGamepads()`、`navigator.getInstalledRelatedApps()`、`MediaDevices.enumerateDevices()` / `getSupportedConstraints()`、`DOMRectReadOnly.prototype.toJSON()`、`MediaDeviceInfo.prototype.toJSON()`、`InputDeviceInfo.prototype.getCapabilities()`、`MediaKeySystemAccess.prototype.getConfiguration()`、`MediaCapabilities` 结果、`LockManager.query()` 快照、`HTMLInputElement.validity` 及 DOM 快照 `NodeList` 数组）的二次字段/索引读取、缺失子属性 `undefined` 探测及存在性/结构查询追踪（`MutationObserver` 的 `records` 列表与 `MutationRecord.addedNodes` / `removedNodes` 保留既有静默普通数组契约）。
+- `Page()` / `Page(mode="prod")` 保持直接返回 100% 原始 V8 `Array` 与 `Object`，零代理、零开销（经 V8 Inspector 校验无 `[[Handler]]` / `[[Target]]` 内部属性）；`mode="debug"` 下保留 `Array.isArray`、`Object.getPrototypeOf`、`Object.isFrozen` / `Object.freeze`、数据描述符、`===` 单例身份、`JSON.stringify`、`to_py=True` 转换、`structuredClone` / `postMessage` / `history.pushState` / `Blob` / `MutationObserver` 参数兼容性，并抑制宿主 C++ `Promise::Resolver::Resolve` 内部首次外层 `.then` 探测噪声（同时保留 `Object.prototype.then` / `Array.prototype.then` 用户 getter 归因）。详细边界见 [MON-A2 边界与验证记录](docs/mon_a2_returned_structure_tracing.md)。
+- 针对性检查（16 模块）**318 passed**；`audit_move` 回归 **83 passed**；全量离线回归 **3759 passed, 2 skipped**。
+- wheel：`liv8-1.0.2-cp311-cp311-macosx_11_0_arm64.whl`（位于 `data/mon-a2-2026-12-11/dist/`，`11,679,054` 字节），SHA-256：`94fc157545dda5fefdcaeb489623c2c62b439f4684c09d4e195cd3b05309d985`。
+- [源码清单](data/mon-a2-2026-12-11/source-manifest.json)绑定已提交 Git 基线 `595171d072cc91b52b0a2043b9a705b74d4772ce`（`liv8 1.0.1`）及全部 205 个构建输入（其中 26 个构建输入相对 `1.0.1` 变更）；[独立安装收据](data/mon-a2-2026-12-11/installation.json)与[验证清单](data/mon-a2-2026-12-11/verification-manifest.json)记录独立环境 `/Users/lil/Desktop/iv8-runtime/data/mon-a2-2026-12-11/venv` 及 14 个包内文件逐字节校验。保留 `1.0.1`、`1.0.0`、`0.0.3`、`0.0.2`、`0.0.1` 历史产物，不修改用户既有 `iv8-test` 环境。
+
+## 1.0.1 — 2026-12-11 MON-A1 存在性与结构查询监控补齐
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过（提交 `595171d072cc91b52b0a2043b9a705b74d4772ce`）；跨平台发布验证待完成。
 
 - 主线 A 第一阶段（`MON-A1`）：在 `Page(mode="debug")` 下补齐实例级 `'prop' in target` 存在性检查追踪（输出 `HAS <target>.<prop> -> true/false`），覆盖 `HostObject`、`PluginArray` / `MimeTypeArray` / `Plugin`、`NamedNodeMap` / `DOMStringMap`、`HTMLCollection` / `HTMLAllCollection`、`Storage`（`localStorage` / `sessionStorage`）及 `CSSStyleDeclaration`，不额外触发用户 getter，并通过同指令位点透传标记消除属性赋值（`instance.x = 1`）触发的伪阳性 `has` 事件。
 - 将显式属性存在性、描述符、枚举与属性定义/删除查询目标从单一 `HostObject` 扩展至 `window`、WebIDL `Interface.prototype` 与接口构造器、`Storage`、`HTMLCollection` / `HTMLAllCollection` 及已登记的原生返回对象（如 `MutationRecord`、`FileReader`）；纯用户普通 JS 对象与语言内置原型保持静默，用户 `Proxy` 不提前解包，且未命中直接原生对象（`seq == 0`）时不压入 `kRuntime` 作用域以免吞没下游 `Proxy` 陷阱事件。

@@ -57,6 +57,13 @@ bool install_native_api_trace_store(v8::Isolate* isolate,
 const void* native_api_identity(v8::Isolate* isolate, v8::Local<v8::Object> object);
 bool register_native_api_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
     v8::Local<v8::Object> object, std::string_view object_type, std::string_view label);
+std::size_t traced_structure_count(v8::Isolate* isolate, v8::Local<v8::Context> context);
+v8::Local<v8::Object> trace_returned_structure(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, v8::Local<v8::Object> target,
+    std::string_view label);
+v8::Maybe<bool> resolve_host_promise_value(v8::Isolate* isolate,
+    v8::Local<v8::Context> context,
+    v8::Local<v8::Promise::Resolver> resolver, v8::Local<v8::Value> value);
 NativeApiTarget resolve_native_api_target(v8::Isolate* isolate,
     v8::Local<v8::Context> context, v8::Local<v8::Value> target);
 std::uint64_t native_api_trace_record(v8::Isolate* isolate, v8::Local<v8::Object> object,

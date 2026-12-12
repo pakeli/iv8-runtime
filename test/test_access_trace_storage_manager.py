@@ -62,9 +62,12 @@ def test_storage_manager_reads_and_calls_are_traced():
             ("window", "window", "navigator", "get"),
             ("navigator", "navigator", "storage", "get"),
             ("storage_manager", "navigator.storage", "persist", "call"),
+            ("host_object", "StorageEstimate", "usage", "get"),
+            ("host_object", "StorageEstimate", "quota", "get"),
         ]
         assert all(event["source_kind"] == "eval" for event in events)
-        assert all(event["resource_name"] == "probe.js" for event in events)
+        assert all(event["resource_name"] == "probe.js" for event in events[:-2])
+        assert all(event["resource_name"] == "<eval>" for event in events[-2:])
         assert len({event["object_id"] for event in events
                     if event["object_type"] == "storage_manager"}) == 1
 

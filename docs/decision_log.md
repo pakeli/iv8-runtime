@@ -1,6 +1,18 @@
 # Decision Log
 
-**Latest locally verified candidate (`2026-12-11`): `liv8 1.0.1` (`MON-A1` existence and structural query tracing; working-tree candidate above committed `1.0.0`).** Fresh macOS arm64/CPython 3.11.18 wheel (`050d4ae9c9b055ff7a997df093c16baaaa5fa464ec44d3a7f1265ce2abaaef5e`) passes **278 focused, 83 move-audit, and 3756 passed, 2 skipped full** in an isolated installation. Cross-platform release lanes remain pending. See [scope, source and install evidence](mon_a1_existence_and_structural_queries.md).
+**Latest locally verified candidate on 2026-12-12 is `liv8 1.0.4`.** The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
+
+## 2026-12-12 — MON-A2 review repair builds 1.0.3 and 1.0.4
+
+Keep the public receiver during getter evaluation, use weak handler identities for snapshots and preserve the M1 conversion contract. The initial 1.0.3 build passed its suite. Further tests exposed depth, error-cause and buffer differences. Version 1.0.4 isolates History from the 512-level structured clone limit and delegates native leaf snapshots to V8. Both isolated wheels and their source manifests are retained.
+
+**Previous local candidate (`2026-12-11`): `liv8 1.0.2` (`MON-A2` secondary field and index read tracing on host-returned arrays and dictionaries; working-tree candidate above committed `1.0.1`).** Fresh macOS arm64/CPython 3.11.18 wheel (`94fc157545dda5fefdcaeb489623c2c62b439f4684c09d4e195cd3b05309d985`) passes **318 focused, 83 move-audit, and 3759 passed, 2 skipped full** in an isolated installation. Cross-platform release lanes remain pending. See [scope, source and install evidence](mon_a2_returned_structure_tracing.md).
+
+## 2026-12-11 — MON-A2 returned-structure field and index tracing (`liv8 1.0.2`)
+
+Implement Mainline A Stage 2 (`MON-A2`) under package version `1.0.2` after committing and pushing `liv8 1.0.1` (`595171d072cc91b52b0a2043b9a705b74d4772ce`):
+- V8 15.0 `JSObject::SetAccessor` ignores element indices (`it.IsElement()`), and C++ `IndexedPropertyHandler`/`NamedPropertyHandler` templates prevent `Object.freeze` / `Array.isArray`. Therefore, in `Page(mode="debug")` (when `AccessTrace` is active), wrap host-returned arrays and dictionaries in a pure C++ `v8::Proxy` with an internal-field-tagged (`InternalFieldCount == 3`), null-prototype handler invoking pristine V8 `Reflect` builtins captured at context creation; `Page()` / `Page(mode="prod")` returns the raw `v8::Array` / `v8::Object` directly with zero Proxy allocation.
+- Unwrap internal returned-structure Proxies (never user `Proxy` objects) across `access_value_summary`, `to_python_deep` (`to_py=True`), `structuredClone`/`postMessage`, `history.pushState`/`replaceState`, `Object.prototype.toString`, and C++ array-parameter checks (`Blob`, `MutationObserver` `attributeFilter`, `MessageEvent` `ports`); suppress the single internal outer `ResolvePromise` `.then` probe during host Promise resolution while keeping user `Object/Array.prototype.then` getters in user origin; keep `MutationObserver` `records` and `MutationRecord.addedNodes`/`removedNodes` on their frozen quiet plain-array contract. Isolated macOS arm64/CPython 3.11.18 verification passes 318 focused, 83 move-audit, and 3759 passed / 2 skipped full; evidence: `docs/mon_a2_returned_structure_tracing.md`.
 
 ## 2026-12-11 — MON-A1 existence and structural query tracing (`liv8 1.0.1`)
 

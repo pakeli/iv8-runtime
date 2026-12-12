@@ -10,6 +10,7 @@
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -97,13 +98,17 @@
 
 namespace iv8 {
 
+namespace browser {
+void has_own_property_apply(const v8::FunctionCallbackInfo<v8::Value>& info);
+}
+
 namespace {
 
 void require_to_string_monitoring(v8::Isolate* isolate,
                                   v8::Local<v8::Context> context) {
     py::gil_scoped_release release_gil;
     v8::TryCatch installation(isolate);
-    if (browser::install_to_string_monitoring(isolate, context)) return;
+    if (browser::install_to_string_monitoring(isolate, context, browser::has_own_property_apply)) return;
     if (installation.HasCaught()) {
         throw JsEvalError(extract_js_error(
             isolate, context, installation, "<debug-setup>"));
@@ -1230,14 +1235,23 @@ void object_has_own_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
     invoke_query_original(isolate, seq, info, context, v8::Undefined(isolate));
 }
 
-void has_own_property_wrapper(const v8::FunctionCallbackInfo<v8::Value>& info) {
-    v8::Isolate* isolate = info.GetIsolate();
-    v8::Local<v8::Context> context = isolate->GetCurrentContext();
+void has_own_property_apply(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    // A normal native callback boxes its receiver, losing null/undefined.
+    // V8 passes the unmodified receiver as argument 1 of the apply trap.
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto original = info[0].As<v8::Function>();
+    auto receiver = info[1];
+    auto arguments = info[2].As<v8::Array>();
     v8::Local<v8::Value> key = v8::Undefined(isolate);
-    if (info.Length() > 0) key = info[0];
-    const std::uint64_t seq = record_query_call(
-        isolate, context, info.This(), key, AccessOperation::kHas);
-    invoke_query_original(isolate, seq, info, context, info.This());
+    if (arguments->Length() && !arguments->Get(context, 0).ToLocal(&key)) return;
+    const auto seq = record_query_call(isolate, context, receiver, key, AccessOperation::kHas);
+    std::optional<AccessCallCompletion> completion;
+    if (seq != 0) completion.emplace(isolate, seq, info);
+    v8::Local<v8::Value> result;
+    if (original->Call(context, receiver, 1, &key).ToLocal(&result)) {
+        info.GetReturnValue().Set(result);
+    }
 }
 
 }  // namespace browser
@@ -1623,13 +1637,6 @@ void PageState::install_access_trace_query_hooks(
         install_wrapper(object_ctor, "defineProperty", 3,
                         &define_property_query_wrapper);
         install_wrapper(object_ctor, "hasOwn", 2, &object_has_own_wrapper);
-        v8::Local<v8::Value> prototype_value;
-        if (object_ctor->Get(context, v8_string(isolate, "prototype"))
-                .ToLocal(&prototype_value) &&
-            prototype_value->IsObject()) {
-            install_wrapper(prototype_value.As<v8::Object>(), "hasOwnProperty", 1,
-                            &has_own_property_wrapper);
-        }
     }
     v8::Local<v8::Value> reflect_value;
     if (context->Global()
@@ -1933,6 +1940,14 @@ void PageState::collect_garbage_for_testing() {
         py::gil_scoped_release release_gil;
         isolate->LowMemoryNotification();
     });
+}
+
+std::size_t PageState::traced_structure_count() {
+    std::size_t count = 0;
+    state_->with_scope([&count](v8::Isolate* isolate, v8::Local<v8::Context> context) {
+        count = browser::traced_structure_count(isolate, context);
+    });
+    return count;
 }
 
 std::size_t PageState::ephemeral_host_object_count() {

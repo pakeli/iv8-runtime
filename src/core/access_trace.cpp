@@ -384,7 +384,7 @@ const std::vector<std::string>& AccessTrace::not_covered() {
         "remaining performance/crypto/Storage property reads (their native method calls and performance.timeOrigin are covered)",
         "unmapped window/global data properties (the 49 PRES-03 Window entries are traced)",
         "permission-status missing probes/onchange and MediaQueryList onchange/missing probes",
-        "arrays and plain values returned by host APIs",
+        "Symbol.iterator and non-toStringTag symbol protocols (returned BOM/DOM/Performance arrays and dictionaries are covered in debug mode)",
         "user-created plain JS objects",
         "raw `in` operator on `window` and shared interface prototypes (`in` on host instances and Reflect.has / Object.hasOwn / hasOwnProperty across window, prototypes, and instances are covered)",
         "read-only write attempts",

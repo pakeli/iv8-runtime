@@ -1114,9 +1114,10 @@ void deliver_media_keys(const v8::FunctionCallbackInfo<v8::Value>& info) {
     });
 }
 
-v8::Local<v8::Array> make_capability_array(v8::Isolate* isolate,
+v8::Local<v8::Object> make_capability_array(v8::Isolate* isolate,
     v8::Local<v8::Context> context,
-    const std::vector<ClearKeyMediaCapability>& items) {
+    const std::vector<ClearKeyMediaCapability>& items,
+    const char* array_label) {
     auto array = v8::Array::New(isolate, static_cast<int>(items.size()));
     for (std::uint32_t index = 0; index < items.size(); ++index) {
         auto obj = v8::Object::New(isolate);
@@ -1132,19 +1133,23 @@ v8::Local<v8::Array> make_capability_array(v8::Isolate* isolate,
         (void)obj->CreateDataProperty(context,
             v8_string(isolate, "robustness").As<v8::String>(),
             v8_string(isolate, cap.robustness));
-        (void)array->CreateDataProperty(context, index, obj);
+        (void)array->CreateDataProperty(
+            context, index,
+            trace_returned_structure(isolate, context, obj,
+                                     "MediaKeySystemMediaCapability"));
     }
-    return array;
+    return trace_returned_structure(isolate, context, array, array_label);
 }
 
-v8::Local<v8::Array> make_string_array(v8::Isolate* isolate,
-    v8::Local<v8::Context> context, const std::vector<std::string>& items) {
+v8::Local<v8::Object> make_string_array(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, const std::vector<std::string>& items,
+    const char* array_label) {
     auto array = v8::Array::New(isolate, static_cast<int>(items.size()));
     for (std::uint32_t index = 0; index < items.size(); ++index) {
         (void)array->CreateDataProperty(context, index,
             v8_string(isolate, items[index]));
     }
-    return array;
+    return trace_returned_structure(isolate, context, array, array_label);
 }
 
 bool move_constructor_to_end(v8::Isolate* isolate,
@@ -1419,13 +1424,15 @@ v8::Local<v8::Value> MediaKeySystemAccessHost::call_method(v8::Isolate* isolate,
         auto result = v8::Object::New(isolate);
         (void)result->CreateDataProperty(context,
             v8_string(isolate, "audioCapabilities").As<v8::String>(),
-            make_capability_array(isolate, context, configuration_.audio_capabilities));
+            make_capability_array(isolate, context, configuration_.audio_capabilities,
+                                  "MediaKeySystemConfiguration.audioCapabilities"));
         (void)result->CreateDataProperty(context,
             v8_string(isolate, "distinctiveIdentifier").As<v8::String>(),
             v8_string(isolate, configuration_.distinctive_identifier));
         (void)result->CreateDataProperty(context,
             v8_string(isolate, "initDataTypes").As<v8::String>(),
-            make_string_array(isolate, context, configuration_.init_data_types));
+            make_string_array(isolate, context, configuration_.init_data_types,
+                              "MediaKeySystemConfiguration.initDataTypes"));
         (void)result->CreateDataProperty(context,
             v8_string(isolate, "label").As<v8::String>(),
             v8_string(isolate, configuration_.label));
@@ -1434,11 +1441,14 @@ v8::Local<v8::Value> MediaKeySystemAccessHost::call_method(v8::Isolate* isolate,
             v8_string(isolate, configuration_.persistent_state));
         (void)result->CreateDataProperty(context,
             v8_string(isolate, "sessionTypes").As<v8::String>(),
-            make_string_array(isolate, context, configuration_.session_types));
+            make_string_array(isolate, context, configuration_.session_types,
+                              "MediaKeySystemConfiguration.sessionTypes"));
         (void)result->CreateDataProperty(context,
             v8_string(isolate, "videoCapabilities").As<v8::String>(),
-            make_capability_array(isolate, context, configuration_.video_capabilities));
-        return result;
+            make_capability_array(isolate, context, configuration_.video_capabilities,
+                                  "MediaKeySystemConfiguration.videoCapabilities"));
+        return trace_returned_structure(isolate, context, result,
+                                        "MediaKeySystemConfiguration");
     }
     if (name == "createMediaKeys") {
         v8::Local<v8::Promise::Resolver> resolver;

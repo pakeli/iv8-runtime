@@ -132,6 +132,7 @@ void register_page(py::module_& module) {
         // Internal GC / ephemeral HostObject lifecycle probes (not on iv8.Page).
         .def("collect_garbage_for_testing",
              &iv8::PageState::collect_garbage_for_testing)
+        .def("traced_structure_count", &iv8::PageState::traced_structure_count)
         .def("ephemeral_host_object_count",
              &iv8::PageState::ephemeral_host_object_count)
         // M9-4 Reflect.get monitoring (public surface is Page.watch_reflect_get /

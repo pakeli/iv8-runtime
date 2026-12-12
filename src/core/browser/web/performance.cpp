@@ -707,7 +707,7 @@ v8::Local<v8::Value> PerformanceEntryHost::call_method(v8::Isolate* isolate,
     (void)json->CreateDataProperty(context, v8_string(isolate, "startTime").As<v8::Name>(), v8::Number::New(isolate, start_time_));
     (void)json->CreateDataProperty(context, v8_string(isolate, "duration").As<v8::Name>(), v8::Number::New(isolate, duration_));
     (void)json->CreateDataProperty(context, v8_string(isolate, "navigationId").As<v8::Name>(), v8::Integer::New(isolate, 1));
-    return json;
+    return trace_returned_structure(isolate, context, json, "PerformanceEntryJSON");
 }
 
 void attach_perf_entry_slots(v8::Isolate* isolate,
@@ -796,7 +796,7 @@ v8::Local<v8::Value> PerformanceNavigationHost::call_method(v8::Isolate* isolate
     auto json = v8::Object::New(isolate);
     (void)json->CreateDataProperty(context, v8_string(isolate, "type").As<v8::Name>(), v8::Integer::New(isolate, 0));
     (void)json->CreateDataProperty(context, v8_string(isolate, "redirectCount").As<v8::Name>(), v8::Integer::New(isolate, 0));
-    return json;
+    return trace_returned_structure(isolate, context, json, "PerformanceNavigationJSON");
 }
 
 // --- PerformanceTimingHost ---
@@ -825,7 +825,7 @@ v8::Local<v8::Value> PerformanceTimingHost::call_method(v8::Isolate* isolate,
             v8::Number::New(isolate, static_cast<double>(
                 deterministic_timing_value(https_scheme_, field))));
     }
-    return json;
+    return trace_returned_structure(isolate, context, json, "PerformanceTimingJSON");
 }
 
 // --- EventCountsHost ---
@@ -991,9 +991,13 @@ v8::Local<v8::Value> PerformanceHost::call_method(v8::Isolate* isolate,
             v8::Integer::New(isolate, 0));
         (void)json->CreateDataProperty(context, v8_string(isolate, "timeOrigin").As<v8::Name>(),
             v8::Number::New(isolate, 0.0));
-        (void)json->CreateDataProperty(context, v8_string(isolate, "timing").As<v8::Name>(), timing_json);
-        (void)json->CreateDataProperty(context, v8_string(isolate, "navigation").As<v8::Name>(), nav_json);
-        return json;
+        (void)json->CreateDataProperty(
+            context, v8_string(isolate, "timing").As<v8::Name>(),
+            trace_returned_structure(isolate, context, timing_json, "PerformanceTimingJSON"));
+        (void)json->CreateDataProperty(
+            context, v8_string(isolate, "navigation").As<v8::Name>(),
+            trace_returned_structure(isolate, context, nav_json, "PerformanceNavigationJSON"));
+        return trace_returned_structure(isolate, context, json, "PerformanceJSON");
     }
 
     if (name == "clearResourceTimings") {
@@ -1297,7 +1301,7 @@ v8::Local<v8::Value> PerformanceHost::call_method(v8::Isolate* isolate,
         for (std::uint32_t i = 0; i < matched.size(); ++i) {
             (void)out->CreateDataProperty(context, i, matched[i]->wrapper.Get(isolate));
         }
-        return out;
+        return trace_returned_structure(isolate, context, out, "PerformanceEntryList");
     }
 
     if (name == "clearMarks" || name == "clearMeasures") {
