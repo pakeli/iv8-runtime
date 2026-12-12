@@ -7,33 +7,38 @@
 
 #include "iv8/access_origin.h"
 #include "../internal/common.h"
+#include "../window/window_trace_support.h"
 
 namespace iv8::browser {
 namespace {
 
-v8::MaybeLocal<v8::Array> brand_array(v8::Isolate* isolate,
+v8::MaybeLocal<v8::Object> brand_array(v8::Isolate* isolate,
     v8::Local<v8::Context> context, const std::vector<UserAgentBrand>& brands,
-    bool frozen) {
+    bool frozen, const char* array_label = "NavigatorUAData.brands") {
     auto array = v8::Array::New(isolate, static_cast<int>(brands.size()));
     for (std::size_t index = 0; index < brands.size(); ++index) {
         auto item = v8::Object::New(isolate);
         if (!item->CreateDataProperty(context, v8_string(isolate, "brand").As<v8::String>(),
                 v8_string(isolate, brands[index].brand)).FromMaybe(false) ||
             !item->CreateDataProperty(context, v8_string(isolate, "version").As<v8::String>(),
-                v8_string(isolate, brands[index].version)).FromMaybe(false) ||
-            !access_user_operation(isolate, [&] {
-                return array->Set(context, static_cast<std::uint32_t>(index), item);
+                v8_string(isolate, brands[index].version)).FromMaybe(false)) {
+            return {};
+        }
+        auto traced_item = trace_returned_structure(
+            isolate, context, item, "NavigatorUADataBrand");
+        if (!access_user_operation(isolate, [&] {
+                return array->Set(context, static_cast<std::uint32_t>(index), traced_item);
             }).FromMaybe(false)) {
             return {};
         }
     }
     if (frozen && !array->SetIntegrityLevel(context, v8::IntegrityLevel::kFrozen).FromMaybe(false)) return {};
-    return array;
+    return trace_returned_structure(isolate, context, array, array_label);
 }
 
 v8::MaybeLocal<v8::Object> low_entropy_values(v8::Isolate* isolate,
     v8::Local<v8::Context> context, const HostEnvironment& environment) {
-    v8::Local<v8::Array> brands;
+    v8::Local<v8::Object> brands;
     if (!brand_array(isolate, context, environment.user_agent_data_brands, false).ToLocal(&brands)) return {};
     auto object = v8::Object::New(isolate);
     if (!object->CreateDataProperty(context, v8_string(isolate, "brands").As<v8::String>(), brands).FromMaybe(false) ||
@@ -119,7 +124,7 @@ v8::Local<v8::Value> NavigatorUADataHost::get_property(v8::Isolate* isolate,
     if (name == "mobile") return v8::Boolean::New(isolate, environment_->user_agent_data_mobile);
     if (name == "platform") return v8_string(isolate, environment_->user_agent_data_platform);
     if (name == "brands") {
-        v8::Local<v8::Array> brands;
+        v8::Local<v8::Object> brands;
         if (brand_array(isolate, context, environment_->user_agent_data_brands, true).ToLocal(&brands)) return brands;
     }
     return v8::Undefined(isolate);
@@ -130,7 +135,9 @@ v8::Local<v8::Value> NavigatorUADataHost::call_method(v8::Isolate* isolate,
     const v8::FunctionCallbackInfo<v8::Value>& arguments) {
     if (name == "toJSON") {
         v8::Local<v8::Object> value;
-        if (low_entropy_values(isolate, context, *environment_).ToLocal(&value)) return value;
+        if (low_entropy_values(isolate, context, *environment_).ToLocal(&value)) {
+            return trace_returned_structure(isolate, context, value, "NavigatorUADataJSON");
+        }
         return v8::Undefined(isolate);
     }
     if (name != "getHighEntropyValues") return v8::Undefined(isolate);
@@ -168,16 +175,17 @@ v8::Local<v8::Value> NavigatorUADataHost::call_method(v8::Isolate* isolate,
         !add_string("platformVersion", environment_->user_agent_data_platform_version) ||
         !add_string("uaFullVersion", environment_->user_agent_data_full_version)) return v8::Undefined(isolate);
     if (hints.contains("fullVersionList")) {
-        v8::Local<v8::Array> brands;
-        if (!brand_array(isolate, context, environment_->user_agent_data_full_version_list, false).ToLocal(&brands) ||
+        v8::Local<v8::Object> brands;
+        if (!brand_array(isolate, context, environment_->user_agent_data_full_version_list, false,
+                "NavigatorUAData.fullVersionList").ToLocal(&brands) ||
             !result->CreateDataProperty(context, v8_string(isolate, "fullVersionList").As<v8::String>(), brands).FromMaybe(false)) return v8::Undefined(isolate);
     }
     if (hints.contains("wow64") && !result->CreateDataProperty(context,
             v8_string(isolate, "wow64").As<v8::String>(),
             v8::Boolean::New(isolate, environment_->user_agent_data_wow64)).FromMaybe(false)) return v8::Undefined(isolate);
-    if (!access_user_operation(isolate, [&] {
-            return resolver->Resolve(context, result);
-        }).FromMaybe(false)) return v8::Undefined(isolate);
+    auto traced_result = trace_returned_structure(isolate, context, result, "UADataValues");
+    if (!resolve_host_promise_value(isolate, context, resolver, traced_result).FromMaybe(false))
+        return v8::Undefined(isolate);
     return resolver->GetPromise();
 }
 

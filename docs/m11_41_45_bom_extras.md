@@ -36,7 +36,7 @@ Installed once per generation:
 - `window.origin` — the base URL's origin;
 - `window.crossOriginIsolated` — `false`;
 - `window.closed` — `false`;
-- `window.frameElement` — `null` (single top-level context).
+- `window.frameElement` — `null` (single top-level context). Since the 2026-12-06 repair, this is a configurable native accessor; see [descriptor contract](frame_element_descriptor.md).
 
 ## M11-42 — matchMedia
 

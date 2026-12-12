@@ -16,6 +16,13 @@ namespace iv8 {
 // must never execute user JavaScript.
 std::string access_value_summary(v8::Isolate* isolate,
                                  v8::Local<v8::Value> value);
+// Program-wide internal-field brand for debug-only returned-structure Proxies.
+// User Proxy objects never carry this embedder token on their handler and are
+// never unwrapped.
+void* returned_structure_handler_token() noexcept;
+bool is_traced_returned_structure_proxy(v8::Local<v8::Value> value) noexcept;
+v8::Local<v8::Value> unwrap_traced_returned_structure(
+    v8::Local<v8::Value> value) noexcept;
 // Only direct native backing metadata is inspected. Proxies, inherited or
 // user-defined constructor/tag metadata are deliberately never inspected.
 std::string access_host_type(v8::Local<v8::Value> value) noexcept;
@@ -31,6 +38,10 @@ void access_capture_exception(v8::Isolate* isolate,
                               v8::Local<v8::Context> context,
                               v8::TryCatch& try_catch,
                               AccessCompletion& completion);
+
+// Read engine metadata without evaluating user error accessors or stack hooks.
+void access_async_error_details(v8::Isolate* isolate, v8::Local<v8::Value> error,
+                                v8::Local<v8::Message> message, AsyncAccessEvent& event);
 
 // RAII completion for a recorded native function callback. The constructor
 // installs a TryCatch (only when seq != 0), captures argument summaries, and

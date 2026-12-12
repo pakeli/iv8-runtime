@@ -223,6 +223,45 @@ void trace_get(v8::Isolate* isolate, PluginHost* host, const std::string& name,
     } catch (...) {}
 }
 
+void trace_has(v8::Isolate* isolate, PluginHost* host, const std::string& name, bool present) {
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace == nullptr || !trace->enabled() || host == nullptr) return;
+    const auto sequence = trace->record(host, host->trace_object_type(), host->trace_label(), name, AccessOperation::kHas);
+    if (sequence == 0) return;
+    try {
+        AccessCompletion completion;
+        completion.outcome = "returned";
+        completion.return_summary = present ? "boolean:true" : "boolean:false";
+        trace->complete(sequence, std::move(completion));
+    } catch (...) {}
+}
+
+bool real_named_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                         v8::Local<v8::Object> holder, v8::Local<v8::Name> key) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealNamedProperty(context, key).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
+bool real_indexed_on_chain(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                           v8::Local<v8::Object> holder, std::uint32_t index) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Value> current = holder;
+    for (int depth = 0; depth < 1000 && current->IsObject(); ++depth) {
+        if (current->IsProxy()) return true;
+        auto object = current.As<v8::Object>();
+        if (object->HasRealIndexedProperty(context, index).FromMaybe(false)) return true;
+        current = object->GetPrototype();
+    }
+    return false;
+}
+
 v8::Local<v8::Object> entry_descriptor(v8::Isolate* isolate,
     v8::Local<v8::Context> context, v8::Local<v8::Value> value, bool enumerable) {
     auto descriptor = v8::Object::New(isolate);
@@ -244,8 +283,12 @@ v8::Intercepted indexed_get(std::uint32_t index, const v8::PropertyCallbackInfo<
     return v8::Intercepted::kYes;
 }
 
-v8::Intercepted indexed_set(std::uint32_t, v8::Local<v8::Value>,
+v8::Intercepted indexed_set(std::uint32_t index, v8::Local<v8::Value> value,
     const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    if (auto* trace = access_trace_from_isolate(info.GetIsolate()); trace && trace->enabled()) {
+        trace_read_only_write(info.GetIsolate(), info.Holder(),
+            v8_string(info.GetIsolate(), std::to_string(index)).As<v8::String>(), value, true);
+    }
     info.GetReturnValue().Set(true);
     return v8::Intercepted::kYes;
 }
@@ -255,7 +298,15 @@ v8::Intercepted indexed_define(std::uint32_t, const v8::PropertyDescriptor&, con
 }
 v8::Intercepted indexed_query(std::uint32_t index, const v8::PropertyCallbackInfo<v8::Integer>& info) {
     auto* host = collection(info.Holder());
-    if (host == nullptr || index >= host->size()) return v8::Intercepted::kNo;
+    auto* isolate = info.GetIsolate();
+    if (host == nullptr || index >= host->size()) {
+        if (host != nullptr) {
+            const bool present = real_indexed_on_chain(isolate, isolate->GetCurrentContext(), info.Holder(), index);
+            trace_has(isolate, host, std::to_string(index), present);
+        }
+        return v8::Intercepted::kNo;
+    }
+    trace_has(isolate, host, std::to_string(index), true);
     // V8 uses query attributes when assigning through another receiver.
     // Allow that ordinary receiver write; own descriptors remain readonly
     // through indexed_descriptor and direct writes use the inert setter.
@@ -290,6 +341,10 @@ v8::Intercepted indexed_descriptor(std::uint32_t index, const v8::PropertyCallba
 }
 
 v8::Intercepted named_get(v8::Local<v8::Name> key, const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (key->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), key, AccessOperation::kGetProbe);
+        return v8::Intercepted::kNo;
+    }
     auto* host = collection(info.Holder());
     std::string name;
     const auto index = visible_name(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), info.Holder(), host, key, name);
@@ -302,10 +357,11 @@ v8::Intercepted named_get(v8::Local<v8::Name> key, const v8::PropertyCallbackInf
     }
     return v8::Intercepted::kYes;
 }
-v8::Intercepted named_set(v8::Local<v8::Name> key, v8::Local<v8::Value>, const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+v8::Intercepted named_set(v8::Local<v8::Name> key, v8::Local<v8::Value> value, const v8::PropertyCallbackInfo<v8::Boolean>& info) {
     std::string name;
     const auto index = visible_name(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), info.Holder(), collection(info.Holder()), key, name);
     if (index == -2) return v8::Intercepted::kYes;
+    trace_read_only_write(info.GetIsolate(), info.Holder(), key, value, index >= 0);
     if (index < 0) return v8::Intercepted::kNo;
     info.GetReturnValue().Set(true);
     return v8::Intercepted::kYes;
@@ -319,10 +375,27 @@ v8::Intercepted named_define(v8::Local<v8::Name> key, const v8::PropertyDescript
     return v8::Intercepted::kYes;
 }
 v8::Intercepted named_query(v8::Local<v8::Name> key, const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (key->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), key, AccessOperation::kHas);
+        return v8::Intercepted::kNo;
+    }
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto* host = collection(info.Holder());
     std::string name;
-    const auto index = visible_name(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), info.Holder(), collection(info.Holder()), key, name);
+    const auto index = visible_name(isolate, context, info.Holder(), host, key, name);
     if (index == -2) return v8::Intercepted::kYes;
-    if (index < 0) return v8::Intercepted::kNo;
+    if (index < 0) {
+        if (host != nullptr && !key.IsEmpty() && key->IsString()) {
+            v8::String::Utf8Value utf8(isolate, key);
+            if (*utf8 != nullptr) {
+                const bool present = real_named_on_chain(isolate, context, info.Holder(), key);
+                trace_has(isolate, host, std::string(*utf8, static_cast<std::size_t>(utf8.length())), present);
+            }
+        }
+        return v8::Intercepted::kNo;
+    }
+    trace_has(isolate, host, name, true);
     info.GetReturnValue().Set(static_cast<int>(v8::ReadOnly | v8::DontEnum));
     return v8::Intercepted::kYes;
 }
@@ -362,7 +435,7 @@ v8::Intercepted named_descriptor(v8::Local<v8::Name> key, const v8::PropertyCall
 void configure_collection(v8::Local<v8::ObjectTemplate> object_template) {
     object_template->SetHandler(v8::NamedPropertyHandlerConfiguration(
         &named_get, &named_set, &named_query, &named_delete, &named_enumerate,
-        &named_define, &named_descriptor, {}, v8::PropertyHandlerFlags::kOnlyInterceptStrings));
+        &named_define, &named_descriptor));
     object_template->SetHandler(v8::IndexedPropertyHandlerConfiguration(
         &indexed_get, &indexed_set, &indexed_query, &indexed_delete, &indexed_enumerate,
         &indexed_define, &indexed_descriptor));
@@ -400,7 +473,9 @@ bool install_interface(v8::Isolate* isolate, v8::Local<v8::Context> context, Plu
             !array_prototype->IsObject() ||
             !array_prototype.As<v8::Object>()->Get(context,
                 v8::String::NewFromUtf8Literal(isolate, "values")).ToLocal(&values) || !values->IsFunction()) return false;
-        if (!prototype->DefineOwnProperty(context, v8::Symbol::GetIterator(isolate), values, v8::DontEnum).FromMaybe(false)) return false;
+        if (!install_traced_api_named_data_property(isolate, context, prototype,
+                v8::Symbol::GetIterator(isolate), values, native_api_identity(isolate, prototype),
+                "host_object", name + ".prototype", v8::DontEnum)) return false;
     }
     return prototype->SetPrivate(context, marker, v8::True(isolate)).FromMaybe(false);
 }

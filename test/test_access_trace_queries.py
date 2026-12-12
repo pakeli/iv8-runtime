@@ -123,20 +123,22 @@ def test_has_and_descriptor_targets_selection_and_same_member_identity():
 def test_query_wrappers_preserve_behavior_and_document_blind_spots():
     with liv8.Page() as page:
         _load(page)
-        # Cache the originals before tracing starts: these references are not
-        # retroactively wrapped. This is the documented wrapper blind spot.
-        page.eval(
-            "globalThis.cachedDesc = Object.getOwnPropertyDescriptor;"
-            "globalThis.cachedHas = Object.prototype.hasOwnProperty;"
-        )
+        # Cache the original descriptor builtin in prod before private tracing
+        # starts: prod aliases are not retroactively wrapped, whereas `in` is
+        # observed directly at the native interceptor layer (MON-A1).
+        page.eval("globalThis.cachedDesc = Object.getOwnPropertyDescriptor;")
         begin_debug_capture(page)
         page.eval(
             "cachedDesc(navigator, 'userAgent');"
-            "cachedHas.call(navigator, 'userAgent');"
-            "'userAgent' in navigator;",
+            "'userAgent' in navigator;"
+            "'missingInProp' in navigator;",
             name="cached.js"
         )
-        assert _query_events(page) == []
+        assert [(event["operation"], event["member"], event["return_summary"])
+                for event in _query_events(page)] == [
+            ("has", "userAgent", "boolean:true"),
+            ("has", "missingInProp", "boolean:false"),
+        ]
 
         begin_debug_capture(page)
         page.eval(

@@ -95,13 +95,15 @@ def test_has_in_enumeration_and_descriptors_do_not_probe():
 
 
 @on_only
-def test_symbol_and_numeric_reads_are_out_of_scope():
+def test_missing_symbols_are_distinct_from_out_of_scope_numeric_reads():
     with liv8.Page() as page:
         _load(page)
         begin_debug_capture(page)
         page.eval("navigator[Symbol('probe')]; navigator[12345];",
                   name="probe.js")
-        assert _probes(page) == []
+        probe, = _probes(page)
+        assert (probe["member"], probe["member_kind"], probe["resolution"]) == (
+            "Symbol(probe)", "symbol", "missing")
 
 
 @on_only

@@ -1,0 +1,71 @@
+{
+  "browser": "Google Chrome 158.0.8127.109",
+  "date": "2026-12-12",
+  "execution": "macOS arm64, headless, isolated temporary profile, no extensions, local file. Synthetic getters collect user frames in Chrome only. One-based V8 lines and UTF-16 columns.",
+  "sha256": {
+    "probe.js": "fd3ac5b0ce7de96ea52fc08d6ba86a1a86ccb6c253a8b56a98bf1c0754dc2f18",
+    "reference.html": "f194b5ae24aecf88937c364ea8d0a49047d2dadc3d99df09c51bf335fecabdc7"
+  },
+  "readings": [
+    {
+      "key": "userAgent",
+      "frames": [
+        [
+          "readKeys",
+          2,
+          42
+        ],
+        [
+          "runProbe",
+          5,
+          10
+        ],
+        [
+          "",
+          7,
+          1
+        ]
+      ]
+    },
+    {
+      "key": "missingA5",
+      "frames": [
+        [
+          "readKeys",
+          2,
+          63
+        ],
+        [
+          "runProbe",
+          5,
+          10
+        ],
+        [
+          "",
+          7,
+          1
+        ]
+      ]
+    },
+    {
+      "key": "hardwareConcurrency",
+      "frames": [
+        [
+          "readKeys",
+          2,
+          84
+        ],
+        [
+          "runProbe",
+          5,
+          10
+        ],
+        [
+          "",
+          7,
+          1
+        ]
+      ]
+    }
+  ]
+}

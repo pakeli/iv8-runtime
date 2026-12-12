@@ -57,8 +57,8 @@ def test_each_root_read_is_completed_and_remains_readable_after_stop(page, name)
     text = read_debug_capture(page, clear=False, format="text")
     lines = text.splitlines()
     assert len(lines) == 2
-    assert lines[0].startswith("GET window.window -> ")
-    assert lines[1].startswith("GET window." + name + " -> ")
+    assert lines[0].startswith(f"[{name}-entry.js:1:1] GET window.window -> ")
+    assert lines[1].startswith(f"[{name}-entry.js:1:7] GET window.{name} -> ")
     page.eval("window[" + json.dumps(name) + "]")
     assert events(page) == recorded
     assert page.read_watch_api_hits() == []

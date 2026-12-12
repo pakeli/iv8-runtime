@@ -81,7 +81,7 @@ def test_post_message_clone_getter_keeps_original_error_identity(page):
     assert watch_paths(page) == ["window.postMessage"]
 
 
-def test_cached_scheduler_returns_promise_and_call_record_does_not_track_settlement(page):
+def test_cached_scheduler_keeps_original_call_separate_from_settlement(page):
     page.eval("globalThis.taskResult=null")
     begin(page, "scheduler.postTask")
     assert page.eval("""(() => {
@@ -98,6 +98,9 @@ def test_cached_scheduler_returns_promise_and_call_record_does_not_track_settlem
     page.advance(1, max_steps=10)
     assert page.eval("taskResult") == 17
     assert records(page, "scheduler", "postTask") == [record]
+    settled, = read_debug_capture(page)["async_events"]
+    assert settled["origin_seq"] == record["seq"]
+    assert settled["outcome"] == "fulfilled" and settled["value_summary"] == "number:17"
 
 
 @pytest.mark.parametrize("kind", ["callback", "delay", "undefined", "error"])
@@ -213,7 +216,8 @@ def test_style_proxy_properties_index_css_text_and_length_have_real_records(page
         assert record["outcome"] == "returned" and record["value_summary"].startswith("string:")
     assert records(page, "CSSStyleDeclaration", "length", "get")
     assert records(page, "CSSStyleDeclaration", "0", "get")
-    assert records(page, "CSSStyleDeclaration.prototype", "[Symbol.iterator]", "get")
+    iterator, = records(page, "CSSStyleDeclaration.prototype", "Symbol.iterator", "get")
+    assert iterator["member_kind"] == "symbol" and iterator["value_summary"] == "function"
 
 
 @pytest.mark.parametrize("member,expression,count,summary", [

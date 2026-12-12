@@ -41,9 +41,9 @@ def test_debug_location_read_prints_exactly_the_three_user_gets(capsys):
         assert capsys.readouterr().out == ""
         assert page.eval("window.location.href", name="origin-location.js") == BASE
         assert capsys.readouterr().out.splitlines() == [
-            "GET window.window -> <Object>",
-            "GET window.location -> <Location>",
-            'GET location.href -> "' + BASE + '"',
+            "[origin-location.js:1:1] GET window.window -> <Object>",
+            "[origin-location.js:1:8] GET window.location -> <Location>",
+            '[origin-location.js:1:17] GET location.href -> "' + BASE + '"',
         ]
         assert read_debug_capture(page)["events"] == []
 

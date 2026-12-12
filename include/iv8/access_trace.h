@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -10,15 +11,14 @@
 #include <unordered_set>
 #include <vector>
 
-namespace v8 {
-class Isolate;
-}
+#include "iv8/v8_headers.h"
 
 namespace iv8 {
 
 enum class AccessOperation {
     kGet,
     kSet,
+    kSetAttempt,
     kCall,
     kGetProbe,
     kGetMethod,
@@ -31,25 +31,44 @@ enum class AccessOperation {
 
 enum class AccessOriginKind { kRuntime, kUser, kRuntimeBridge };
 
+// Snapshots retain native values only. Pending Promise observations can share
+// a site with their issuing event after the synchronous batch has been drained.
+struct AccessFrame {
+    int script_id = 0;
+    int line = 0;
+    int column = 0;
+    std::string script_name;
+    std::string function_name;
+};
+
+using FrameRef = std::shared_ptr<const AccessFrame>;
+
+struct AccessSource {
+    FrameRef location;
+    std::vector<FrameRef> frames;
+};
+
 struct AccessEvent {
+    AccessSource source;
     std::uint64_t seq = 0;
     std::uint64_t generation = 0;
     std::uint64_t object_id = 0;
     std::string object_type;
     std::string label;
     std::string member;
-    std::string member_kind;  // optional "symbol" for observed well-known Symbol keys
-    std::string operation;   // get | set | call | get_probe | get_method |
+    std::string member_kind;  // optional "symbol" for symbol keys
+    std::string operation;   // get | set | set_attempt | call | get_probe | get_method |
                              // has | delete | own_keys |
                              // get_own_property_descriptor | define_property
     std::string phase;       // "enter"
-    std::string resolution;  // non-empty only for get_probe
+    std::string resolution;  // reason for a probe, rejection or attempted write
     std::string resource_name;
     std::string source_kind;
     // Step 6a completion fields for generic HostObject get/set/call. They are
     // attached to the same event after dispatch; get_probe and independent
     // native callbacks leave them empty.
-    std::string outcome;        // "returned" | "threw"
+    std::string promise_state;  // state at the host return, when applicable
+    std::string outcome;        // "returned" | "threw" | "attempted" | "rejected"
     std::string value_type;     // optional trusted native interface name
     std::string value_summary;  // get/set
     std::uint64_t argument_count = 0;
@@ -90,7 +109,34 @@ struct AccessCompletion {
     std::string exception_location;
 };
 
+// Async metadata has its own batch. A host Promise is correlated by the
+// originating access sequence, even after the synchronous batch was drained.
+struct AsyncAccessEvent {
+    AccessSource source;
+    std::uint64_t generation = 0;
+    std::uint64_t origin_seq = 0;
+    std::uint64_t object_id = 0;
+    std::string object_type;
+    std::string label;
+    std::string member;
+    std::string member_kind;
+    std::string source_kind;
+    std::string resource_name;
+    std::string kind;
+    std::string outcome;
+    std::string value_summary;
+    std::string value_type;
+    std::string exception_name;
+    std::string exception_message;
+    std::string exception_location;
+    std::string exception_stack;
+    bool unhandled = false;
+};
+
 struct AccessSnapshot {
+    std::vector<AsyncAccessEvent> async_events;
+    std::size_t pending_promises = 0;
+    std::uint64_t dropped_async_events = 0;
     std::vector<AccessEvent> events;
     bool enabled = false;
     std::uint64_t generation = 0;
@@ -152,6 +198,12 @@ public:
         return enabled_.load(std::memory_order_acquire);
     }
 
+    // Suppresses the internal V8 CreateDataProperty -> NamedPropertyQueryCallback
+    // probe that immediately follows a pass-through setter at the exact same JS
+    // instruction position (script_id, line, column).
+    void mark_setter_passthrough(const void* identity, std::string_view member) noexcept;
+    bool consume_setter_passthrough(const void* identity, std::string_view member) noexcept;
+
     // Record an event before the concrete host operation runs. Returns the
     // event's seq when it was retained, or 0 when tracing is disabled,
     // the capacity is full, or allocation failed. Never throws.
@@ -170,7 +222,17 @@ public:
     // Attach completion data to a retained event. No-op if the seq is no longer
     // present (cleared/stopped between enter and completion). Never throws and
     // never performs V8/Python work while holding the trace mutex.
-    void complete(std::uint64_t seq, AccessCompletion completion) noexcept;
+    void complete(std::uint64_t seq, AccessCompletion completion,
+                  v8::Local<v8::Value> result = {}) noexcept;
+
+    // Only called under the context guard. Never install Promise handlers or
+    // run JavaScript for diagnostics. V8 handles must be reset before disposal.
+    void record_callback_error(std::string_view kind, v8::Local<v8::Value> error,
+                               v8::Local<v8::Message> message) noexcept;
+    void observe_rejection(v8::Local<v8::Promise> promise) noexcept;
+    void reset_async() noexcept;
+    void capture_async_source(AsyncAccessEvent& event, v8::Local<v8::StackTrace> stack,
+                              v8::Local<v8::Message> message) noexcept;
 
     // Consume the completed batch; sequence/generation/object IDs are preserved.
     AccessSnapshot drain();
@@ -212,7 +274,31 @@ private:
     v8::Isolate* origin_isolate_ = nullptr;
     std::unordered_set<int> runtime_script_ids_;
     OriginMark origin_;
+    struct PendingSetterPassthrough {
+        const void* identity = nullptr;
+        std::string member;
+        int script_id = 0;
+        int line = -1;
+        int column = -1;
+    };
+    PendingSetterPassthrough pending_setter_;
     int user_stack_depth() noexcept;
+    // Per-drain, bounded cache keyed by V8 script id and UTF-16 source offset.
+    std::unordered_map<std::uint64_t, FrameRef> frame_cache_;
+    FrameRef copy_frame(v8::Local<v8::StackFrame> frame);
+    AccessSource capture_source(bool detailed, v8::Local<v8::StackTrace> stack = {}) noexcept;
+
+    struct ObservedPromise {
+        v8::Global<v8::Promise> handle;
+        AsyncAccessEvent event;
+    };
+    static constexpr std::size_t kAsyncLimit = 1000;
+    std::vector<ObservedPromise> pending_promises_;
+    std::vector<ObservedPromise> rejection_candidates_;
+    std::vector<AsyncAccessEvent> callback_errors_;
+    std::uint64_t dropped_async_events_ = 0;
+    void observe_return(std::uint64_t seq, v8::Local<v8::Promise> promise) noexcept;
+    void drain_async(AccessSnapshot& snapshot) noexcept;
 };
 
 // Recover the Page-owned trace from the isolate embedder slot. Returns nullptr

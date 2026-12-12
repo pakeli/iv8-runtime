@@ -49,7 +49,7 @@ def test_cookie_and_nested_host_output(capsys):
         capsys.readouterr()
         assert page.eval("document.cookie") == ""
         assert capsys.readouterr().out.splitlines() == [
-            "GET window.document -> <HTMLDocument>", 'GET document.cookie -> ""']
+            "[<eval>:1:1] GET window.document -> <HTMLDocument>", '[<eval>:1:10] GET document.cookie -> ""']
         page.eval("document.querySelector('#item'); navigator; location; crypto.subtle")
         output = capsys.readouterr().out
         for expected in ['CALL document.querySelector("#item") -> <HTMLDivElement>',

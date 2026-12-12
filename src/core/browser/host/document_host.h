@@ -135,15 +135,16 @@ public:
 
     // Build a plain JS Array of host objects for arbitrary `nodes` (same wrapping
     // as document.scripts — no NodeList/HTMLCollection, no identity guarantee).
-    v8::Local<v8::Array> nodes_array(v8::Isolate* isolate,
-                                     v8::Local<v8::Context> context,
-                                     const std::vector<DomNode*>& nodes);
+    v8::Local<v8::Object> nodes_array(v8::Isolate* isolate,
+                                      v8::Local<v8::Context> context,
+                                      const std::vector<DomNode*>& nodes,
+                                      bool trace_result = true);
 
     // Element-only collection array. Kept as a separate name so callers that
     // expect element results stay explicit; the inputs are already element-filtered.
-    v8::Local<v8::Array> elements_array(v8::Isolate* isolate,
-                                        v8::Local<v8::Context> context,
-                                        const std::vector<DomNode*>& nodes);
+    v8::Local<v8::Object> elements_array(v8::Isolate* isolate,
+                                         v8::Local<v8::Context> context,
+                                         const std::vector<DomNode*>& nodes);
 
     // M11-48: DOM textContent assignment. Replaces all children with zero or one
     // Text node and queues one childList record (removed old children + the new

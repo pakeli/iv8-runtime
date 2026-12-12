@@ -2563,7 +2563,7 @@
           "presence": "declared_present_in_source",
           "status": "deterministic",
           "kind": "property",
-          "behavior": "Always null; no parent frame browsing context exists.",
+          "behavior": "Configurable enumerable native accessor returning null; no parent frame browsing context exists.",
           "tags": [
             "fixed_return",
             "single_context"
@@ -2571,8 +2571,8 @@
           "evidence": [
             {
               "path": "src/core/browser/window/window_metadata.cpp",
-              "line": 181,
-              "anchor": "if (name == \"frameElement\")"
+              "line": 250,
+              "anchor": "void window_frame_element_getter("
             }
           ]
         },

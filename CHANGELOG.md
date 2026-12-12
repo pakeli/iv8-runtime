@@ -3,11 +3,159 @@
 按版本记录用户可见的修改、验证结果和对应产物，最新版本在前。
 
 从 2026-12-02 起，修改 iv8 代码后重新编译，必须先递增
-`pyproject.toml` 中的包版本号，再更新本文件。当前增量修复默认递增末位：
-`0.0.1 → 0.0.2 → 0.0.3`。构建前标明待验证，测试和安装后补齐实际结果。
+`pyproject.toml` 中的包版本号，再更新本文件（历史增量演进为 `0.0.1 → 0.0.2 → 0.0.3`；
+2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.1.0 — 2026-12-12 稳定版
+
+状态：稳定版 12 组构建与验证通过。[正式发布及下载](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0) · [发布说明](docs/release_notes_v1.1.0.md) · [各平台完整文件名、SHA-256 和验证记录](docs/release_1_1_0.md)。
+
+- 将冻结的 V8 15.0.245.19 运行时及 MON-A1 至 MON-A5 监控功能提升为稳定版。更新包描述和稳定状态，保留 Python、C++ 和 V8 源码版本。
+- 支持 CPython 3.11–3.14 的 macOS arm64、Windows x64 和 Linux x86-64。Page 是离线浏览器环境子集，网络传输、完整渲染和完整异步父栈不在范围内。
+- 固定 5 个 Chrome 对照脚本的 LF 换行。正式发布从同一构建提交收集全部验收过的 wheel，避免标签触发重复上传。
+- 构建提交 `d1470923e5ecca4beae6d43d7459ebca89341483`，树 `7baf5da605e071c64e8a8a7b15e2db55891a17db`。207 项构建输入中只有包元数据与冻结候选版不同。V8 版本固定为 15.0.245.19。
+- 每组专项均通过 1523 项。macOS arm64 与 Linux x86-64 各组全量 3898 通过、2 跳过，Windows x64 各组全量 3896 通过、4 跳过。16 组常规 CI 和 Linux V8 检查通过。审计了所有 wheel 的 RECORD、许可证、ABI 和原生架构。
+- macOS 安装在独立的 CPython 3.11–3.14 环境，未覆盖现有安装。Linux、Windows 在 CI 临时环境中分别安装验证。本地[源码清单](data/release-1.1.0-2026-12-12/1.1.0/source-manifest.json)和[验证清单](data/release-1.1.0-2026-12-12/1.1.0/verification.json)关联各平台安装收据、运行及产物编号。
+
+## 1.0.8 — 2026-12-12 MON-A5 源码定位和重点操作调用栈
+
+状态：2026-12-12 功能冻结候选版 12 组验证通过。macOS 本地和 Linux 使用 17d8422，Windows 使用仅修正检出换行的 b3595be。207 项构建输入完全相同。各组发布专项 1523 通过，macOS 和 Linux 各组全量 3898 通过、2 跳过，Windows 各组 3896 通过、4 跳过。详见[候选版审查及产物记录](docs/release_1_0_8_freeze.md)。
+
+- 调试日志前置脚本名、行号和列号。通过 V8 原生帧识别用户代码，过滤运行时脚本，无法可靠定位时显示 `[unknown]`。
+- 确认缺失的读取、写入尝试、同步调用异常、Promise 拒绝和异步异常最多展开 5 层用户帧。同批次仅折叠重复栈，保留操作及其原始顺序。
+- Promise 结算沿用发起位置，失败时优先显示可用的错误栈。没有新增配置、Inspector 依赖或完整异步父链追踪。
+- Chrome 158 对照中的三个列号和用户调用链一致。专项 **25 passed**，聚焦 **1630 passed, 1 skipped**，移动审计 **83 passed**，全量离线 **3898 passed, 2 skipped**。两个跳过项仅适用于未链接 V8 的构建。每 1 万次重复读取，debug 普通访问中位耗时增加 6.676 毫秒，缺失读取增加 11.060 毫秒。详见[验证报告](docs/mon_a5_access_locations.md)。
+- 基于提交 `9ce7b954c814b8199fee1e64d664a9e0fe893962` 和[源码清单](data/mon-a5-2026-12-12/source-manifest.json)。207 项构建输入中 10 项变更。已安装到 `data/mon-a5-2026-12-12/venv` 并逐文件核对 14 个包内文件。[安装收据](data/mon-a5-2026-12-12/installation.json)和[验证清单](data/mon-a5-2026-12-12/verification-manifest.json)均保留。
+- [`liv8-1.0.8-cp311-cp311-macosx_11_0_arm64.whl`](data/mon-a5-2026-12-12/dist/liv8-1.0.8-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `ac0fb6a49555f110284841123693cf3088892d5b158a68f96586f3d8fad649f8`。
+
+## 1.0.7 — 2026-12-12 MON-A4 异步异常和 Promise 结果监控
+
+状态：macOS arm64 / CPython 3.11.18 构建及独立安装验证通过。其他平台及 ABI 的发布验证待完成。
+
+- 在调试模式记录宿主 API 返回的 Promise 初始状态，用原访问序号关联后续成功或拒绝结果。只观察已有执行批次，不注册 Promise 处理器，不主动推动任务队列。
+- 记录异步回调失败和批次结束时仍未处理的拒绝。保留现有 `capture_async_errors()` 开关及读取语义，独立限制诊断队列，页面重载和销毁时释放句柄。
+- 跨批次只保留弱引用。已回收的 Promise 无法补记，未观测任意用户 Promise 链或精确结算时刻。
+- MON-A4 专项 **32 passed**，聚焦 **1158 passed, 1 skipped**，移动审计 **83 passed**，全量离线 **3873 passed, 2 skipped**。两个跳过项仅适用于未链接 V8 的构建。详见[边界与验证报告](docs/mon_a4_async_monitoring.md)。
+- 基于 MON-A3 提交 `217d26e70d2de7a8c78b70c3517a9dac71bfa909` 和[源码清单](data/mon-a4-2026-12-12/source-manifest.json)。206 项构建输入中 15 项变更。安装在独立环境 `data/mon-a4-2026-12-12/venv`，已核对 14 个包内文件，保留[安装收据](data/mon-a4-2026-12-12/installation.json)及[验证清单](data/mon-a4-2026-12-12/verification-manifest.json)。
+- [`liv8-1.0.7-cp311-cp311-macosx_11_0_arm64.whl`](data/mon-a4-2026-12-12/dist/liv8-1.0.7-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `17252ee8f0fa07441c819b3003fdce01301a12d9046284e299cfb3622c47aef6`。
+
+## 1.0.6 — 2026-12-12 MON-A3 符号协议、非法接收者和只读写入监控
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。其他平台及 ABI 的发布验证待完成。
+
+- 继承 1.0.5 的调试监控改动。两个集合接口的 6 个原生绑定在 prod 和 debug 均按 Chrome 158 校正。新增符号协议、独立回调非法接收者和只读写入尝试的监控。
+- 依据实际属性描述符识别无 setter 的访问器，补齐 NamedNodeMap 和被拒绝的代理赋值记录。区分只读写入尝试、赋值返回 false 和成功写入。
+- 修正自定义 Symbol 名的重复转义，补齐 Symbol.species 和 Symbol.matchAll 身份识别。更新离线回归和三端发布聚焦列表。
+- 普通对象和未安装拦截器的直接操作仍有观测边界，异步结算留给 MON-A4。
+- 专项 **48 passed**，聚焦 **947 passed, 1 skipped**，移动审计 **83 passed**，全量离线 **3841 passed, 2 skipped**。两个跳过项仅适用于未链接 V8 的构建。详见 [MON-A3 边界与验证报告](docs/mon_a3_protocols_and_attempts.md)。
+- 以本地标签 `v1.0.4`（`626f3fa787abd5a49989f2588107820a69b38a4c`）及[工作树源码清单](data/mon-a3-1.0.6-2026-12-12/source-manifest.json)为构建输入。205 项输入中 23 项变更。已核对独立环境 `data/mon-a3-1.0.6-2026-12-12/venv` 的 14 个安装文件，保留[安装收据](data/mon-a3-1.0.6-2026-12-12/installation.json)和[验证清单](data/mon-a3-1.0.6-2026-12-12/verification-manifest.json)。
+- [`liv8-1.0.6-cp311-cp311-macosx_11_0_arm64.whl`](data/mon-a3-1.0.6-2026-12-12/dist/liv8-1.0.6-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `abf02ef2fbf0c736fe63534e8e3332bcfb69a72307d0c9dcd21b1b8f1f37edda`。
+
+## 1.0.5 — 2026-12-12 MON-A3 符号协议、非法接收者和只读写入尝试
+
+状态：初版验证未通过，保留作对照，后续修复使用 1.0.6。回退基线为本地标签 v1.0.4，对应提交 626f3fa787abd5a49989f2588107820a69b38a4c。
+
+- 为原生迭代协议、宿主返回值和缺失 Symbol 属性增加调试记录。区分内置符号、同名自定义符号及字符串。
+- 补充独立回调拒绝非法接收者时的异常记录。根据 Chrome 158 对照校正 HTMLCollection 和 HTMLAllCollection 的 length getter、item 和 namedItem 函数形态及接收者检查。
+- 新增只读写入尝试记录，由 V8 继续决定实际赋值结果。普通 JS 对象、未安装拦截器的直接写入以及异步结算不在本阶段范围内。
+- 首轮聚焦 **884 passed, 15 failed, 1 skipped**，首轮全量 **3778 passed, 15 failed, 2 skipped**，新增监控用例另测 **30 passed, 10 failed**。失败涉及私有构造器测试替身、旧覆盖预期、只读访问器漏记和符号格式。未进行跨平台发布。
+- macOS arm64 / CPython 3.11.18，liv8-1.0.5-cp311-cp311-macosx_11_0_arm64.whl，SHA-256 420a336943970b71fdf911ee7a65106737c1dcd6cb7b2fcc5c3c11dc831e1b0d。独立安装到 data/mon-a3-2026-12-12/venv。[源码清单](data/mon-a3-2026-12-12/source-manifest.json)、[安装收据](data/mon-a3-2026-12-12/installation.json)、[验证清单](data/mon-a3-2026-12-12/verification-manifest.json)。
+
+## 1.0.4 — 2026-12-12 History 深层对象、错误原因和缓冲区
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。已固化为本地回退标签 `v1.0.4`，提交 `626f3fa787abd5a49989f2588107820a69b38a4c`，205 项输入与构建时一致。跨平台发布验证待完成。
+
+- 使用显式栈遍历容器，保留结构化克隆原有的 512 层限制。History 的 debug 预处理独立执行，支持深层共享引用和循环的 `Error.cause`，并由 V8 校验最终的序列化结果。
+- 保留 History 中可调整大小的缓冲区、视图的动态长度和共享关系。已分离的缓冲区按 V8 规则抛出 `DataCloneError`。
+- debug 预处理设有 8192 层保护，以限制不断返回新对象的 getter。没有新增传输列表支持。
+- 新增测试 **34 passed**，聚焦 **509 passed, 1 skipped**，移动审计 **83 passed**，全量 **3793 passed, 2 skipped**。120 万次读取，12 次强制回收后临时结构计数均为零。详见[修复范围和验证报告](docs/mon_a2_review_repairs.md)。
+- 基于 `595171d072cc91b52b0a2043b9a705b74d4772ce` 和[工作树源码清单](data/review-repair-1.0.4-2026-12-12/source-manifest.json)。安装到独立环境 `data/review-repair-1.0.4-2026-12-12/venv`，已核对[安装收据](data/review-repair-1.0.4-2026-12-12/installation.json)和[验证清单](data/review-repair-1.0.4-2026-12-12/verification-manifest.json)。未覆盖既有环境。
+- [`liv8-1.0.4-cp311-cp311-macosx_11_0_arm64.whl`](data/review-repair-1.0.4-2026-12-12/dist/liv8-1.0.4-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `39ac6aa7a4507c189adeed3c375ec1bf957cff64023ea4391a24e0ca7bd09e0d`。
+
+## 1.0.3 — 2026-12-12 MON-A2 审查修复与 M1 值转换
+
+状态：macOS arm64 / CPython 3.11.18 本地验证通过。随后新增的 History 测试发现剩余差异，已转入 1.0.4。未进行跨平台发布验证。
+
+- 修复 debug 下 History 序列化的字段选择、共享引用、访问器、Map / Set 和不可克隆对象处理。结构化克隆与 Python 转换保留访问器接收者，克隆使用自有数据属性，避免触发原型 setter。
+- 修复 `navigator.vibrate` 数组重载和 `hasOwnProperty` 空接收者行为。临时结构的跟踪标记随 V8 弱引用回收。
+- 保留 JS 字符串与键中的未配对代理码元。完整转换大整数和 BigInt，保持负零及非有限数语义。
+- 保留现有单页面、无传输列表和有界克隆范围。未扩展浏览器 API 或 M1 公开接口。
+
+- 新增测试 **26 passed**，聚焦 **501 passed, 1 skipped**，移动审计 **83 passed**，全量 **3785 passed, 2 skipped**。后续补充的 8 个 History 用例在本版 **3 failed, 5 passed**。
+- Git 基线 `595171d072cc91b52b0a2043b9a705b74d4772ce`，另含[工作树源码清单](data/review-repair-2026-12-12/source-manifest.json)中的改动。独立环境 `data/review-repair-2026-12-12/venv`，[安装收据](data/review-repair-2026-12-12/installation.json)和[验证清单](data/review-repair-2026-12-12/verification-manifest.json)均保留。
+- `liv8-1.0.3-cp311-cp311-macosx_11_0_arm64.whl`，SHA-256 `a6d30b4ac02ab4480f1c4c1d51a9fa655dcbd12457b4aa781e1588608aaa9cf6`。
+
+## 1.0.2 — 2026-12-11 MON-A2 宿主返回数组与字典二次字段读取监控
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过（工作树候选）；跨平台发布验证待完成。
+
+- 主线 A 第二阶段（`MON-A2`）：在 `Page(mode="debug")` 下补齐宿主 API 返回数组与纯字典结构（`navigator.languages`、`navigator.userAgentData.brands` / `toJSON()` / `getHighEntropyValues()`、`navigator.storage.estimate()`、`StorageBucket.prototype.estimate()`、`performance.toJSON()` / `timing.toJSON()` / `navigation.toJSON()` / `PerformanceEntry.prototype.toJSON()`、`performance.getEntries*()`、`PerformanceObserver.supportedEntryTypes` / `takeRecords()` / `PerformanceObserverEntryList.prototype.getEntries*()` / 回调选项、`navigator.getGamepads()`、`navigator.getInstalledRelatedApps()`、`MediaDevices.enumerateDevices()` / `getSupportedConstraints()`、`DOMRectReadOnly.prototype.toJSON()`、`MediaDeviceInfo.prototype.toJSON()`、`InputDeviceInfo.prototype.getCapabilities()`、`MediaKeySystemAccess.prototype.getConfiguration()`、`MediaCapabilities` 结果、`LockManager.query()` 快照、`HTMLInputElement.validity` 及 DOM 快照 `NodeList` 数组）的二次字段/索引读取、缺失子属性 `undefined` 探测及存在性/结构查询追踪（`MutationObserver` 的 `records` 列表与 `MutationRecord.addedNodes` / `removedNodes` 保留既有静默普通数组契约）。
+- `Page()` / `Page(mode="prod")` 保持直接返回 100% 原始 V8 `Array` 与 `Object`，零代理、零开销（经 V8 Inspector 校验无 `[[Handler]]` / `[[Target]]` 内部属性）；`mode="debug"` 下保留 `Array.isArray`、`Object.getPrototypeOf`、`Object.isFrozen` / `Object.freeze`、数据描述符、`===` 单例身份、`JSON.stringify`、`to_py=True` 转换、`structuredClone` / `postMessage` / `history.pushState` / `Blob` / `MutationObserver` 参数兼容性，并抑制宿主 C++ `Promise::Resolver::Resolve` 内部首次外层 `.then` 探测噪声（同时保留 `Object.prototype.then` / `Array.prototype.then` 用户 getter 归因）。详细边界见 [MON-A2 边界与验证记录](docs/mon_a2_returned_structure_tracing.md)。
+- 针对性检查（16 模块）**318 passed**；`audit_move` 回归 **83 passed**；全量离线回归 **3759 passed, 2 skipped**。
+- wheel：`liv8-1.0.2-cp311-cp311-macosx_11_0_arm64.whl`（位于 `data/mon-a2-2026-12-11/dist/`，`11,679,054` 字节），SHA-256：`94fc157545dda5fefdcaeb489623c2c62b439f4684c09d4e195cd3b05309d985`。
+- [源码清单](data/mon-a2-2026-12-11/source-manifest.json)绑定已提交 Git 基线 `595171d072cc91b52b0a2043b9a705b74d4772ce`（`liv8 1.0.1`）及全部 205 个构建输入（其中 26 个构建输入相对 `1.0.1` 变更）；[独立安装收据](data/mon-a2-2026-12-11/installation.json)与[验证清单](data/mon-a2-2026-12-11/verification-manifest.json)记录独立环境 `/Users/lil/Desktop/iv8-runtime/data/mon-a2-2026-12-11/venv` 及 14 个包内文件逐字节校验。保留 `1.0.1`、`1.0.0`、`0.0.3`、`0.0.2`、`0.0.1` 历史产物，不修改用户既有 `iv8-test` 环境。
+
+## 1.0.1 — 2026-12-11 MON-A1 存在性与结构查询监控补齐
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过（提交 `595171d072cc91b52b0a2043b9a705b74d4772ce`）；跨平台发布验证待完成。
+
+- 主线 A 第一阶段（`MON-A1`）：在 `Page(mode="debug")` 下补齐实例级 `'prop' in target` 存在性检查追踪（输出 `HAS <target>.<prop> -> true/false`），覆盖 `HostObject`、`PluginArray` / `MimeTypeArray` / `Plugin`、`NamedNodeMap` / `DOMStringMap`、`HTMLCollection` / `HTMLAllCollection`、`Storage`（`localStorage` / `sessionStorage`）及 `CSSStyleDeclaration`，不额外触发用户 getter，并通过同指令位点透传标记消除属性赋值（`instance.x = 1`）触发的伪阳性 `has` 事件。
+- 将显式属性存在性、描述符、枚举与属性定义/删除查询目标从单一 `HostObject` 扩展至 `window`、WebIDL `Interface.prototype` 与接口构造器、`Storage`、`HTMLCollection` / `HTMLAllCollection` 及已登记的原生返回对象（如 `MutationRecord`、`FileReader`）；纯用户普通 JS 对象与语言内置原型保持静默，用户 `Proxy` 不提前解包，且未命中直接原生对象（`seq == 0`）时不压入 `kRuntime` 作用域以免吞没下游 `Proxy` 陷阱事件。
+- 在 `Page(mode="debug")` 初始化阶段统一安装显式结构查询与属性定义包装（新增 `Object.getOwnPropertyDescriptors`、`Object.getOwnPropertyNames`、`Object.getOwnPropertySymbols`、`Object.keys`、`Reflect.ownKeys`、`Object.defineProperty`、`Reflect.defineProperty`、`Reflect.deleteProperty` 接入 `AccessTrace`），确保用户首行缓存引用亦可被观测；`Page()` / `Page(mode="prod")` 保持原始 V8 内置函数零侵入（经 V8 Inspector 校验）。
+- 修复 `CSSStyleDeclaration` 脚本监控钩子 `script_call_end` 中 `has` / `own_keys` / `get_own_property_descriptor` / `delete` 返回值摘要未写入 `return_summary` 的问题，并清理 `window_metadata_value` 中已不再调用的 `frameElement` 遗留分支。不改变浏览器运行时能力边界；原始 `'prop' in window` 与 `'prop' in Interface.prototype` 因 V8 15.0 `NamedPropertyQueryCallback` 无法区分顶层 `var`/`function` 声明与原型链只读检查而保持不挂载底层拦截器（详见 [MON-A1 边界与验证记录](docs/mon_a1_existence_and_structural_queries.md)）。
+- 针对性检查（22 模块）**278 passed**；`audit_move` 回归 **83 passed**；全量离线回归 **3756 passed, 2 skipped**。
+- wheel：`liv8-1.0.1-cp311-cp311-macosx_11_0_arm64.whl`（位于 `data/mon-a1-2026-12-11/dist/`，`11,670,664` 字节），SHA-256：`050d4ae9c9b055ff7a997df093c16baaaa5fa464ec44d3a7f1265ce2abaaef5e`。
+- [源码清单](data/mon-a1-2026-12-11/source-manifest.json)绑定已提交 Git 基线 `d98974fbb6007b59104c4dbb780f5e5513b67cb0`（`liv8 1.0.0`）及全部 205 个构建输入（其中 15 个构建输入相对 `1.0.0` 变更）；[独立安装收据](data/mon-a1-2026-12-11/installation.json)与[验证清单](data/mon-a1-2026-12-11/verification-manifest.json)记录独立环境 `/Users/lil/Desktop/iv8-runtime/data/mon-a1-2026-12-11/venv` 及 14 个包内文件逐字节校验。保留 `1.0.0`、`0.0.3`、`0.0.2`、`0.0.1` 历史产物，不修改用户既有 `iv8-test` 环境。
+
+## 1.0.0 — 2026-12-11 版本基线升级至 1.0.0
+
+状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；其他平台/ABI 发布验证待完成。
+
+- 按用户要求将当前提交源码的包版本基线升级为 `1.0.0`，并约定后续主线 A（监控显微镜优化）改动版本号为 `1.0.1`。
+- 包含 `2026-12-06` `window.frameElement` 可配置原生 getter 修复及既有 `0.0.2`/`0.0.3` 运行时能力；除 `pyproject.toml` 版本元数据外，全部 204 个 C++/CMake/Python 运行时构建输入与 `0.0.3` 保持一致。不扩展子上下文或网络能力。
+- 同步三端发布门禁聚焦测试列表（补入 `test_frame_element_descriptor.py`）、`.gitattributes` fixture 换行规则，以及 `README.md`、`docs/project_guide_zh.md`、`docs/runtime_surface.md` 当前版本与属性说明。
+- 针对性检查 **97 passed**；`audit_move` 回归 **83 passed**；全量离线回归 **3751 passed, 2 skipped**。详细证据见 [修复与基线升级记录](docs/frame_element_descriptor.md#100-baseline-promotion--2026-12-11)。
+- wheel：`liv8-1.0.0-cp311-cp311-macosx_11_0_arm64.whl`（位于 `data/liv8-1.0.0-2026-12-11/dist/`），
+  SHA-256：`309d83c48387e1fbd00a5fb54e5009be7c8f79f83a66fd48e98e5f77c68f289a`。
+- [源码清单](data/liv8-1.0.0-2026-12-11/source-manifest.json)绑定 Git 基线 `ccaa4ecc260ea9023f61f8ad429618a146ee8c05` 及全部 205 个构建输入；
+  [独立安装收据](data/liv8-1.0.0-2026-12-11/installation.json)记录独立环境 `/Users/lil/Desktop/iv8-runtime/data/liv8-1.0.0-2026-12-11/venv` 与 14 个包内文件逐字节校验。
+- 保留 `0.0.3`、`0.0.2`、`0.0.1` 历史 wheel 与验证记录，不覆盖既有用户环境。
+
+## 0.0.3 — 2026-12-06 Window.frameElement 属性描述符修复
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过；其他平台/ABI 发布验证待完成。
+
+- 将已有的 `window.frameElement` 改为可配置、可枚举的原生 getter，
+  匹配 Chrome 158 的属性描述符、函数形状及接收者检查。
+- 保留单顶层上下文返回 `null` 的边界；不新增 iframe 上下文或网络能力。
+- 修正普通脚本 `Object.defineProperty(window, 'frameElement', ...)` 意外抛错的问题。
+- 详细参照、测试、构建与独立安装证据见
+  [修复记录](docs/frame_element_descriptor.md)。本次不覆盖既有测试环境。
+- 针对性 **26 passed**；全量 **3751 passed, 2 skipped**。修复前同一新增检查为
+  **3 failed, 1 passed**。初次使用外部测试解释器的完整运行有一项隔离子进程导入失败，
+  已改用候选环境自身解释器复验；无需修改测试或重新构建。
+- wheel：`liv8-0.0.3-cp311-cp311-macosx_11_0_arm64.whl`，
+  SHA-256：`6628f5a2542051df4a5189eb9dc28a2bdb773e3ea8308a6418acdbc3de2dbd4d`。
+- [源码清单](data/frame-element-2026-12-06/source-manifest.json)绑定 Git 基线及全部 205 个构建输入；
+  [独立安装收据](data/frame-element-2026-12-06/installation.json)核对 14 个包内文件。
+
 ## 0.0.2 — 2026-12-03 Python 包名迁移为 liv8
+
+2026-12-08 原版 Windows x64 / CPython 3.11、3.12 wheel **构建、安装与产物核验通过**。
+运行时使用已提交的 `ccaa4ecc260ea9023f61f8ad429618a146ee8c05`；205 个构建输入
+与既有 0.0.2 清单一致，保持版本 0.0.2，未包含 0.0.3 frameElement 修复。
+两个 ABI 各自：针对性 **52 passed, 1 skipped**，发布检查 **1372 passed**，
+全量 **3745 passed, 4 skipped**。run [47974681734](https://github.com/pakeli/iv8-runtime/actions/runs/47974681734)，
+独立构建驱动提交 `469374e1a55c53280f463c4774875a1e529a899a`。
+
+- cp311 wheel SHA-256：`9ee21774facb40690670a0342953ebef35b88722a75cabafe0a25ab2f72cd373`。
+- cp312 wheel SHA-256：`1e47d9e7b6d188ad67fb83f3950daac0f7848a7cc35446756fa9f3874611e555`。
+- 产物：`data/windows-cp311-cp312-2026-12-08/dist/`；旧 wheel 保留。
+- [源码/提交清单](data/windows-cp311-cp312-2026-12-08/build-source.json)、
+  [安装收据](data/windows-cp311-cp312-2026-12-08/installation.json)、
+  [详细报告](docs/liv8_windows_cp311.md#2026-12-08--windows-python-311312-重建)。
+  安装仅发生在临时 Windows runner，无用户环境替换；其他发布矩阵不在本次范围内。
 
 状态：macOS arm64 / CPython 3.11.18 本地构建及独立安装验证通过；跨平台发布验证待完成。
 

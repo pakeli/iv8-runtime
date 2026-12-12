@@ -89,8 +89,13 @@ def _path(event):
     label = event.get("label") or event.get("object_type") or "<unknown>"
     path = _inline(label)
     member = event.get("member", "")
-    if event.get("member_kind") == "symbol" and member == "Symbol.toStringTag":
-        return path + "[Symbol.toStringTag]"
+    if event.get("member_kind") == "symbol":
+        if member.startswith("Symbol(") and member.endswith(")"):
+            description = member[7:-1]
+            return path + "[Symbol(" + (_quoted(description) if description else "") + ")]"
+        if member.startswith("Symbol.") and _IDENTIFIER.fullmatch(member[7:]):
+            return path + "[" + member + "]"
+        return path + "[" + _quoted(member) + "]"
     if event.get("operation") == "own_keys":
         return path
     if _IDENTIFIER.fullmatch(member):
@@ -138,9 +143,12 @@ def _event_line(event, complete_strings=False):
             arguments = receiver + (", " + arguments if arguments else "")
             path += ".call"
         line = f"CALL {path}({arguments})"
-    elif operation == "set":
+    elif operation in ("set", "set_attempt"):
         value = _summary(event.get("value_summary"), "<value not recorded>", complete_strings,
                          event.get("value_type"))
+        if operation == "set_attempt":
+            reason = "read-only" if event.get("resolution") == "read_only" else "rejected"
+            return f"SET_ATTEMPT {path} = {value} [{reason}]"
         line = f"SET {path} = {value}"
     else:
         verb = {"get": "GET", "get_probe": "GET", "get_method": "METHOD",
@@ -157,6 +165,8 @@ def _event_line(event, complete_strings=False):
         if message.startswith(name + ": "):
             message = message[len(name) + 2:]
         return line + " !! " + _inline(name) + (": " + _inline(message) if message else "")
+    if event.get("promise_state"):
+        return f"{line} -> <Promise #{event['seq']} {event['promise_state']}>"
     if operation == "get_probe":
         return line + (" -> undefined" if event.get("resolution") == "missing"
                        else " -> <value not recorded>")
@@ -174,10 +184,75 @@ def _event_line(event, complete_strings=False):
     return line + " -> " + result
 
 
+def _async_line(event, complete_strings):
+    value = _summary(event["value_summary"], "<value not recorded>", complete_strings,
+                     event.get("value_type"))
+    if event["kind"] == "promise":
+        prefix = f"PROMISE #{event['origin_seq']} {_path(event)} {event['outcome']}"
+        if event["outcome"] == "fulfilled":
+            return prefix + " -> " + value
+        if event["unhandled"]:
+            prefix += " [unhandled]"
+    else:
+        prefix = "ASYNC_ERROR " + _inline(event["kind"])
+    name = event.get("exception_name")
+    message = event.get("exception_message")
+    detail = _inline(name) if name else value
+    if message:
+        detail += ": " + _inline(message)
+    location = event.get("exception_location")
+    if location and "location" not in event:
+        detail += " at " + _inline(location)
+    return prefix + " !! " + detail
+
+
+def _position(frame, cache):
+    if not frame or not frame["script_name"] or frame["line"] <= 0 or frame["column"] <= 0:
+        return "unknown"
+    # Native batches share the same frame object for repeated locations.
+    key = id(frame)
+    if key not in cache:
+        name = _inline(frame["script_name"]).replace("]", r"\u005d")
+        cache[key] = f"{name}:{frame['line']}:{frame['column']}"
+    return cache[key]
+
+
+def _append_event(lines, event, text, positions, seen):
+    # Historical reports predate the location field. New batches explicitly
+    # use None for accesses where V8 could not identify a user frame.
+    if "location" not in event:
+        lines.append(text)
+        return
+    lines.append(f"[{_position(event['location'], positions)}] {text}")
+    frames = event.get("call_stack")
+    if not frames:
+        return
+    # Compare the whole visible chain. Two callers of the same instruction
+    # must remain distinguishable, as must separate scripts with equal names.
+    chain = tuple((frame["script_id"], frame["script_name"], frame["line"],
+                   frame["column"], frame["function_name"]) for frame in frames)
+    key = (event["generation"], chain)
+    if key in seen:
+        return
+    seen.add(key)
+    for frame in frames:
+        name = _inline(frame["function_name"] or "<anonymous>")
+        lines.append(f"    at {name} ({_position(frame, positions)})")
+
+
 def format_access_trace(report):
     """Render one snapshot without inspecting live values or mutating events."""
     complete_strings = report.get("coverage", {}).get("string_capture") == "full"
-    lines = [_event_line(event, complete_strings) for event in report["events"]]
+    lines = []
+    positions = {}
+    seen = set()
+    for event in report["events"]:
+        _append_event(lines, event, _event_line(event, complete_strings), positions, seen)
+    for event in report.get("async_events", []):
+        _append_event(lines, event, _async_line(event, complete_strings), positions, seen)
+    dropped_async = report.get("dropped_async_events", 0)
+    if dropped_async:
+        lines.append(f"WARNING: {dropped_async} async observation(s) dropped.")
     dropped = report.get("dropped_events", 0)
     if dropped:
         lines.append(f"WARNING: {dropped} trace event(s) dropped "

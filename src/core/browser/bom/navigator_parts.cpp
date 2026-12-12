@@ -148,9 +148,7 @@ v8::Local<v8::Value> resolved_promise(v8::Isolate* isolate,
     if (!v8::Promise::Resolver::New(context).ToLocal(&resolver)) {
         return v8::Undefined(isolate);
     }
-    (void)access_user_operation(isolate, [&] {
-        return resolver->Resolve(context, value);
-    });
+    (void)resolve_host_promise_value(isolate, context, resolver, value);
     return resolver->GetPromise();
 }
 

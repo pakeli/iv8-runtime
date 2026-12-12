@@ -17,10 +17,9 @@ void resolve_related_applications(const v8::FunctionCallbackInfo<v8::Value>& inf
     auto resolver = info.Data().As<v8::Promise::Resolver>();
     // Materialize the snapshot only at delivery. Resolving an Array may read a
     // user-defined inherited `then`; that is user work, never a diagnostic read.
-    auto applications = v8::Array::New(isolate, 0);
-    (void)access_user_operation(isolate, [&] {
-        return resolver->Resolve(context, applications);
-    });
+    auto applications = trace_returned_structure(
+        isolate, context, v8::Array::New(isolate, 0), "navigator.relatedApps");
+    (void)resolve_host_promise_value(isolate, context, resolver, applications);
 }
 
 }  // namespace
@@ -56,7 +55,7 @@ v8::Local<v8::Value> empty_gamepad_snapshot(v8::Isolate* isolate,
         if (!snapshot->CreateDataProperty(context, index, v8::Null(isolate)).FromMaybe(false))
             return v8::Undefined(isolate);
     }
-    return snapshot;
+    return trace_returned_structure(isolate, context, snapshot, "navigator.gamepads");
 }
 
 v8::Local<v8::Value> empty_related_applications(v8::Isolate* isolate,

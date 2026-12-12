@@ -10,6 +10,7 @@
 #include "iv8/web_interface.h"
 #include "iv8/web_method.h"
 #include "../internal/common.h"
+#include "../web/structured_clone.h"
 #include "window_trace_support.h"
 
 namespace iv8::browser {
@@ -129,7 +130,13 @@ v8::Local<v8::Value> HistoryHost::call_method(v8::Isolate* isolate,
         if (has_url && !to_text(isolate, context, args[2], &requested)) return v8::Undefined(isolate);
         std::vector<std::uint8_t> serialized;
         if (!access_user_operation(isolate, [&] {
-                return serialize_history_state(isolate, context, args[0], name, &serialized);
+                auto state_value = args[0];
+                auto* trace = access_trace_from_isolate(isolate);
+                if (trace && trace->enabled() && state_value->IsObject() &&
+                    !prepare_history_state(isolate, context, state_value, name).ToLocal(&state_value)) {
+                    return false;
+                }
+                return serialize_history_state(isolate, context, state_value, name, &serialized);
             })) return v8::Undefined(isolate);
         std::string url = entries_[current_].url;
         if (has_url && !requested.empty()) {

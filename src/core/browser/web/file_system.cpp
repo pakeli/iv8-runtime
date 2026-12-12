@@ -50,7 +50,7 @@ v8::Local<v8::Value> resolved(v8::Isolate* isolate, v8::Local<v8::Context> conte
     v8::Local<v8::Value> value) {
     v8::Local<v8::Promise::Resolver> resolver;
     if (!v8::Promise::Resolver::New(context).ToLocal(&resolver)) return v8::Undefined(isolate);
-    if (!access_user_operation(isolate, [&] { return resolver->Resolve(context, value); }).FromMaybe(false))
+    if (!resolve_host_promise_value(isolate, context, resolver, value).FromMaybe(false))
         return v8::Undefined(isolate);
     return resolver->GetPromise();
 }
@@ -497,7 +497,9 @@ public:
             auto estimate = v8::Object::New(isolate);
             (void)estimate->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "usage"), v8::Integer::New(isolate, 0));
             (void)estimate->CreateDataProperty(context, v8::String::NewFromUtf8Literal(isolate, "quota"), v8::Number::New(isolate, kOfflineStorageQuota));
-            return resolved(isolate, context, estimate);
+            return resolved(
+                isolate, context,
+                trace_returned_structure(isolate, context, estimate, "StorageEstimate"));
         }
         if (name == "getDirectory") {
             if (origin_.empty() || store_ == nullptr) {

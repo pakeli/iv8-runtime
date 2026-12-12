@@ -1,0 +1,6 @@
+{
+  "probeSHA256": "ff2ca0fa040119ae25d31d81db31d1039ddeac9de7bdb3bbbdcb08be70f02983",
+  "browserReferenceSHA256": "d53832d005f216669c393b077edeaf782914824a902b492ba1060f65a7ca8e80",
+  "capturedOn": "2026-12-06",
+  "conditions": "isolated local Chrome about:blank; no target site requests"
+}

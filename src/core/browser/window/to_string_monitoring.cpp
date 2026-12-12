@@ -17,11 +17,12 @@ namespace {
 
 // Dense private data: original functions, their observers, then owner tokens.
 constexpr int kFunctionOriginal = 0;
-constexpr int kObjectOriginal = 1;
-constexpr int kFunctionObserver = 2;
-constexpr int kObjectObserver = 3;
-constexpr int kFunctionIdentity = 4;
-constexpr int kObjectIdentity = 5;
+constexpr int kBuiltinCount = 3;
+constexpr int kFunctionObserver = kBuiltinCount;
+constexpr int kObjectObserver = kFunctionObserver + 1;
+constexpr int kHasOwnObserver = kFunctionObserver + 2;
+constexpr int kFunctionIdentity = 2 * kBuiltinCount;
+constexpr int kObjectIdentity = kFunctionIdentity + 1;
 
 enum class PropertyKind { kAbsent, kData, kAccessor, kProxy, kUnknown };
 struct SafeProperty {
@@ -90,6 +91,11 @@ bool tag_needs_native_reentry(v8::Isolate* isolate, v8::Local<v8::Context> conte
         return native_callable(isolate, context, property.value, depth + 1);
     if (property.kind != PropertyKind::kProxy) return true;
     auto proxy = property.value.As<v8::Proxy>();
+    if (is_traced_returned_structure_proxy(proxy)) {
+        auto target = proxy->GetTarget();
+        return target->IsObject() && tag_needs_native_reentry(
+            isolate, context, target.As<v8::Object>(), depth + 1);
+    }
     auto handler = proxy->GetHandler();
     if (!handler->IsObject()) return false;
     const auto trap = find_real_property(isolate, context, handler.As<v8::Object>(),
@@ -197,12 +203,11 @@ void to_string_apply(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (function_call) {
         // Only our own monitoring entries are transparent to the stringifier.
         // User callable/revoked Proxies retain V8's ordinary native-source result.
-        for (const auto index : {kFunctionObserver, kObjectObserver}) {
+        for (const auto index : {kFunctionObserver, kObjectObserver, kHasOwnObserver}) {
             v8::Local<v8::Value> observer;
             if (!data->Get(context, index).ToLocal(&observer)) return;
             if (!receiver->StrictEquals(observer)) continue;
-            if (!data->Get(context, index == kFunctionObserver ? kFunctionOriginal : kObjectOriginal)
-                    .ToLocal(&receiver)) return;
+            if (!data->Get(context, index - kFunctionObserver).ToLocal(&receiver)) return;
             break;
         }
     }
@@ -260,7 +265,8 @@ bool prototype_and_method(v8::Isolate* isolate, v8::Local<v8::Context> context,
 
 }  // namespace
 
-bool install_to_string_monitoring(v8::Isolate* isolate, v8::Local<v8::Context> context) {
+bool install_to_string_monitoring(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                                  v8::FunctionCallback has_own_apply) {
     auto runtime_origin = access_runtime_scope(isolate);
     auto global = context->Global();
     auto marker = v8::Private::ForApi(isolate,
@@ -268,12 +274,19 @@ bool install_to_string_monitoring(v8::Isolate* isolate, v8::Local<v8::Context> c
     v8::Local<v8::Value> installed;
     if (!global->GetPrivate(context, marker).ToLocal(&installed)) return false;
     if (installed->IsArray()) return true;
-    v8::Local<v8::Object> prototypes[2];
-    v8::Local<v8::Function> originals[2];
+    v8::Local<v8::Object> prototypes[kBuiltinCount];
+    v8::Local<v8::Function> originals[kBuiltinCount];
     if (!prototype_and_method(isolate, context, "Function", prototypes[0], originals[0]) ||
         !prototype_and_method(isolate, context, "Object", prototypes[1], originals[1])) return false;
-    auto data = v8::Array::New(isolate, 6);
-    for (int index = 0; index < 2; ++index) {
+    auto to_string = v8::String::NewFromUtf8Literal(isolate, "toString");
+    auto has_own = v8::String::NewFromUtf8Literal(isolate, "hasOwnProperty");
+    v8::Local<v8::Value> original_has_own;
+    prototypes[2] = prototypes[1];
+    if (!prototypes[2]->Get(context, has_own).ToLocal(&original_has_own) ||
+        !original_has_own->IsFunction()) return false;
+    originals[2] = original_has_own.As<v8::Function>();
+    auto data = v8::Array::New(isolate, 3 * kBuiltinCount);
+    for (int index = 0; index < kBuiltinCount; ++index) {
         const auto* identity = native_api_identity(isolate, prototypes[index]);
         if (identity == nullptr ||
             !data->CreateDataProperty(context, index, originals[index]).FromMaybe(false) ||
@@ -282,18 +295,19 @@ bool install_to_string_monitoring(v8::Isolate* isolate, v8::Local<v8::Context> c
         auto handler = v8::Object::New(isolate);
         v8::Local<v8::Function> apply;
         v8::Local<v8::Proxy> observer;
+        auto callback = index == 2 ? has_own_apply : &to_string_apply;
         if (!handler->SetPrototype(context, v8::Null(isolate)).FromMaybe(false) ||
-            !make_web_method(isolate, context, "apply", 3, &to_string_apply, data).ToLocal(&apply) ||
+            !make_web_method(isolate, context, "apply", 3, callback, data).ToLocal(&apply) ||
             !handler->CreateDataProperty(context,
                 v8::String::NewFromUtf8Literal(isolate, "apply"), apply).FromMaybe(false) ||
             !v8::Proxy::New(context, originals[index], handler).ToLocal(&observer) ||
             !data->CreateDataProperty(context, kFunctionObserver + index, observer).FromMaybe(false)) return false;
     }
-    for (int index = 0; index < 2; ++index) {
+    for (int index = 0; index < kBuiltinCount; ++index) {
         v8::Local<v8::Value> observer;
         if (!data->Get(context, kFunctionObserver + index).ToLocal(&observer) ||
             !prototypes[index]->DefineOwnProperty(context,
-                v8::String::NewFromUtf8Literal(isolate, "toString"), observer, v8::DontEnum).FromMaybe(false)) return false;
+                index == 2 ? has_own : to_string, observer, v8::DontEnum).FromMaybe(false)) return false;
     }
     return global->SetPrivate(context, marker, data).FromMaybe(false);
 }

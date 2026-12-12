@@ -92,7 +92,8 @@ def test_failed_debug_constructor_disposes_native_page_and_preserves_original_er
             if cleanup_failure is not None:
                 raise cleanup_failure
 
-    def allocate_native_page(environment):
+    def allocate_native_page(environment, *, debug_global):
+        assert debug_global is True
         operations.append(("allocate",))
         return FailingNativePage()
 

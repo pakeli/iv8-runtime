@@ -133,7 +133,8 @@ public:
             if (!values.As<v8::Array>()->Get(context, static_cast<std::uint32_t>(indices[index])).ToLocal(&entry) ||
                 !out->CreateDataProperty(context, index, entry).FromMaybe(false)) return v8::Undefined(isolate);
         }
-        return out;
+        return trace_returned_structure(
+            isolate, context, out, "PerformanceObserverEntryList.entries");
     }
 };
 
@@ -230,7 +231,8 @@ v8::Local<v8::Value> ObserverHost::call_method(v8::Isolate* isolate,
             }
         }
         buffer_.clear();
-        return out;
+        return trace_returned_structure(
+            isolate, context, out, "PerformanceObserver.records");
     }
     const std::string prefix = "Failed to execute 'observe' on 'PerformanceObserver': ";
     v8::Local<v8::Value> options = args.Length() ? args[0] : v8::Undefined(isolate).As<v8::Value>();
@@ -319,9 +321,11 @@ void ObserverHost::deliver(v8::Isolate* isolate, v8::Local<v8::Context> context,
         if (!options->CreateDataProperty(context, v8_string(isolate, "droppedEntriesCount").As<v8::Name>(), v8::Integer::New(isolate, 0)).FromMaybe(false)) return;
         requires_dropped_entries_ = false;
     }
+    auto traced_options = trace_returned_structure(
+        isolate, context, options, "PerformanceObserverCallbackOptions");
     v8::Local<v8::Value> callback;
     if (!wrapper->GetPrivate(context, observer_slot(isolate, "iv8.perfObserver.callback")).ToLocal(&callback)) return;
-    v8::Local<v8::Value> args[] = {list, wrapper, options};
+    v8::Local<v8::Value> args[] = {list, wrapper, traced_options};
     v8::TryCatch caught(isolate);
     v8::Local<v8::Value> ignored;
     if (!access_user_operation(isolate, [&] {
@@ -337,10 +341,24 @@ void ObserverHost::deliver(v8::Isolate* isolate, v8::Local<v8::Context> context,
 
 void supported_types_getter(const v8::FunctionCallbackInfo<v8::Value>& args) {
     auto isolate = args.GetIsolate();
-    const auto sequence = native_api_trace_record(isolate, args.Data().As<v8::Object>(),
+    auto context = isolate->GetCurrentContext();
+    auto raw = args.Data().As<v8::Object>();
+    const auto sequence = native_api_trace_record(isolate, raw,
         "PerformanceObserver", "supportedEntryTypes", AccessOperation::kGet);
     AccessCallCompletion completion(isolate, sequence, args);
-    args.GetReturnValue().Set(args.Data());
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace != nullptr && trace->enabled()) {
+        auto cache_slot = observer_slot(isolate, "iv8.perfObserver.tracedSupportedTypes");
+        v8::Local<v8::Value> cached;
+        if (!raw->GetPrivate(context, cache_slot).ToLocal(&cached) || !cached->IsObject()) {
+            cached = trace_returned_structure(
+                isolate, context, raw, "PerformanceObserver.supportedEntryTypes");
+            (void)raw->SetPrivate(context, cache_slot, cached);
+        }
+        args.GetReturnValue().Set(cached);
+        return;
+    }
+    args.GetReturnValue().Set(raw);
 }
 
 bool order_constructor_last(v8::Isolate* isolate, v8::Local<v8::Context> context,

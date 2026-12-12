@@ -120,7 +120,7 @@ public:
     // validated and fully resolved by the Python facade (every field is set). It is
     // stored for the page's lifetime and re-applied by every install_page, so a
     // load() generation reports identical values.
-    explicit PageState(HostEnvironment environment);
+    explicit PageState(HostEnvironment environment, bool debug_global = false);
     ~PageState();
 
     PageState(const PageState&) = delete;
@@ -152,6 +152,7 @@ public:
         const v8::Global<v8::Object>** out_weak_wrapper = nullptr);
     void collect_garbage_for_testing();
     std::size_t ephemeral_host_object_count();
+    std::size_t traced_structure_count();
     // Virtual OPFS contents survive generations and remain private to this Page.
     browser::FileSystemStore* file_system_store();
     std::string file_system_origin() const;
@@ -397,6 +398,7 @@ private:
     // reverse declaration order) — NavigatorHost / ScreenHost hold a raw pointer to
     // it and must never outlive it. Fixed after construction (no setter).
     HostEnvironment environment_;
+    const bool debug_global_;
     std::shared_ptr<ContextState> state_;
     // M11-37: performance mark/measure entries for the current generation.
     std::unique_ptr<PerformanceStore> performance_store_;

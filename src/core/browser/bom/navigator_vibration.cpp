@@ -6,6 +6,7 @@
 #include <string>
 
 #include "iv8/access_origin.h"
+#include "iv8/access_summary.h"
 #include "../internal/common.h"
 #include "../internal/trace_hooks.h"
 #include "../internal/web_idl_primitive.h"
@@ -67,12 +68,14 @@ bool pattern_number(v8::Isolate* isolate, v8::Local<v8::Context> context,
 }
 
 bool array_pattern(v8::Isolate* isolate, v8::Local<v8::Context> context,
-    v8::Local<v8::Array> array) {
+    v8::Local<v8::Array> array, v8::Local<v8::Object> receiver) {
     // Chrome's real-Array overload bypasses Symbol.iterator, and observes a
     // changed length after each element conversion rather than snapshotting it.
     for (std::uint32_t index = 0; index < array->Length(); ++index) {
         v8::Local<v8::Value> item;
-        if (!access_user_operation(isolate, [&] { return array->Get(context, index); }).ToLocal(&item) ||
+        if (!access_user_operation(isolate, [&] {
+                return array->Get(context, v8::Integer::NewFromUnsigned(isolate, index), receiver);
+            }).ToLocal(&item) ||
             !pattern_number(isolate, context, item, false)) return false;
     }
     return true;
@@ -117,8 +120,9 @@ v8::Local<v8::Value> navigator_vibrate(v8::Isolate* isolate,
     }
     const auto input = arguments[0];
     bool valid = false;
-    if (input->IsArray()) {
-        valid = array_pattern(isolate, context, input.As<v8::Array>());
+    const auto target = unwrap_traced_returned_structure(input);
+    if (target->IsArray()) {
+        valid = array_pattern(isolate, context, target.As<v8::Array>(), input.As<v8::Object>());
     } else if (input->IsObject()) {
         v8::Local<v8::Value> iterator;
         if (!user_get(isolate, context, input.As<v8::Object>(), v8::Symbol::GetIterator(isolate))

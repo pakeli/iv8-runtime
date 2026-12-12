@@ -176,9 +176,6 @@ v8::Local<v8::Value> PageState::window_metadata_value(
     if (name == "crossOriginIsolated" || name == "closed") {
         return v8::False(isolate);
     }
-    if (name == "frameElement") {
-        return v8::Null(isolate);
-    }
     // M11-50: there is no layout engine, so the viewport never scrolls; the
     // legacy pageXOffset/pageYOffset names alias scrollX/scrollY.
     if (name == "scrollX" || name == "pageXOffset" ||
@@ -245,6 +242,21 @@ void window_metadata_getter(v8::Local<v8::Name> property,
     const std::uint64_t seq = window_trace_record(isolate, name.c_str(), AccessOperation::kGet);
     AccessPropertyCompletion completion(isolate, seq, info);
     info.GetReturnValue().Set(page->window_metadata_value(isolate, name));
+}
+
+void window_frame_element_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    const auto sequence = window_trace_record(
+        isolate, "frameElement", AccessOperation::kGet);
+    AccessFunctionPropertyCompletion completion(
+        isolate, sequence, info, AccessOperation::kGet);
+    if (info.This() != isolate->GetCurrentContext()->Global()) {
+        isolate->ThrowException(v8::Exception::TypeError(
+            v8::String::NewFromUtf8Literal(isolate, "Illegal invocation")));
+        return;
+    }
+    // The hosted runtime still owns one top-level browsing context only.
+    info.GetReturnValue().Set(v8::Null(isolate));
 }
 
 }  // namespace iv8

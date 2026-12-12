@@ -17,6 +17,8 @@ const char* operation_name(AccessOperation operation) {
             return "get";
         case AccessOperation::kSet:
             return "set";
+        case AccessOperation::kSetAttempt:
+            return "set_attempt";
         case AccessOperation::kCall:
             return "call";
         case AccessOperation::kGetProbe:
@@ -40,6 +42,7 @@ const char* operation_name(AccessOperation operation) {
 }  // namespace
 
 void AccessTrace::enable_debug() {
+    reset_async();
     std::lock_guard<std::mutex> lock(mutex_);
     max_events_ = static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max());
     dropped_events_ = 0;
@@ -47,15 +50,18 @@ void AccessTrace::enable_debug() {
     events_.clear();
     current_resource_.clear();
     current_source_kind_ = "unknown";
+    pending_setter_ = {};
     enabled_.store(true, std::memory_order_release);
 }
 
 void AccessTrace::disable_debug() noexcept {
+    reset_async();
     enabled_.store(false, std::memory_order_release);
     try {
         std::lock_guard<std::mutex> lock(mutex_);
         events_.clear();
         dropped_events_ = 0;
+        pending_setter_ = {};
     } catch (...) {
     }
 }
@@ -69,7 +75,9 @@ void AccessTrace::begin_generation(std::uint64_t generation) noexcept {
         current_source_kind_ = "unknown";
         origin_isolate_ = nullptr;
         runtime_script_ids_.clear();
+        frame_cache_.clear();
         origin_ = {};
+        pending_setter_ = {};
     } catch (...) {
         // Lifecycle setup must never throw.
     }
@@ -88,6 +96,59 @@ void AccessTrace::forget_identity(const void* identity) noexcept {
 
 void AccessTrace::bind_isolate(v8::Isolate* isolate) noexcept {
     origin_isolate_ = isolate;
+}
+
+void AccessTrace::mark_setter_passthrough(const void* identity,
+                                          std::string_view member) noexcept {
+    if (identity == nullptr || origin_isolate_ == nullptr ||
+        !enabled_.load(std::memory_order_acquire)) {
+        return;
+    }
+    try {
+        int script_id = 0;
+        int line = -1;
+        int column = -1;
+        const auto stack = v8::StackTrace::CurrentStackTrace(
+            origin_isolate_, 1, v8::StackTrace::kDetailed);
+        if (!stack.IsEmpty() && stack->GetFrameCount() > 0) {
+            const auto frame = stack->GetFrame(origin_isolate_, 0);
+            script_id = frame->GetScriptId();
+            line = frame->GetLineNumber();
+            column = frame->GetColumn();
+        }
+        pending_setter_ = {identity, std::string(member), script_id, line, column};
+    } catch (...) {
+        pending_setter_ = {};
+    }
+}
+
+bool AccessTrace::consume_setter_passthrough(const void* identity,
+                                             std::string_view member) noexcept {
+    if (pending_setter_.identity == nullptr) {
+        return false;
+    }
+    if (origin_isolate_ == nullptr || !enabled_.load(std::memory_order_acquire)) {
+        pending_setter_ = {};
+        return false;
+    }
+    int script_id = 0;
+    int line = -1;
+    int column = -1;
+    const auto stack = v8::StackTrace::CurrentStackTrace(
+        origin_isolate_, 1, v8::StackTrace::kDetailed);
+    if (!stack.IsEmpty() && stack->GetFrameCount() > 0) {
+        const auto frame = stack->GetFrame(origin_isolate_, 0);
+        script_id = frame->GetScriptId();
+        line = frame->GetLineNumber();
+        column = frame->GetColumn();
+    }
+    const bool matched = pending_setter_.identity == identity &&
+                         pending_setter_.member == member &&
+                         pending_setter_.script_id == script_id &&
+                         pending_setter_.line == line &&
+                         pending_setter_.column == column;
+    pending_setter_ = {};
+    return matched;
 }
 
 void AccessTrace::register_runtime_script(int script_id) {
@@ -162,6 +223,10 @@ std::uint64_t AccessTrace::record(
         return 0;
     }
     if (!user_entry()) return 0;
+    const bool detail = operation == AccessOperation::kSetAttempt ||
+        ((operation == AccessOperation::kGetProbe || operation == AccessOperation::kGet) &&
+         resolution == "missing");
+    auto source = capture_source(detail);
     try {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!enabled_.load(std::memory_order_relaxed)) {
@@ -182,6 +247,7 @@ std::uint64_t AccessTrace::record(
         }
 
         AccessEvent event;
+        event.source = std::move(source);
         event.seq = ++seq_;
         event.generation = generation_;
         event.object_id = object_id;
@@ -214,6 +280,8 @@ std::uint64_t AccessTrace::promote_last_method_read(
         return 0;
     }
     if (!user_entry()) return 0;
+    // A cached reference may be invoked in a different file from its read.
+    auto source = capture_source(false);
     try {
         std::lock_guard<std::mutex> lock(mutex_);
         if (events_.empty()) {
@@ -228,16 +296,28 @@ std::uint64_t AccessTrace::promote_last_method_read(
             return 0;
         }
         last.operation = "call";
+        last.source = std::move(source);
+        last.resource_name = current_resource_;
+        last.source_kind = current_source_kind_;
         return last.seq;
     } catch (...) {
         return 0;
     }
 }
 
-void AccessTrace::complete(std::uint64_t seq,
-                           AccessCompletion completion) noexcept {
+void AccessTrace::complete(std::uint64_t seq, AccessCompletion completion,
+                           v8::Local<v8::Value> result) noexcept {
     if (seq == 0 || completion.outcome.empty()) {
         return;
+    }
+    if (completion.outcome == "returned" && !result.IsEmpty() && result->IsPromise()) {
+        observe_return(seq, result.As<v8::Promise>());
+    }
+    // A failed operation is only known at completion. Snapshot while the
+    // original caller is still on the stack, before taking the event lock.
+    AccessSource failure;
+    if (completion.outcome == "threw" || completion.outcome == "rejected") {
+        failure = capture_source(true);
     }
     try {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -249,6 +329,16 @@ void AccessTrace::complete(std::uint64_t seq,
             }
             if (it->seq != seq) {
                 continue;
+            }
+            if (!failure.frames.empty()) {
+                it->source.frames = std::move(failure.frames);
+                if (!it->source.location) it->source.location = std::move(failure.location);
+            }
+            // Reflect.set can report a rejection even for absent keys on a
+            // non-extensible object. Do not invent a read-only descriptor.
+            if (it->operation == "set" && completion.outcome == "rejected") {
+                it->operation = "set_attempt";
+                it->resolution = "rejected";
             }
             it->outcome = std::move(completion.outcome);
             it->value_summary = std::move(completion.value_summary);
@@ -273,8 +363,10 @@ void AccessTrace::complete(std::uint64_t seq,
 }
 
 AccessSnapshot AccessTrace::drain() {
-    std::lock_guard<std::mutex> lock(mutex_);
     AccessSnapshot snapshot;
+    if (enabled()) drain_async(snapshot);
+    frame_cache_.clear();
+    std::lock_guard<std::mutex> lock(mutex_);
     snapshot.enabled = enabled_.load(std::memory_order_acquire);
     snapshot.generation = generation_;
     snapshot.max_events = max_events_;
@@ -328,11 +420,12 @@ const std::vector<std::string>& AccessTrace::not_covered() {
         "remaining performance/crypto/Storage property reads (their native method calls and performance.timeOrigin are covered)",
         "unmapped window/global data properties (the 49 PRES-03 Window entries are traced)",
         "permission-status missing probes/onchange and MediaQueryList onchange/missing probes",
-        "arrays and plain values returned by host APIs",
+        "symbol lookups on plain uninstrumented prototypes and dynamic Proxy prototype chains",
         "user-created plain JS objects",
-        "the `in` operator, non-HostObject query targets, and explicit query wrappers cached before tracing started",
-        "read-only write attempts",
-        "locations/stacks for non-throwing events and exception metadata from asynchronous sources",
+        "raw `in` operator on `window` and shared interface prototypes (`in` on host instances and Reflect.has / Object.hasOwn / hasOwnProperty across window, prototypes, and instances are covered)",
+        "direct read-only writes on plain objects without a native setter interceptor",
+        "exact settlement timestamps, arbitrary handled JS Promise chains and callback paths without error hooks",
+        "locations without a named V8 user frame and complete asynchronous parent chains",
     };
     return gaps;
 }

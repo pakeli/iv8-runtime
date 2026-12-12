@@ -203,10 +203,8 @@ void tpce_previous_priority_getter(
     auto* isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
     if (!info.This()->IsObject()) {
-        const auto seq = access_trace_record(isolate,
-            native_api_identity(isolate, context->Global()),
-            "host_object", "TaskPriorityChangeEvent", "previousPriority",
-            AccessOperation::kGet);
+        const auto seq = rejected_callback_record(isolate, "TaskPriorityChangeEvent",
+                                                   "previousPriority", AccessOperation::kGet);
         AccessFunctionPropertyCompletion completion(
             isolate, seq, info, AccessOperation::kGet);
         isolate->ThrowException(v8::Exception::TypeError(
@@ -216,10 +214,8 @@ void tpce_previous_priority_getter(
     auto receiver = info.This().As<v8::Object>();
     const auto has = receiver->HasPrivate(context, tpce_brand_slot(isolate));
     if (has.IsNothing() || !has.FromJust()) {
-        const auto seq = access_trace_record(isolate,
-            native_api_identity(isolate, receiver),
-            "host_object", "TaskPriorityChangeEvent", "previousPriority",
-            AccessOperation::kGet);
+        const auto seq = rejected_callback_record(isolate, "TaskPriorityChangeEvent",
+                                                   "previousPriority", AccessOperation::kGet);
         AccessFunctionPropertyCompletion completion(
             isolate, seq, info, AccessOperation::kGet);
         isolate->ThrowException(v8::Exception::TypeError(

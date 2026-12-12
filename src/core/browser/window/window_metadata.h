@@ -30,4 +30,7 @@ extern const v8::ExternalPointerTypeTag kWindowTraceTag;
 
 extern void window_metadata_getter(v8::Local<v8::Name> property, const v8::PropertyCallbackInfo<v8::Value>& info);
 
+// Ordinary configurable Web IDL accessor, unlike the unforgeable top alias.
+extern void window_frame_element_getter(const v8::FunctionCallbackInfo<v8::Value>& info);
+
 }  // namespace iv8

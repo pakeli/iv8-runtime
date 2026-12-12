@@ -189,6 +189,12 @@ Responsibilities:
 - reject evaluation after disposal;
 - prevent concurrent use of the same context.
 
+A host may supply a global template factory when creating the native context.
+The factory runs in the new isolate's existing handle scope. The Page layer owns
+the debug Window setter and supplies its template only for a debug Page. A bare
+`JSContext` and a production Page keep the default global template. This leaves
+isolate ownership, operation guards and teardown order unchanged.
+
 Every evaluation enters scopes in this conceptual order:
 
 ```text

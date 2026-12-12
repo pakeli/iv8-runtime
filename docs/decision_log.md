@@ -1,5 +1,59 @@
 # Decision Log
 
+**Latest verified stable build · `liv8 1.1.0` · 2026-12-12**
+
+All twelve V8-linked wheels from `d1470923e5ecca4beae6d43d7459ebca89341483` (tree `7baf5da605e071c64e8a8a7b15e2db55891a17db`) passed the 1523-test gate. Each Linux x86-64 and local macOS arm64 lane passed 3898 tests with 2 skips. Each Windows x64 lane passed 3896 with 4 skips. The 16 V8-free jobs and the Linux V8 check passed. See [matrix, run IDs, artifact IDs and hashes](release_1_1_0.md), [1.0.8 freeze review](release_1_0_8_freeze.md) and [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0).
+
+## 2026-12-12 — Promote the 1.0.8 freeze to stable 1.1.0
+
+Keep runtime and test sources fixed. Correct Windows fixture checkout line endings, then rebuild all twelve wheels for 1.1.0. Stage the verified wheels together with their checksum file as one GitHub release. Limit the automatic tag exception to v1.1.0 to prevent independent rebuilds from replacing verified assets. Retain the existing workflow behavior for other versions.
+
+**MON-A5 passed local verification on 2026-12-12 with `liv8 1.0.8`.** Debug output prefixes API operations with one-based user source locations. Confirmed missing reads, write attempts and failures display up to five user frames, with repeated stacks shown once per batch. On macOS arm64 with CPython 3.11.18 the 25 new cases passed. Focused checks had 1630 passes and 1 skip, the move audit had 83 passes, and the full suite had 3898 passes and 2 skips. The freeze report above covers all 12 combinations of platform and interpreter. See [scope, measurements and receipts](mon_a5_access_locations.md).
+
+## 2026-12-12 — Source-first debug output with selective user stacks
+
+Implement the approved A + C, format-one plan on `codex/mon-a5` from `9ce7b954c814b8199fee1e64d664a9e0fe893962`. Prefix each operation with the nearest V8 user location. Keep an ordinary access on one line and use `[unknown]` when reliable source information is unavailable. Show a maximum of five user frames for confirmed misses, attempts and failures. Deduplicate the displayed chain per batch and preserve every access. The 4096-site cache is bounded, and its overflow path still captures locations. No new Python controls or Inspector session are required.
+
+**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
+
+## 2026-12-12 — Observe host Promises at debug output boundaries
+
+Start `codex/mon-a4` from `217d26e70d2de7a8c78b70c3517a9dac71bfa909`. Retain the original synchronous call or getter and correlate a separate terminal result by its sequence. Sample the V8 Promise directly to avoid attaching a reaction or changing unhandled rejection behavior. Keep pending observations weak across batches and release them on reload and teardown. The independent opt-in public error buffer retains its existing behavior.
+
+**MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
+
+## 2026-12-12 — Preserve `v1.0.4` and develop MON-A3 separately
+
+The original branch and the local annotated tag retain commit `626f3fa787abd5a49989f2588107820a69b38a4c`, tree `2ca23aa6053456cde83783a7993246718dc767fe`. All 205 tagged build inputs match the 1.0.4 manifest. A new branch `codex/mon-a3` contains the monitoring changes. The initial 1.0.5 wheel failed local checks and is preserved. The getter-only detection and symbol formatting corrections required a separate 1.0.6 build.
+
+Use `set_attempt` for observed read-only writes and rejected set traps. Preserve strict-mode errors and defer the assignment decision to V8. Native collection callback shapes and cross-interface receiver rejection follow the Chrome 158 fixture in both modes. The Page host supplies a debug global template without changing the bare JSContext API.
+
+**Local rollback baseline `v1.0.4` on 2026-12-12** points to `626f3fa` on `codex/bom-10-crypto-storage`. The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
+
+## 2026-12-12 — MON-A2 review repair builds 1.0.3 and 1.0.4
+
+Keep the public receiver during getter evaluation, use weak handler identities for snapshots and preserve the M1 conversion contract. The initial 1.0.3 build passed its suite. Further tests exposed depth, error-cause and buffer differences. Version 1.0.4 isolates History from the 512-level structured clone limit and delegates native leaf snapshots to V8. Both isolated wheels and their source manifests are retained.
+
+**Previous local candidate (`2026-12-11`): `liv8 1.0.2` (`MON-A2` secondary field and index read tracing on host-returned arrays and dictionaries; working-tree candidate above committed `1.0.1`).** Fresh macOS arm64/CPython 3.11.18 wheel (`94fc157545dda5fefdcaeb489623c2c62b439f4684c09d4e195cd3b05309d985`) passes **318 focused, 83 move-audit, and 3759 passed, 2 skipped full** in an isolated installation. Cross-platform release lanes remain pending. See [scope, source and install evidence](mon_a2_returned_structure_tracing.md).
+
+## 2026-12-11 — MON-A2 returned-structure field and index tracing (`liv8 1.0.2`)
+
+Implement Mainline A Stage 2 (`MON-A2`) under package version `1.0.2` after committing and pushing `liv8 1.0.1` (`595171d072cc91b52b0a2043b9a705b74d4772ce`):
+- V8 15.0 `JSObject::SetAccessor` ignores element indices (`it.IsElement()`), and C++ `IndexedPropertyHandler`/`NamedPropertyHandler` templates prevent `Object.freeze` / `Array.isArray`. Therefore, in `Page(mode="debug")` (when `AccessTrace` is active), wrap host-returned arrays and dictionaries in a pure C++ `v8::Proxy` with an internal-field-tagged (`InternalFieldCount == 3`), null-prototype handler invoking pristine V8 `Reflect` builtins captured at context creation; `Page()` / `Page(mode="prod")` returns the raw `v8::Array` / `v8::Object` directly with zero Proxy allocation.
+- Unwrap internal returned-structure Proxies (never user `Proxy` objects) across `access_value_summary`, `to_python_deep` (`to_py=True`), `structuredClone`/`postMessage`, `history.pushState`/`replaceState`, `Object.prototype.toString`, and C++ array-parameter checks (`Blob`, `MutationObserver` `attributeFilter`, `MessageEvent` `ports`); suppress the single internal outer `ResolvePromise` `.then` probe during host Promise resolution while keeping user `Object/Array.prototype.then` getters in user origin; keep `MutationObserver` `records` and `MutationRecord.addedNodes`/`removedNodes` on their frozen quiet plain-array contract. Isolated macOS arm64/CPython 3.11.18 verification passes 318 focused, 83 move-audit, and 3759 passed / 2 skipped full; evidence: `docs/mon_a2_returned_structure_tracing.md`.
+
+## 2026-12-11 — MON-A1 existence and structural query tracing (`liv8 1.0.1`)
+
+Implement Mainline A Stage 1 (`MON-A1`) under package version `1.0.1` without altering `Page()` / `Page(mode="prod")` V8 builtins or browser runtime capabilities:
+- Observe `'prop' in target` (`HAS`) on leaf native browser instances (`HostObject`, `PluginArray`/`MimeTypeArray`/`Plugin`, `NamedNodeMap`/`DOMStringMap`, `HTMLCollection`/`HTMLAllCollection`, `Storage`, and `CSSStyleDeclaration`) while pairing query callbacks with descriptor callbacks and same-site `SetProperty -> CreateDataProperty` suppression so assignments and descriptor reads emit no spurious `has`. Keep `window` and `Interface.prototype` free of C++ `NamedPropertyQueryCallback` because V8 15.0 `PropertyCallbackInfo<Integer>` lacks receiver/operation context and fires during `DeclareGlobals` and prototype-chain read-only assignment checks.
+- Extend explicit query target resolution (`resolve_native_api_target`) to `window`, WebIDL `Interface.prototype`s/constructors, `Storage`, live DOM collections, and registered native API objects while keeping plain user objects, JS intrinsics, and `Proxy` wrappers unpolluted (`seq == 0` passthrough calls do not enter `AccessOriginKind::kRuntime`, preserving downstream `Proxy` trap visibility).
+- Install debug-only structural/definition wrappers (`Object.getOwnPropertyDescriptors`, `Object.getOwnPropertyNames`, `Object.getOwnPropertySymbols`, `Object.keys`, `Reflect.ownKeys`, `Object.defineProperty`, `Reflect.defineProperty`, `Reflect.deleteProperty` alongside `Reflect.has`, `Object.hasOwn`, `hasOwnProperty`, `Object/Reflect.getOwnPropertyDescriptor`) eagerly in `Page(mode="debug")` only. Isolated macOS arm64/CPython 3.11.18 verification passes 278 focused, 83 move-audit, and 3756 passed / 2 skipped full; evidence: `docs/mon_a1_existence_and_structural_queries.md`.
+
+## 2026-12-11 — Promote baseline to liv8 1.0.0 and reserve 1.0.1 for Mainline A
+
+User direction: commit the current project changes (including the 2026-12-06 `window.frameElement` configurable native accessor repair and 2026-12-08 `liv8 0.0.2` Windows `cp311`/`cp312` documentation record) under package version `1.0.0`, and assign version `1.0.1` to the upcoming Mainline A trace-microscope changes. Keep all 204 C++/CMake/Python runtime inputs identical to `0.0.3`, sync release-gate focused test lists and `.gitattributes`, build and verify an isolated macOS arm64/CPython 3.11.18 `liv8-1.0.0` wheel (97 focused, 83 move-audit, 3751 passed / 2 skipped full), preserve historical `0.0.3`/`0.0.2`/`0.0.1` wheels and receipts, and create a path-limited commit excluding `Claude outputs/`, `data/`, and local environments.
+
+
 ## 2026-12-05 — Review and submit current project to master
 
 The user requests code review and submission to remote master. Review the current native/Python/packaging changes and reuse the isolated liv8 0.0.2 wheel after verifying all 205 build-input hashes and 14 installed package files. macOS arm64/CPython 3.11 checks: 250 focused passed; 3747 passed, 2 skipped full; 83 move-audit passed. No runtime edits, rebuild or installation, so no version bump. Use a path-limited commit excluding local Claude outputs, environments and build artifacts; update master by normal fast-forward push. Existing release evidence remains tied to its recorded sources, with other ABI/Linux lanes pending. Evidence: `docs/liv8_package_rename.md`, pre-master review section.

@@ -296,6 +296,8 @@ v8::Local<v8::Object> web_interface_prototype(
         if (parent_prototype.IsEmpty() ||
             !prototype->SetPrototype(context, parent_prototype).FromMaybe(false)) return {};
     }
+    if (!browser::register_native_api_object(isolate, context, prototype,
+            "host_object", name + ".prototype")) return {};
     if (!browser::install_traced_api_named_data_property(isolate, context, prototype,
             v8::Symbol::GetToStringTag(isolate), string(isolate, name),
             browser::native_api_identity(isolate, prototype), "host_object", name + ".prototype",
@@ -310,6 +312,8 @@ v8::Local<v8::Object> web_interface_prototype(
     if (!v8::Function::New(context, &interface_constructor, string(isolate, name), length)
             .ToLocal(&constructor)) return {};
     constructor->SetName(string(isolate, name));
+    if (!browser::register_native_api_object(isolate, context, constructor,
+            "host_object", name)) return {};
     (void)prototype->SetPrivate(context, registry_key(isolate, "constructor"), constructor);
     if (!constructor->DefineOwnProperty(context, string(isolate, "prototype"), prototype,
             static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontEnum | v8::DontDelete))
@@ -360,6 +364,8 @@ bool replace_window_properties_prototype(v8::Isolate* isolate,
     const auto registry_slot = v8::Private::ForApi(isolate,
         v8::String::NewFromUtf8Literal(isolate, "iv8.webidl.prototype.WindowProperties"));
     return prototype->SetPrototype(context, parent).FromMaybe(false) &&
+        browser::register_native_api_object(isolate, context, prototype,
+            "host_object", "WindowProperties.prototype") &&
         browser::install_traced_api_named_data_property(isolate, context, prototype,
             v8::Symbol::GetToStringTag(isolate), v8::String::NewFromUtf8Literal(isolate, "WindowProperties"),
             browser::native_api_identity(isolate, prototype), "host_object", "WindowProperties.prototype",
@@ -372,7 +378,11 @@ bool register_existing_web_interface(v8::Isolate* isolate,
     v8::Local<v8::Context> context, const std::string& name,
     v8::Local<v8::Function> constructor, v8::Local<v8::Object> prototype) {
     if (constructor.IsEmpty() || prototype.IsEmpty()) return false;
-    return prototype->SetPrivate(context, registry_key(isolate, "constructor"), constructor)
+    return browser::register_native_api_object(isolate, context, prototype,
+               "host_object", name + ".prototype") &&
+        browser::register_native_api_object(isolate, context, constructor,
+               "host_object", name) &&
+        prototype->SetPrivate(context, registry_key(isolate, "constructor"), constructor)
                .FromMaybe(false) &&
         context->Global()->SetPrivate(context, registry_key(isolate, "prototype." + name), prototype)
                .FromMaybe(false);

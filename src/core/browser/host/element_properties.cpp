@@ -20,6 +20,7 @@
 #include "../dom/html_serializer.h"
 #include "../dom/selector_match.h"
 #include "../internal/trace_hooks.h"
+#include "../window/window_trace_support.h"
 
 namespace iv8::browser {
 
@@ -183,7 +184,8 @@ v8::Local<v8::Value> ElementHost::get_property(v8::Isolate* isolate,
             define_flag("badInput", info.bad_input);
             define_flag("customError", info.custom_error);
             define_flag("valid", info.valid());
-            return validity;
+            return trace_returned_structure(
+                isolate, context, validity, "ValidityState");
         }
     }
     if (name == "label" && node_->tag == "option") {

@@ -134,8 +134,14 @@ def test_file_reader_inherited_setters_and_thrown_identity_are_preserved(page, t
         assert [event["outcome"] for event in constructors] == ["returned", "threw"]
         assert constructors[1]["exception_name"] == "Error"
         assert "reader setter sentinel" in constructors[1]["exception_message"]
-        assert not events(page, object_type="host_object", label="FileReader", member="readyState")
-        assert not events(page, object_type="host_object", label="FileReader", member="error")
+        assert [
+            (event["operation"], event.get("return_summary"))
+            for event in events(page, object_type="host_object", label="FileReader", member="readyState")
+        ] == [("has", "boolean:false")]
+        assert [
+            (event["operation"], event.get("return_summary"))
+            for event in events(page, object_type="host_object", label="FileReader", member="error")
+        ] == [("has", "boolean:false")]
 
 
 def test_native_constructor_and_method_errors_keep_single_coercion_and_exception(page):

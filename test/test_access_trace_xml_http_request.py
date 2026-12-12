@@ -197,7 +197,7 @@ def test_debug_prints_native_send_parameters_once_and_prod_is_silent(capsys):
         bind_xhr(page)
         capsys.readouterr()
         assert page.eval("xhr.send('payload',{marker:1})") is liv8.JSUndefined
-        assert capsys.readouterr().out.splitlines() == ['CALL XMLHttpRequest.send("payload", <Object>) -> undefined']
+        assert capsys.readouterr().out.splitlines() == ['[<eval>:1:5] CALL XMLHttpRequest.send("payload", <Object>) -> undefined']
         assert read_debug_capture(page)["events"] == []
     with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
@@ -218,8 +218,9 @@ def test_debug_send_prints_full_long_values_all_arguments_and_no_object_side_eff
         call = "xhr.send(" + json.dumps(body) + ",1,2,3,4,5,6,7,8,9,xhr_poison)"
         assert page.eval(call) is liv8.JSUndefined
         lines = capsys.readouterr().out.splitlines()
-        assert len(lines) == 1 and lines[0].startswith("CALL XMLHttpRequest.send(")
-        rendered_arguments = lines[0][len("CALL XMLHttpRequest.send("):]
+        prefix = "[<eval>:1:5] CALL XMLHttpRequest.send("
+        assert len(lines) == 1 and lines[0].startswith(prefix)
+        rendered_arguments = lines[0][len(prefix):]
         actual_body, end = json.JSONDecoder().raw_decode(rendered_arguments)
         assert actual_body == body
         assert rendered_arguments[end:] == ", 1, 2, 3, 4, 5, 6, 7, 8, 9, <Object>) -> undefined"
@@ -266,6 +267,8 @@ def test_constant_reads_and_readonly_rejections_do_not_fabricate_set_events(page
         ("host_object", "XMLHttpRequest", "OPENED", "get"),
         ("host_object", "XMLHttpRequest.prototype", "OPENED", "get"),
         ("xml_http_request", "XMLHttpRequest", "readyState", "get"),
+        ("xml_http_request", "XMLHttpRequest", "status", "set_attempt"),
+        ("xml_http_request", "XMLHttpRequest", "status", "set_attempt"),
     ]
     assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 

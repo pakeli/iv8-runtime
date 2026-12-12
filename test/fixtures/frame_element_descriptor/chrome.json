@@ -1,0 +1,59 @@
+{
+  "conditions": {
+    "browser": "isolated headless local Chrome, about:blank only",
+    "requests": "all page requests aborted",
+    "userBrowserConnected": false,
+    "targetSiteRequested": false
+  },
+  "iv8": {
+    "initialValueIsNull": true,
+    "descriptor": {
+      "kind": "data",
+      "configurable": false,
+      "enumerable": true,
+      "writable": false,
+      "get": null,
+      "set": null
+    },
+    "topConfigurable": false,
+    "illegalReceiver": "no getter or no error",
+    "strictAssignment": "TypeError",
+    "redefinition": {
+      "ok": false,
+      "name": "TypeError",
+      "message": "Cannot redefine property: frameElement"
+    }
+  },
+  "iv8Version": "0.0.2",
+  "browserVersion": "158.0.8127.107",
+  "browser": {
+    "initialValueIsNull": true,
+    "descriptor": {
+      "kind": "accessor",
+      "configurable": true,
+      "enumerable": true,
+      "writable": null,
+      "get": {
+        "name": "get frameElement",
+        "length": 0,
+        "source": "function get frameElement() { [native code] }",
+        "ownPrototype": false,
+        "sameRealm": true
+      },
+      "set": null
+    },
+    "topConfigurable": false,
+    "illegalReceiver": "TypeError",
+    "strictAssignment": "TypeError",
+    "redefinition": {
+      "ok": true,
+      "valueIsNull": true,
+      "reads": 1,
+      "descriptor": {
+        "configurable": false,
+        "enumerable": false
+      }
+    }
+  },
+  "blockedRequests": []
+}

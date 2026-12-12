@@ -1,5 +1,11 @@
 # Host Access Trace
 
+> [MON-A5](mon_a5_access_locations.md) adds source prefixes and selective stacks on 2026-12-12. Earlier examples without locations describe prior releases. The current [logging workflow](host_access_trace_workflow.md) uses the constructor mode.
+
+> [MON-A4](mon_a4_async_monitoring.md) adds a separate async batch for observed host Promise results, callback failures and unhandled rejections on 2026-12-12. Earlier statements about synchronous-only monitoring describe historical releases.
+
+> [MON-A3](mon_a3_protocols_and_attempts.md) adds symbol keys, independent receiver rejections and read-only attempts as of 2026-12-12. Historical stage boundaries below describe earlier releases.
+
 > Interface update (`2026-11-28`): manual Page trace control/read/report APIs
 > are removed at HEAD. This document preserves historical evidence and native
 > capture/format internals; use `Page(mode="debug" / "prod")` and
@@ -147,7 +153,7 @@ enter event after dispatch; it does not create a second event or change `seq`.
 | assignment to `hostProbe.echo` | records `set`; a non-function override read is an ordinary read, not `get_method` |
 | method that throws | records `call` with `outcome: "threw"` (no return summary), exception still propagates |
 | other plain property reads on native BOM objects | not covered yet |
-| assignment to a read-only host property | no event; original write behavior/error unchanged |
+| read-only write on an intercepted host | MON-A3 records a `set_attempt` and preserves the original behavior and exceptions |
 | `window.innerWidth` / `outerWidth` / `innerHeight` / `scrollX` / `scrollY` / `pageXOffset` / `pageYOffset` | records `get` from the window metadata accessor |
 | `window.name` / `window.status` | records `get` and `set` |
 | `window.origin` / `isSecureContext` / `crossOriginIsolated` / `closed` / `frameElement` | records `get`; read-only behavior unchanged |
@@ -797,7 +803,11 @@ inside the new channel. A traced native method call is recorded once in the new
 channel even if the old manual `watch_record` site also records the call in the
 old channel.
 
-## 7. Not covered
+## 7. Historical coverage limits before Mainline A
+
+The earlier limits below describe the original trace implementation. The
+[current surface](runtime_surface.md) and [MON-A3 report](mon_a3_protocols_and_attempts.md)
+track coverage of queries, returned structures, symbol keys and read-only attempts.
 
 - Other intrinsic/global data properties not listed in §4.3/§4.10 (for example
   reads of global function/host-object bindings themselves).
@@ -901,7 +911,7 @@ Coverage in this slice:
 - missing string-key reads on those hosts produce exactly one
   `get_probe`/`resolution: "missing"` event;
 - own properties with value `undefined`, prototype properties, existing
-  properties, `in`, `hasOwnProperty`, `Object.keys`, descriptors, Symbols, and
+  properties, `in`, `hasOwnProperty`, `Object.keys`, descriptors and
   numeric reads do not produce missing probes (explicit has/descriptor queries
   are recorded separately by the wrappers in §4.14);
 - independent native BOM callbacks record performance/crypto/Storage calls and
@@ -952,7 +962,7 @@ Coverage in this slice:
 - traced native callbacks/getters carry completion summaries, and synchronous
   throws carry safe exception name/message/location/stack while the original
   `JSError` still propagates;
-- read-only writes stay untraced;
+- intercepted read-only writes emit a separate attempt event as of MON-A3.
 - source attribution: `eval`, inline HTML script, internal bootstrap, and
   unknown (timer/Promise callback) evidence;
 - native object IDs remain stable across fresh element wrappers, and reset with

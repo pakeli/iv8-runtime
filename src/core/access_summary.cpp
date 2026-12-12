@@ -117,10 +117,126 @@ std::string render_stack(v8::Isolate* isolate,
     return out;
 }
 
+// Error.name is often inherited. Only read string data descriptors on
+// ordinary objects. In particular never materialize stack or call a getter.
+std::string error_data_string(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                              v8::Local<v8::Object> object, v8::Local<v8::String> key) {
+    for (int depth = 0; depth < 20; ++depth) {
+        if (object->IsProxy() || object->HasNamedLookupInterceptor() ||
+            object->InternalFieldCount() != 0) return {};
+        v8::Local<v8::Value> descriptor;
+        if (!object->GetOwnPropertyDescriptor(context, key).ToLocal(&descriptor)) return {};
+        if (descriptor->IsObject()) {
+            auto fields = descriptor.As<v8::Object>();
+            auto field = v8::String::NewFromUtf8Literal(isolate, "value");
+            v8::Local<v8::Value> value;
+            if (!fields->HasOwnProperty(context, field).FromMaybe(false) ||
+                !fields->Get(context, field).ToLocal(&value)) return {};
+            return property_text(isolate, value);
+        }
+        auto parent = object->GetPrototype();
+        if (!parent->IsObject()) return {};
+        object = parent.As<v8::Object>();
+    }
+    return {};
+}
+
 }  // namespace
+
+void access_async_error_details(v8::Isolate* isolate, v8::Local<v8::Value> error,
+                                v8::Local<v8::Message> message, AsyncAccessEvent& event) {
+    auto context = isolate->GetCurrentContext();
+    event.value_summary = access_value_summary(isolate, error);
+    event.value_type = access_host_type(error);
+    v8::Local<v8::StackTrace> stack;
+    if (error->IsNativeError() && !error->IsProxy()) {
+        auto object = error.As<v8::Object>();
+        event.exception_name = error_data_string(isolate, context, object,
+            v8::String::NewFromUtf8Literal(isolate, "name"));
+        event.exception_message = error_data_string(isolate, context, object,
+            v8::String::NewFromUtf8Literal(isolate, "message"));
+        stack = v8::Exception::GetStackTrace(error);
+    } else if (event.value_type == "DOMException") {
+        // The native DOMException backing stores immutable name and message.
+        auto* host = host_object_backing(error);
+        event.exception_name = property_text(isolate, host->get_property(isolate, context, "name"));
+        event.exception_message = property_text(isolate, host->get_property(isolate, context, "message"));
+    }
+
+    std::string resource;
+    int line = 0;
+    int column = -1;
+    if (!message.IsEmpty()) {
+        resource = property_text(isolate, message->GetScriptResourceName());
+        if (!context.IsEmpty()) {
+            line = message->GetLineNumber(context).FromMaybe(0);
+            column = message->GetStartColumn(context).FromMaybe(-1);
+        }
+        if (stack.IsEmpty()) stack = message->GetStackTrace();
+    }
+    if (auto* trace = access_trace_from_isolate(isolate)) {
+        trace->capture_async_source(event, stack, message);
+    }
+    if (!stack.IsEmpty() && stack->GetFrameCount() > 0) {
+        event.exception_stack = render_stack(isolate, stack);
+        if (resource.empty()) {
+            auto frame = stack->GetFrame(isolate, 0);
+            resource = property_text(isolate, frame->GetScriptNameOrSourceURL());
+            line = frame->GetLineNumber();
+            column = frame->GetColumn() - 1;
+        }
+    }
+    // Keep the initiating API's resource even if a callback in another
+    // script rejected it. The exception location identifies the failure.
+    if (!resource.empty()) {
+        if (!event.origin_seq) event.resource_name = resource;
+        event.exception_location = resource;
+        if (line > 0) {
+            event.exception_location += ":" + std::to_string(line);
+            if (column >= 0) event.exception_location += ":" + std::to_string(column);
+        }
+    }
+}
+
+void* returned_structure_handler_token() noexcept {
+    alignas(void*) static char token = 0;
+    return &token;
+}
+
+bool is_traced_returned_structure_proxy(v8::Local<v8::Value> value) noexcept {
+    try {
+        if (value.IsEmpty() || !value->IsProxy()) return false;
+        v8::Local<v8::Value> handler = value.As<v8::Proxy>()->GetHandler();
+        if (handler.IsEmpty() || !handler->IsObject() || handler->IsProxy()) {
+            return false;
+        }
+        v8::Local<v8::Object> handler_obj = handler.As<v8::Object>();
+        return handler_obj->InternalFieldCount() == 3 &&
+               handler_obj->GetAlignedPointerFromInternalField(
+                   0, v8::kEmbedderDataTypeTagDefault) ==
+                   returned_structure_handler_token();
+    } catch (...) {
+        return false;
+    }
+}
+
+v8::Local<v8::Value> unwrap_traced_returned_structure(
+    v8::Local<v8::Value> value) noexcept {
+    try {
+        for (int depth = 0;
+             depth < 32 && is_traced_returned_structure_proxy(value);
+             ++depth) {
+            value = value.As<v8::Proxy>()->GetTarget();
+        }
+    } catch (...) {
+        // Diagnostic unwrapping must never alter script outcomes.
+    }
+    return value;
+}
 
 std::string access_value_summary(v8::Isolate* isolate,
                                  v8::Local<v8::Value> value) {
+    value = unwrap_traced_returned_structure(value);
     if (value.IsEmpty() || value->IsUndefined()) {
         return "undefined";
     }
@@ -284,7 +400,8 @@ AccessCallCompletion::~AccessCallCompletion() noexcept {
             completion_.return_type = access_host_type(returned);
         }
         if (trace != nullptr) {
-            trace->complete(seq_, std::move(completion_));
+            trace->complete(seq_, std::move(completion_),
+                            caught ? v8::Local<v8::Value>() : info_->GetReturnValue().Get());
         }
     } catch (...) {
         // Metadata is best-effort; never alter the callback's behavior.
@@ -332,7 +449,8 @@ AccessPropertyCompletion::~AccessPropertyCompletion() noexcept {
             completion_.value_type = access_host_type(info_->GetReturnValue().Get());
         }
         if (trace != nullptr) {
-            trace->complete(seq_, std::move(completion_));
+            trace->complete(seq_, std::move(completion_),
+                            caught ? v8::Local<v8::Value>() : info_->GetReturnValue().Get());
         }
     } catch (...) {
         // Metadata is best-effort; never alter the callback's behavior.
@@ -437,7 +555,8 @@ AccessFunctionPropertyCompletion::~AccessFunctionPropertyCompletion() noexcept {
             }
         }
         if (auto* trace = access_trace_from_isolate(isolate_)) {
-            trace->complete(seq_, std::move(completion_));
+            trace->complete(seq_, std::move(completion_),
+                            caught ? v8::Local<v8::Value>() : info_->GetReturnValue().Get());
         }
     } catch (...) {
         // Recording must never alter the observed property operation.

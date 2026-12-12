@@ -88,19 +88,107 @@ NamedPropertyLookup lookup_named_property(
     return found ? NamedPropertyLookup::kFound : NamedPropertyLookup::kAbsent;
 }
 
+// Walk real own-property descriptors without invoking getters or interceptors.
+// A Proxy is conservatively treated as present; host-object prototypes also
+// check dynamic named properties without running user code.
+bool has_property_on_chain(v8::Isolate* isolate, v8::Local<v8::Object> holder,
+                           v8::Local<v8::Context> context,
+                           v8::Local<v8::Name> property) {
+    auto runtime_origin = access_runtime_scope(isolate);
+    v8::Local<v8::Object> current = holder;
+    for (int depth = 0; depth < 1000; depth++) {
+        if (current.IsEmpty() || current->IsProxy()) {
+            return true;
+        }
+        if (current->HasRealNamedProperty(context, property).FromMaybe(false)) {
+            return true;
+        }
+        if (HostObject* current_host = backing_of(current)) {
+            std::string member;
+            v8::Local<v8::Value> result;
+            if (lookup_named_property(current_host, isolate, context, property,
+                                      member, result) == NamedPropertyLookup::kFound) {
+                return true;
+            }
+        }
+        v8::Local<v8::Value> prototype = current->GetPrototype();
+        if (!prototype->IsObject()) {
+            return false;
+        }
+        current = prototype.As<v8::Object>();
+    }
+    return true;
+}
+
 // Legacy form names are configurable, non-enumerable, read-only own properties.
-// Other hosts keep queries on their ordinary lookup path; these queries must
-// not be reported as missing-property reads by the access trace.
+// Other hosts keep queries on their ordinary lookup path while recording `in`
+// existence checks when debug tracing is active.
 v8::Intercepted named_property_query(
     v8::Local<v8::Name> property,
     const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (property->IsSymbol()) {
+        browser::trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kHas);
+        return v8::Intercepted::kNo;
+    }
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    auto* host = backing_of(info.Holder());
     std::string member;
     v8::Local<v8::Value> result;
-    const auto lookup = lookup_named_property(backing_of(info.Holder()),
-        info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), property, member, result);
+    const auto lookup = lookup_named_property(
+        host, isolate, context, property, member, result);
+    if (lookup == NamedPropertyLookup::kException) return v8::Intercepted::kYes;
+    if (lookup == NamedPropertyLookup::kFound) {
+        if (AccessTrace* trace = active_trace(isolate)) {
+            const auto seq = record_access(trace, host, member, AccessOperation::kHas);
+            if (seq != 0) {
+                AccessCompletion completion;
+                completion.outcome = "returned";
+                completion.return_summary = "boolean:true";
+                trace->complete(seq, std::move(completion));
+            }
+        }
+        info.GetReturnValue().Set(static_cast<int>(v8::ReadOnly | v8::DontEnum));
+        return v8::Intercepted::kYes;
+    }
+    if (AccessTrace* trace = active_trace(isolate);
+        trace != nullptr && host != nullptr && !property.IsEmpty() && property->IsString()) {
+        v8::String::Utf8Value utf8(isolate, property);
+        if (*utf8 != nullptr) {
+            const std::string key(*utf8, static_cast<std::size_t>(utf8.length()));
+            if (!trace->consume_setter_passthrough(host, key)) {
+                const bool present = has_property_on_chain(isolate, info.Holder(), context, property);
+                const auto seq = record_access(trace, host, key, AccessOperation::kHas);
+                if (seq != 0) {
+                    AccessCompletion completion;
+                    completion.outcome = "returned";
+                    completion.return_summary = present ? "boolean:true" : "boolean:false";
+                    trace->complete(seq, std::move(completion));
+                }
+            }
+        }
+    }
+    return v8::Intercepted::kNo;
+}
+
+v8::Intercepted named_property_descriptor(
+    v8::Local<v8::Name> property,
+    const v8::PropertyCallbackInfo<v8::Value>& info) {
+    auto* isolate = info.GetIsolate();
+    auto context = isolate->GetCurrentContext();
+    std::string member;
+    v8::Local<v8::Value> result;
+    const auto lookup = lookup_named_property(
+        backing_of(info.Holder()), isolate, context, property, member, result);
     if (lookup == NamedPropertyLookup::kAbsent) return v8::Intercepted::kNo;
     if (lookup == NamedPropertyLookup::kFound) {
-        info.GetReturnValue().Set(static_cast<int>(v8::ReadOnly | v8::DontEnum));
+        auto descriptor = v8::Object::New(isolate);
+        if (descriptor->CreateDataProperty(context, v8str(isolate, "value"), result).FromMaybe(false) &&
+            descriptor->CreateDataProperty(context, v8str(isolate, "writable"), v8::False(isolate)).FromMaybe(false) &&
+            descriptor->CreateDataProperty(context, v8str(isolate, "enumerable"), v8::False(isolate)).FromMaybe(false) &&
+            descriptor->CreateDataProperty(context, v8str(isolate, "configurable"), v8::True(isolate)).FromMaybe(false)) {
+            info.GetReturnValue().Set(descriptor);
+        }
     }
     return v8::Intercepted::kYes;
 }
@@ -162,11 +250,12 @@ void named_property_enumerator(
     const v8::PropertyCallbackInfo<v8::Array>& info) {
     v8::Isolate* isolate = info.GetIsolate();
     AccessTrace* trace = active_trace(isolate);
+    std::uint64_t seq = 0;
     if (trace != nullptr) {
         HostObject* host = backing_of(info.Holder());
         if (host != nullptr) {
-            trace->record(host, host->trace_object_type(), host->trace_label(),
-                          std::string(), AccessOperation::kOwnKeys);
+            seq = trace->record(host, host->trace_object_type(), host->trace_label(),
+                                std::string(), AccessOperation::kOwnKeys);
         }
     }
     auto runtime_origin = access_runtime_scope(isolate);
@@ -183,6 +272,12 @@ void named_property_enumerator(
         if (!v8::String::NewFromUtf8(isolate, names[index].data(), v8::NewStringType::kNormal,
                 static_cast<int>(names[index].size())).ToLocal(&name) ||
             !result->CreateDataProperty(isolate->GetCurrentContext(), index, name).FromMaybe(false)) return;
+    }
+    if (seq != 0 && trace != nullptr) {
+        AccessCompletion completion;
+        completion.outcome = "returned";
+        completion.return_summary = "array";
+        trace->complete(seq, std::move(completion));
     }
     info.GetReturnValue().Set(result);
 }
@@ -255,6 +350,10 @@ bool is_interface_method(v8::Isolate* isolate, v8::Local<v8::Context> context,
 v8::Intercepted named_property_getter(
     v8::Local<v8::Name> property,
     const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (property->IsSymbol()) {
+        browser::trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kGetProbe);
+        return v8::Intercepted::kNo;
+    }
     v8::Isolate* isolate = info.GetIsolate();
     auto* named_host = backing_of(info.Holder());
     std::string named_member;
@@ -348,9 +447,11 @@ v8::Intercepted named_property_setter(
             }
             prototype_value = prototype->GetPrototype();
         }
+        browser::trace_read_only_write(isolate, info.Holder(), property, value, true);
         info.GetReturnValue().Set(false);
         return v8::Intercepted::kYes;
     }
+    if (host && trace) browser::trace_read_only_write(isolate, info.Holder(), property, value);
     if (host == nullptr || trace == nullptr || !property->IsString()) return v8::Intercepted::kNo;
     v8::String::Utf8Value text(isolate, property);
     const std::string member(*text != nullptr ? *text : "");
@@ -363,6 +464,7 @@ v8::Intercepted named_property_setter(
         completion.value_type = access_host_type(value);
         trace->complete(seq, std::move(completion));
     }
+    trace->mark_setter_passthrough(host, member);
     return v8::Intercepted::kNo;
 }
 
@@ -404,7 +506,7 @@ void property_getter(v8::Local<v8::Name> property,
                 completion.value_summary = access_value_summary(isolate, result);
                 completion.value_type = access_host_type(result);
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {
             // Summaries are best-effort and must never affect JS behavior.
         }
@@ -579,7 +681,7 @@ void idl_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 completion.value_summary = access_value_summary(isolate, result);
                 completion.value_type = access_host_type(result);
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {}
     }
     if (caught.HasCaught()) { caught.ReThrow(); return; }
@@ -832,7 +934,7 @@ void method_callback(const v8::FunctionCallbackInfo<v8::Value>& info) {
                     access_value_summary(isolate, result);
                 completion.return_type = access_host_type(result);
             }
-            trace->complete(seq, std::move(completion));
+            trace->complete(seq, std::move(completion), result);
         } catch (...) {
             // Summaries are best-effort and must never affect JS behavior.
         }
@@ -1065,13 +1167,10 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
     // Named form controls additionally supply their legacy native property
     // semantics. Other hosts retain normal lookup, descriptors and enumeration.
     if (!host->configure_object_template(isolate, tmpl)) {
-        const auto handler_flags = static_cast<v8::PropertyHandlerFlags>(
-            static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings));
         tmpl->SetHandler(v8::NamedPropertyHandlerConfiguration(
             &named_property_getter, &named_property_setter, &named_property_query,
             &named_property_deleter, &named_property_enumerator,
-            &named_property_definer, nullptr,
-            v8::Local<v8::Value>(), handler_flags));
+            &named_property_definer, &named_property_descriptor));
     }
 
     // Data properties are getter-computed. Read-only ones use ReadOnly|DontDelete
@@ -1132,8 +1231,10 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
                 (void)object->DefineOwnProperty(context, v8str(isolate, member), function,
                     static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
             }
-            (void)object->DefineOwnProperty(context, v8::Symbol::GetToPrimitive(isolate),
-                v8::Undefined(isolate), static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
+            (void)browser::install_traced_api_named_data_property(isolate, context, object,
+                v8::Symbol::GetToPrimitive(isolate), v8::Undefined(isolate), host,
+                host->trace_object_type(), host->trace_label(),
+                static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
         }
     }
     return object;

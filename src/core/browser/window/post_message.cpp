@@ -143,7 +143,7 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 auto label = safe_text(isolate, info[5], 128);
                 std::string member;
                 if (info[6]->IsString()) member = safe_text(isolate, info[6], 512);
-                else member = "Symbol(" + safe_text(isolate, info[6].As<v8::Symbol>()->Description(isolate), 128) + ')';
+                else member = trace_member_name(isolate, info[6].As<v8::Name>());
                 if (operation == AccessOperation::kCall) watch_record(isolate, label, member);
                 auto* trace = access_trace_from_isolate(isolate);
                 if (trace != nullptr && trace->enabled()) {
@@ -153,7 +153,8 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
                         type = host->trace_object_type();
                         label = host->trace_label();
                     } else identity = native_api_identity(isolate, info[3].As<v8::Object>());
-                    if (identity != nullptr) sequence = trace->record(identity, type, label, member, operation);
+                    if (identity != nullptr) sequence = trace->record(identity, type, label, member,
+                        operation, {}, info[6]->IsSymbol() ? "symbol" : "");
                 }
             }
         }
@@ -254,10 +255,13 @@ void script_call_end(const v8::FunctionCallbackInfo<v8::Value>& info) {
         else {
             completion.outcome = "returned";
             const auto operation_name = safe_text(isolate, operation, 64);
-            if (operation_name == "call") {
+            if (operation_name == "call" || operation_name == "has" ||
+                operation_name == "delete" || operation_name == "own_keys" ||
+                operation_name == "get_own_property_descriptor") {
                 completion.return_summary = access_value_summary(isolate, info[1]);
                 completion.return_type = access_host_type(info[1]);
             } else if (operation_name == "set" && !completion.argument_summaries.empty()) {
+                if (info[1]->IsFalse()) completion.outcome = "rejected";
                 completion.value_summary = completion.argument_summaries.front();
                 if (!completion.argument_types.empty()) completion.value_type = completion.argument_types.front();
             } else {
@@ -265,7 +269,9 @@ void script_call_end(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 completion.value_type = access_host_type(info[1]);
             }
         }
-        if (auto* trace = access_trace_from_isolate(isolate)) trace->complete(sequence, std::move(completion));
+        if (auto* trace = access_trace_from_isolate(isolate)) {
+            trace->complete(sequence, std::move(completion), info[1]);
+        }
         if (!token->CreateDataProperty(context, 0, v8::BigInt::NewFromUnsigned(isolate, 0)).FromMaybe(false)) return;
     } catch (...) {
         // The original JS catch/finally retains the returned/thrown value.

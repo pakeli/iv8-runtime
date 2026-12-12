@@ -22,10 +22,10 @@ namespace iv8 {
 
 namespace {
 
-void async_message_listener(v8::Local<v8::Message>, v8::Local<v8::Value> exception) {
+void async_message_listener(v8::Local<v8::Message> message, v8::Local<v8::Value> exception) {
     auto isolate = v8::Isolate::GetCurrent();
     auto state = static_cast<ContextState*>(isolate->GetData(kIsolateStateSlot));
-    if (state != nullptr) state->observe_async_message(exception);
+    if (state != nullptr) state->observe_async_message(message, exception);
 }
 
 void promise_rejection_listener(v8::PromiseRejectMessage message) {
@@ -54,7 +54,7 @@ OperationScope::OperationScope(ContextState& state)
     }
 }
 
-ContextState::ContextState() {
+ContextState::ContextState(GlobalTemplateFactory global_template) {
     EngineRuntime::ensure_initialized();
     isolate_host_ = std::make_unique<IsolateHost>();
 
@@ -66,7 +66,8 @@ ContextState::ContextState() {
     isolate->SetMicrotasksPolicy(v8::MicrotasksPolicy::kExplicit);
     v8::Isolate::Scope isolate_scope(isolate);
     v8::HandleScope handle_scope(isolate);
-    v8::Local<v8::Context> local = v8::Context::New(isolate);
+    auto local = global_template == nullptr ? v8::Context::New(isolate) :
+        v8::Context::New(isolate, nullptr, global_template(isolate));
     context_.Reset(isolate, local);
     // Listener installation can allocate V8 handles: enter the isolate and
     // HandleScope first, just like every other V8 registration operation.
@@ -724,6 +725,15 @@ void ContextState::set_async_error_capture(bool enabled) {
 
 void ContextState::record_async_error(v8::Isolate* isolate,
     v8::Local<v8::Context> context, v8::TryCatch& caught, const std::string& kind) noexcept {
+    if (!caught.HasCaught()) return;
+    if (access_trace_ && access_trace_->enabled() && caught.CanContinue()) {
+        access_trace_->record_callback_error(kind, caught.Exception(), caught.Message());
+    }
+    store_async_error(isolate, context, caught, kind);
+}
+
+void ContextState::store_async_error(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                                     v8::TryCatch& caught, const std::string& kind) noexcept {
     if (!async_error_capture_ || !caught.HasCaught()) return;
     try {
         if (async_errors_.size() >= 1000) { ++dropped_async_errors_; return; }
@@ -732,16 +742,25 @@ void ContextState::record_async_error(v8::Isolate* isolate,
     } catch (...) {}
 }
 
-void ContextState::observe_async_message(v8::Local<v8::Value> exception) noexcept {
-    if (!async_error_capture_ || exception.IsEmpty()) return;
+void ContextState::observe_async_message(v8::Local<v8::Message> message,
+                                         v8::Local<v8::Value> exception) noexcept {
+    if (exception.IsEmpty()) return;
+    if (access_trace_ && access_trace_->enabled()) {
+        access_trace_->record_callback_error("microtask", exception, message);
+    }
+    if (!async_error_capture_) return;
     auto isolate = isolate_host_->isolate();
     v8::TryCatch caught(isolate);
     isolate->ThrowException(exception);
-    record_async_error(isolate, isolate->GetCurrentContext(), caught, "microtask");
+    store_async_error(isolate, isolate->GetCurrentContext(), caught, "microtask");
     caught.Reset();
 }
 
 void ContextState::observe_promise_rejection(v8::PromiseRejectMessage message) noexcept {
+    if (access_trace_ && access_trace_->enabled() &&
+        message.GetEvent() == v8::kPromiseRejectWithNoHandler) {
+        access_trace_->observe_rejection(message.GetPromise());
+    }
     if (!async_error_capture_) return;
     try {
         auto isolate = isolate_host_->isolate();
@@ -754,7 +773,7 @@ void ContextState::observe_promise_rejection(v8::PromiseRejectMessage message) n
             v8::TryCatch caught(isolate);
             isolate->ThrowException(message.GetValue());
             const auto before = async_errors_.size();
-            record_async_error(isolate, isolate->GetCurrentContext(), caught, "promise");
+            store_async_error(isolate, isolate->GetCurrentContext(), caught, "promise");
             if (async_errors_.size() > before) async_errors_.back().promise.Reset(isolate, message.GetPromise());
             caught.Reset();
         }
