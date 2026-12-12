@@ -35,10 +35,21 @@ logging keep their established contracts.
 ## Interpreting output
 
 ```text
-GET window.navigator -> <Navigator>
-GET navigator.userAgent -> "..."
-GET navigator.missingExample -> undefined
+[https://example.test/#inline-script-1:1:1] GET window.navigator -> <Navigator>
+[https://example.test/#inline-script-1:1:11] GET navigator.language -> "en-US"
+[example.js:1:1] GET window.navigator -> <Navigator>
+[example.js:1:11] GET navigator.userAgent -> "Mozilla/5.0 (compatible; iv8)"
+[example.js:1:22] GET window.navigator -> <Navigator>
+[example.js:1:32] GET navigator.missingExample -> undefined
+    at <anonymous> (example.js:1:32)
 ```
+
+Starting with 1.0.8, the prefix identifies a user script, line and UTF-16
+column, both one-based. A name or location V8 cannot identify displays as
+`[unknown]`. Confirmed missing reads, read-only or rejected writes and failures
+show up to five user frames. The same displayed stack appears once per batch.
+All operation lines remain in order. A returned `undefined` alone does not
+expand a stack. See [MON-A5 examples and limits](mon_a5_access_locations.md).
 
 The log shows observed API activity and the current liv8 values. Absent property
 reads print `undefined`; known method references print `<Function>`, and calls

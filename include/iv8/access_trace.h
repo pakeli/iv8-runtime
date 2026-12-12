@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -30,7 +31,25 @@ enum class AccessOperation {
 
 enum class AccessOriginKind { kRuntime, kUser, kRuntimeBridge };
 
+// Snapshots retain native values only. Pending Promise observations can share
+// a site with their issuing event after the synchronous batch has been drained.
+struct AccessFrame {
+    int script_id = 0;
+    int line = 0;
+    int column = 0;
+    std::string script_name;
+    std::string function_name;
+};
+
+using FrameRef = std::shared_ptr<const AccessFrame>;
+
+struct AccessSource {
+    FrameRef location;
+    std::vector<FrameRef> frames;
+};
+
 struct AccessEvent {
+    AccessSource source;
     std::uint64_t seq = 0;
     std::uint64_t generation = 0;
     std::uint64_t object_id = 0;
@@ -93,6 +112,7 @@ struct AccessCompletion {
 // Async metadata has its own batch. A host Promise is correlated by the
 // originating access sequence, even after the synchronous batch was drained.
 struct AsyncAccessEvent {
+    AccessSource source;
     std::uint64_t generation = 0;
     std::uint64_t origin_seq = 0;
     std::uint64_t object_id = 0;
@@ -211,6 +231,8 @@ public:
                                v8::Local<v8::Message> message) noexcept;
     void observe_rejection(v8::Local<v8::Promise> promise) noexcept;
     void reset_async() noexcept;
+    void capture_async_source(AsyncAccessEvent& event, v8::Local<v8::StackTrace> stack,
+                              v8::Local<v8::Message> message) noexcept;
 
     // Consume the completed batch; sequence/generation/object IDs are preserved.
     AccessSnapshot drain();
@@ -261,6 +283,10 @@ private:
     };
     PendingSetterPassthrough pending_setter_;
     int user_stack_depth() noexcept;
+    // Per-drain, bounded cache keyed by V8 script id and UTF-16 source offset.
+    std::unordered_map<std::uint64_t, FrameRef> frame_cache_;
+    FrameRef copy_frame(v8::Local<v8::StackFrame> frame);
+    AccessSource capture_source(bool detailed, v8::Local<v8::StackTrace> stack = {}) noexcept;
 
     struct ObservedPromise {
         v8::Global<v8::Promise> handle;

@@ -7,6 +7,17 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.0.8 — 2026-12-12 MON-A5 源码定位和重点操作调用栈
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过，其他平台及 ABI 的发布验证待完成。
+
+- 调试日志前置脚本名、行号和列号。通过 V8 原生帧识别用户代码，过滤运行时脚本，无法可靠定位时显示 `[unknown]`。
+- 确认缺失的读取、写入尝试、同步调用异常、Promise 拒绝和异步异常最多展开 5 层用户帧。同批次仅折叠重复栈，保留操作及其原始顺序。
+- Promise 结算沿用发起位置，失败时优先显示可用的错误栈。没有新增配置、Inspector 依赖或完整异步父链追踪。
+- Chrome 158 对照中的三个列号和用户调用链一致。专项 **25 passed**，聚焦 **1630 passed, 1 skipped**，移动审计 **83 passed**，全量离线 **3898 passed, 2 skipped**。两个跳过项仅适用于未链接 V8 的构建。每 1 万次重复读取，debug 普通访问中位耗时增加 6.676 毫秒，缺失读取增加 11.060 毫秒。详见[验证报告](docs/mon_a5_access_locations.md)。
+- 基于提交 `9ce7b954c814b8199fee1e64d664a9e0fe893962` 和[源码清单](data/mon-a5-2026-12-12/source-manifest.json)。207 项构建输入中 10 项变更。已安装到 `data/mon-a5-2026-12-12/venv` 并逐文件核对 14 个包内文件。[安装收据](data/mon-a5-2026-12-12/installation.json)和[验证清单](data/mon-a5-2026-12-12/verification-manifest.json)均保留。
+- [`liv8-1.0.8-cp311-cp311-macosx_11_0_arm64.whl`](data/mon-a5-2026-12-12/dist/liv8-1.0.8-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `ac0fb6a49555f110284841123693cf3088892d5b158a68f96586f3d8fad649f8`。
+
 ## 1.0.7 — 2026-12-12 MON-A4 异步异常和 Promise 结果监控
 
 状态：macOS arm64 / CPython 3.11.18 构建及独立安装验证通过。其他平台及 ABI 的发布验证待完成。

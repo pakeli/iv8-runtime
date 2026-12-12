@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<pre id="result"></pre>
+<script>
+// Calibration for this fixture only. The liv8 test runs probe.js unchanged
+// against the built-in Navigator, without installing any of these getters.
+const readings = [];
+for (const key of ["userAgent", "missingA5", "hardwareConcurrency"]) {
+  Object.defineProperty(navigator, key, {
+    configurable: true,
+    get() {
+      const frames = new Error().stack.split("\n").filter(line => line.includes("probe.js:"));
+      readings.push({key, frames: frames.map(line => {
+        const [, fn, row, column] = line.match(/at (?:(.*?) \()?.*probe\.js:(\d+):(\d+)\)?$/);
+        return [fn || "", Number(row), Number(column)];
+      })});
+    }
+  });
+}
+</script>
+<script src="probe.js"></script>
+<script>
+document.getElementById("result").textContent = JSON.stringify(readings);
+</script>

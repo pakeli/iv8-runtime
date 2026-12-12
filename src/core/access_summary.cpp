@@ -174,6 +174,9 @@ void access_async_error_details(v8::Isolate* isolate, v8::Local<v8::Value> error
         }
         if (stack.IsEmpty()) stack = message->GetStackTrace();
     }
+    if (auto* trace = access_trace_from_isolate(isolate)) {
+        trace->capture_async_source(event, stack, message);
+    }
     if (!stack.IsEmpty() && stack->GetFrameCount() > 0) {
         event.exception_stack = render_stack(isolate, stack);
         if (resource.empty()) {

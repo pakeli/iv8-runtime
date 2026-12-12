@@ -329,12 +329,12 @@ def test_native_cookie_user_workflow_and_raw_compatibility():
         begin_debug_capture(page)
         page.eval("document.cookie; document.cookie = 'a=1'; document.cookie")
         expected = '\n'.join([
-            'GET window.document -> <HTMLDocument>',
-            'GET document.cookie -> ""',
-            'GET window.document -> <HTMLDocument>',
-            'SET document.cookie = "a=1"',
-            'GET window.document -> <HTMLDocument>',
-            'GET document.cookie -> "a=1"',
+            '[<eval>:1:1] GET window.document -> <HTMLDocument>',
+            '[<eval>:1:10] GET document.cookie -> ""',
+            '[<eval>:1:18] GET window.document -> <HTMLDocument>',
+            '[<eval>:1:34] SET document.cookie = "a=1"',
+            '[<eval>:1:43] GET window.document -> <HTMLDocument>',
+            '[<eval>:1:52] GET document.cookie -> "a=1"',
         ])
         assert read_debug_capture(page, clear=False, format="text") == expected
         assert len(read_debug_capture(page, clear=False)["events"]) == 6
@@ -351,9 +351,11 @@ def test_native_calls_missing_and_method_reference():
         begin_debug_capture(page)
         page.eval("hostProbe.add(2, 3); hostProbe.echo(null); document.notThere; hostProbe.echo;")
         assert read_debug_capture(page, format="text").splitlines() == [
-            "CALL hostProbe.add(2, 3) -> 5", "CALL hostProbe.echo(null) -> null",
-            "GET window.document -> <HTMLDocument>",
-            "GET document.notThere -> undefined", "METHOD hostProbe.echo -> <Function>",
+            "[<eval>:1:11] CALL hostProbe.add(2, 3) -> 5", "[<eval>:1:32] CALL hostProbe.echo(null) -> null",
+            "[<eval>:1:44] GET window.document -> <HTMLDocument>",
+            "[<eval>:1:53] GET document.notThere -> undefined",
+            "    at <anonymous> (<eval>:1:53)",
+            "[<eval>:1:73] METHOD hostProbe.echo -> <Function>",
         ]
 
 
@@ -368,7 +370,11 @@ def test_native_complete_strings_unicode_escapes_and_real_ellipsis():
         lines = read_debug_capture(page, format="text").splitlines()
         assert len(lines) == len(values)
         for line, value in zip(lines, values):
-            argument, returned = line[len("CALL hostProbe.echo("):].split(") -> ", 1)
+            prefix = line.partition("] ")[0]
+            assert prefix.startswith("[<eval>:1:")
+            start = prefix + "] CALL hostProbe.echo("
+            assert line.startswith(start)
+            argument, returned = line[len(start):].split(") -> ", 1)
             assert json.loads(argument) == json.loads(returned) == value
             assert "<truncated" not in line and "preview not recorded" not in line
 
@@ -380,7 +386,7 @@ def test_native_throw_is_readable_and_formatting_does_not_execute_getters():
         begin_debug_capture(page)
         page.eval("hostProbe.echo(payload)")
         assert read_debug_capture(page, clear=False, format="text") == \
-            "CALL hostProbe.echo(<Object>) -> <Object>"
+            "[<eval>:1:11] CALL hostProbe.echo(<Object>) -> <Object>"
         assert page.eval("reads") == 0
         begin_debug_capture(page)
         with pytest.raises(liv8.JSError):
@@ -388,7 +394,7 @@ def test_native_throw_is_readable_and_formatting_does_not_execute_getters():
         output = read_debug_capture(page, format="text")
         assert "CALL hostProbe.add(<Object>, 2) !! RangeError:" in output
         assert "log\\nboom" in output
-        assert len(output.splitlines()) == 1
+        assert output.splitlines()[1:] == ["    at <anonymous> (<eval>:1:11)"]
 
 
 @on_only
@@ -398,10 +404,10 @@ def test_native_batch_and_dispose():
         begin_debug_capture(page)
         page.eval("document.cookie; document.cookie;")
         assert read_debug_capture(page, format="text").splitlines() == [
-            'GET window.document -> <HTMLDocument>',
-            'GET document.cookie -> ""',
-            'GET window.document -> <HTMLDocument>',
-            'GET document.cookie -> ""',
+            '[<eval>:1:1] GET window.document -> <HTMLDocument>',
+            '[<eval>:1:10] GET document.cookie -> ""',
+            '[<eval>:1:18] GET window.document -> <HTMLDocument>',
+            '[<eval>:1:27] GET document.cookie -> ""',
         ]
     finally:
         page.dispose()

@@ -1691,10 +1691,36 @@ py::dict PageState::drain_debug_log() {
             snapshot = access_trace_.drain();
         });
 
+    // One Python frame per shared native site for this output batch. Only
+    // plain copied metadata crosses the GIL boundary, never V8 handles.
+    std::unordered_map<const AccessFrame*, py::dict> frames;
+    const auto frame_record = [&frames](const FrameRef& frame) -> py::object {
+        if (!frame) return py::none();
+        const auto found = frames.find(frame.get());
+        if (found != frames.end()) return found->second;
+        py::dict record;
+        record["script_id"] = frame->script_id;
+        record["script_name"] = frame->script_name;
+        record["function_name"] = frame->function_name;
+        record["line"] = frame->line;
+        record["column"] = frame->column;
+        frames.emplace(frame.get(), record);
+        return record;
+    };
+    const auto attach_source = [&frame_record](py::dict& record, const AccessSource& source) {
+        record["location"] = frame_record(source.location);
+        if (!source.frames.empty()) {
+            py::list stack;
+            for (const auto& frame : source.frames) stack.append(frame_record(frame));
+            record["call_stack"] = stack;
+        }
+    };
+
     py::dict report;
     py::list events;
     for (const AccessEvent& event : snapshot.events) {
         py::dict record;
+        attach_source(record, event.source);
         record["seq"] = py::cast(event.seq);
         record["generation"] = py::cast(event.generation);
         record["object_id"] = py::cast(event.object_id);
@@ -1761,6 +1787,7 @@ py::dict PageState::drain_debug_log() {
     py::list async_events;
     for (const auto& event : snapshot.async_events) {
         py::dict record;
+        attach_source(record, event.source);
         record["kind"] = event.kind;
         record["generation"] = event.generation;
         record["outcome"] = event.outcome;

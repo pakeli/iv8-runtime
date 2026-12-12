@@ -21,6 +21,7 @@ const char* promise_state(v8::Promise::PromiseState state) {
 }  // namespace
 
 void AccessTrace::reset_async() noexcept {
+    frame_cache_.clear();
     pending_promises_.clear();
     rejection_candidates_.clear();
     callback_errors_.clear();
@@ -39,6 +40,7 @@ void AccessTrace::observe_return(std::uint64_t seq, v8::Local<v8::Promise> promi
                 if (it->seq != seq) continue;
                 if (it->operation != "call" && it->operation != "get") return;
                 it->promise_state = state;
+                origin.source.location = it->source.location;
                 origin.origin_seq = seq;
                 origin.generation = it->generation;
                 origin.object_id = it->object_id;
@@ -56,6 +58,11 @@ void AccessTrace::observe_return(std::uint64_t seq, v8::Local<v8::Promise> promi
         if (pending_promises_.size() >= kAsyncLimit) {
             ++dropped_async_events_;
             return;
+        }
+        // A rejection can outlive this script. Keep its bounded issuing
+        // stack as a fallback for reasons without an engine error stack.
+        if (promise->State() != v8::Promise::kFulfilled) {
+            origin.source.frames = capture_source(true).frames;
         }
         pending_promises_.push_back({v8::Global<v8::Promise>(origin_isolate_, promise),
                                      std::move(origin)});
@@ -78,6 +85,7 @@ void AccessTrace::observe_rejection(v8::Local<v8::Promise> promise) noexcept {
         event.source_kind = current_source_kind_;
         event.resource_name = current_resource_;
         event.kind = "unhandled_rejection";
+        event.source = capture_source(true);
         rejection_candidates_.push_back({v8::Global<v8::Promise>(origin_isolate_, promise),
                                          std::move(event)});
     } catch (...) {
@@ -144,6 +152,7 @@ void AccessTrace::drain_async(AccessSnapshot& snapshot) noexcept {
                     }
                     access_async_error_details(isolate, result, {}, item.event);
                 } else {
+                    item.event.source.frames.clear();
                     item.event.value_summary = access_value_summary(isolate, result);
                     item.event.value_type = access_host_type(result);
                 }

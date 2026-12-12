@@ -6,6 +6,7 @@ import threading
 import pytest
 
 import liv8
+from debug_log_capture import operation_lines
 
 
 pytestmark = pytest.mark.skipif(
@@ -38,8 +39,8 @@ def test_debug_constructor_observes_eval_before_the_first_load(capsys):
         assert capsys.readouterr().out == ""
         assert page.eval("navigator.hardwareConcurrency") == 8
         assert capsys.readouterr().out.splitlines() == [
-            "GET window.navigator -> <Navigator>",
-            "GET navigator.hardwareConcurrency -> 8",
+            "[<eval>:1:1] GET window.navigator -> <Navigator>",
+            "[<eval>:1:11] GET navigator.hardwareConcurrency -> 8",
         ]
         assert page._native._drain_debug_log()["events"] == []
         with pytest.raises(liv8.JSError) as caught:
@@ -127,10 +128,10 @@ def test_debug_script_src_get_and_set_print_the_complete_url_and_prod_stays_quie
         page.load(HTML, BASE)
         assert capsys.readouterr().out == ""
         page.eval(setup)
-        setters = [line for line in capsys.readouterr().out.splitlines() if line.startswith("SET script.src = ")]
+        setters = [line for line in operation_lines(capsys.readouterr().out) if line.startswith("SET script.src = ")]
         assert len(setters) == 1 and json.loads(setters[0][len("SET script.src = "):]) == url
         assert page.eval("long_script.src") == url
-        output = capsys.readouterr().out.splitlines()
+        output = operation_lines(capsys.readouterr().out)
         assert len(output) == 1 and output[0].startswith("GET script.src -> ")
         assert json.loads(output[0][len("GET script.src -> "):]) == url
     with liv8.Page(mode="prod") as page:

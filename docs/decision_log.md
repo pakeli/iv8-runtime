@@ -1,5 +1,11 @@
 # Decision Log
 
+**MON-A5 passed local verification on 2026-12-12 with `liv8 1.0.8`.** Debug output prefixes API operations with one-based user source locations. Confirmed missing reads, write attempts and failures display up to five user frames, with repeated stacks shown once per batch. On macOS arm64 with CPython 3.11.18 the 25 new cases passed. Focused checks had 1630 passes and 1 skip, the move audit had 83 passes, and the full suite had 3898 passes and 2 skips. Cross-platform release verification is pending. See [scope, measurements and receipts](mon_a5_access_locations.md).
+
+## 2026-12-12 — Source-first debug output with selective user stacks
+
+Implement the approved A + C, format-one plan on `codex/mon-a5` from `9ce7b954c814b8199fee1e64d664a9e0fe893962`. Prefix each operation with the nearest V8 user location. Keep an ordinary access on one line and use `[unknown]` when reliable source information is unavailable. Show a maximum of five user frames for confirmed misses, attempts and failures. Deduplicate the displayed chain per batch and preserve every access. The 4096-site cache is bounded, and its overflow path still captures locations. No new Python controls or Inspector session are required.
+
 **MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
 
 ## 2026-12-12 — Observe host Promises at debug output boundaries

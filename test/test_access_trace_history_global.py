@@ -18,8 +18,8 @@ def test_exact_history_entry_read_survives_stop_and_formats_as_text():
         end_debug_capture(page)
         report = read_debug_capture(page, format='text')
         assert report.splitlines() == [
-            'GET window.window -> <Object>',
-            'GET window.history -> <History>',
+            '[<eval>:1:1] GET window.window -> <Object>',
+            '[<eval>:1:8] GET window.history -> <History>',
         ]
 
 

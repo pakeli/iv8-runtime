@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import liv8
-from debug_log_capture import begin_debug_capture, read_debug_capture
+from debug_log_capture import begin_debug_capture, operation_lines, read_debug_capture
 from liv8._trace_format import format_access_trace
 
 
@@ -87,7 +87,7 @@ def test_distinct_symbols_missing_keys_and_text_safety(page):
     """, name="symbols.js")
     report = read_debug_capture(page)
     assert all(event["resource_name"] == "symbols.js" for event in report["events"])
-    assert format_access_trace(report).splitlines() == [
+    assert operation_lines(format_access_trace(report)) == [
         "GET navigator[Symbol.iterator] -> undefined",
         'GET navigator["Symbol.iterator"] -> undefined',
         'GET navigator[Symbol("Symbol.iterator")] -> undefined',

@@ -421,8 +421,8 @@ def test_debug_remains_quiet_for_load_and_exact_for_direct_location_access(capsy
         assert capsys.readouterr().out == ""
         assert page.eval("window.location.href") == BASE
         assert capsys.readouterr().out.splitlines() == [
-            "GET window.window -> <Object>", "GET window.location -> <Location>",
-            'GET location.href -> "' + BASE + '"',
+            "[<eval>:1:1] GET window.window -> <Object>", "[<eval>:1:8] GET window.location -> <Location>",
+            '[<eval>:1:17] GET location.href -> "' + BASE + '"',
         ]
 
 

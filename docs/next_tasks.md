@@ -1,9 +1,11 @@
 # Next Tasks
 
-**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
+**MON-A5 passed local verification on 2026-12-12 with `liv8 1.0.8`.** Debug output prefixes API operations with one-based user source locations. Confirmed missing reads, write attempts and failures display up to five user frames, with repeated stacks shown once per batch. On macOS arm64 with CPython 3.11.18 the 25 new cases passed. Focused checks had 1630 passes and 1 skip, the move audit had 83 passes, and the full suite had 3898 passes and 2 skips. Cross-platform release verification is pending. See [scope, measurements and receipts](mon_a5_access_locations.md).
 
-- Verify the same 206 frozen 1.0.7 build inputs on the remaining release lanes. Keep the `v1.0.4` rollback point and the separate MON-A3 commit `217d26e`.
-- MON-A5 is next in Mainline A. Its scope is still undefined. Agree on the intended coverage, observable behavior and acceptance checks before implementation. The next available patch is 1.0.8.
+- MON-A1 through MON-A5 are implemented and locally tested. Verify the same 207 frozen 1.0.8 inputs on the remaining release lanes. Preserve the `v1.0.4` rollback tag and the separate MON-A3 and MON-A4 branches.
+- Account for the source prefix and optional indented frames in consumers of debug text. Full scheduling-parent reconstruction and source-map translation remain outside this scope. No further Mainline A stage is scheduled.
+
+**MON-A4 passed local verification on 2026-12-12 with `liv8 1.0.7`.** Debug logs link host Promise results to their original accesses and report asynchronous callback failures and outstanding rejections. On macOS arm64 with CPython 3.11.18, 32 MON-A4 cases passed, the focused suite had 1158 passes and 1 skip, the move audit had 83 passes, and the full suite had 3873 passes and 2 skips. Cross-platform release verification is pending. See [MON-A4 scope and receipts](mon_a4_async_monitoring.md).
 
 **MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
 

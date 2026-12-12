@@ -191,7 +191,9 @@ def test_script_bootstrap_bridge_keeps_full_strings_and_every_argument(payload):
         assert record["outcome"] == "returned" and record["return_summary"] == "undefined"
         assert report["coverage"]["string_capture"] == "full" and report["dropped_events"] == 0
         output = read_debug_capture(page, clear=False, format="text")
-        rendered_arguments = output[len("CALL window.postMessage("):]
+        prefix = "[<eval>:1:1] CALL window.postMessage("
+        assert output.startswith(prefix)
+        rendered_arguments = output[len(prefix):]
         encoded, end = json.JSONDecoder().raw_decode(rendered_arguments)
         assert encoded == payload
         assert rendered_arguments[end:] == ', "*", null, 3, 4, 5, 6, 7, 8, 9, 10, <Object>) -> undefined'

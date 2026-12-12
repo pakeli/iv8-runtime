@@ -1,6 +1,6 @@
 # liv8 项目说明与使用指南
 
-更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.7`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
+更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.8`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
 
 ## 项目定位
 
@@ -38,7 +38,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 
 ## 安装与检查
 
-分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.7`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
+分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.8`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
 
 各版本的构建、测试及产物记录见 [版本变更记录](../CHANGELOG.md)。历史 `iv8 0.0.1` 的验证结果不代表当前 `liv8` 版本已完成跨平台发布；完整跨平台发布验证仍待完成。
 
@@ -49,7 +49,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 ```bash
 python -V
 python -m pip install --force-reinstall --no-deps \
-  data/mon-a4-2026-12-12/dist/liv8-1.0.7-cp311-cp311-macosx_11_0_arm64.whl
+  data/mon-a5-2026-12-12/dist/liv8-1.0.8-cp311-cp311-macosx_11_0_arm64.whl
 ```
 
 这个文件适用于 Apple Silicon 的 macOS arm64，不适用于 Intel Mac。`data/` 是忽略的本地产物目录，不会随 Git 仓库分发；在其他机器上使用时，需要取得匹配的 wheel 或自行构建。
@@ -117,32 +117,52 @@ page.dispose()
 
 debug 在每次 `load()`、`eval()` 和事件循环执行方法结束后输出日志；脚本失败时，已捕获的访问记录仍会输出，原异常继续传播。首次 `load()` 之前的 `eval()` 也受该模式控制。
 
-例如读取空 Cookie 时会看到：
+例如，执行 `page.eval("document.cookie")` 读取空 Cookie 时会得到以下两行日志。
 
 ```text
-GET window.document -> <HTMLDocument>
-GET document.cookie -> ""
+[<eval>:1:1] GET window.document -> <HTMLDocument>
+[<eval>:1:10] GET document.cookie -> ""
 ```
 
-日志中的常见形式包括：
+从 1.0.8 开始，debug 日志在操作前显示 `[脚本名:行号:列号]`。行号和列号都从 1 开始，列号按 UTF-16 码元计算。建议调用 `page.eval()` 时传入 `name="main.js"`。V8 无法提供可靠位置时显示 `[unknown]`。
+
+普通访问保持单行。确认缺失的读取、只读或被拒绝的写入、同步调用异常、Promise 拒绝和异步回调异常，最多展示 5 层用户调用栈。值为 `undefined` 本身不会触发展开。同批次重复访问保留每条操作，只折叠相同的调用栈。以下示例连续两次读取同一个缺失字段。
+
+```python
+import liv8
+
+with liv8.Page(mode="debug") as page:
+    page.eval(
+        "function read() { return navigator.missing; }\nfor(let i=0;i<2;++i) read();",
+        name="main.js",
+    )
+```
 
 ```text
-GET navigator.language -> "en-US"
-GET navigator.notThere -> undefined
-METHOD document.querySelector -> <Function>
-CALL document.querySelector("#absent") -> null
-SET document.cookie = "name=value"
+[main.js:1:19] GET window.navigator -> <Navigator>
+[main.js:1:36] GET navigator.missing -> undefined
+    at read (main.js:1:36)
+    at <anonymous> (main.js:2:22)
+[main.js:1:19] GET window.navigator -> <Navigator>
+[main.js:1:36] GET navigator.missing -> undefined
 ```
+
+调用位置来自实际执行的脚本。压缩后的脚本显示压缩后的列号，不会自动解析 source map。内联脚本使用页面 URL 和内联序号。日志可能包含完整脚本 URL，分享前请检查敏感信息。详见 [MON-A5 调用位置与性能验证](mon_a5_access_locations.md)。
 
 日志显示 liv8 当前给出的值。读取不存在的属性返回 `undefined`；调用一个不存在的方法仍按 JavaScript 规则抛错。对象使用安全的类型摘要，字符串、数字等按值输出，不会为了展开对象而额外执行用户 getter。
 
 从 1.0.6 开始，调试日志可区分内置符号、自定义符号和同名字符串。以下示例展示在已缓存对象上读取符号和尝试修改只读属性的输出。
 
 ```text
-GET navigator[Symbol.iterator] -> undefined
-GET navigator[Symbol("Symbol.iterator")] -> undefined
-GET navigator["Symbol.iterator"] -> undefined
-SET_ATTEMPT navigator.userAgent = "new" [read-only]
+[setup.js:1:13] GET window.navigator -> <Navigator>
+[symbols.js:1:4] GET navigator[Symbol.iterator] -> undefined
+    at <anonymous> (symbols.js:1:4)
+[symbols.js:2:4] GET navigator[Symbol("Symbol.iterator")] -> undefined
+    at <anonymous> (symbols.js:2:4)
+[symbols.js:3:4] GET navigator["Symbol.iterator"] -> undefined
+    at <anonymous> (symbols.js:3:4)
+[symbols.js:4:15] SET_ATTEMPT navigator.userAgent = "new" [read-only]
+    at <anonymous> (symbols.js:4:15)
 ```
 
 `SET_ATTEMPT` 表示捕获到写入尝试。严格模式下原有异常仍会抛出，普通模式下原有只读值保持不变。代理转发赋值返回 `false` 时可能显示 `[rejected]`。对未安装拦截器的普通原型和用户对象的直接写入仍可能无法观测。参见 [MON-A3 验证报告](mon_a3_protocols_and_attempts.md)。
@@ -373,16 +393,19 @@ with liv8.Page(mode="debug") as page:
         print(error.stack)
 ```
 
-从 1.0.7 开始，`mode="debug"` 会显示宿主调用或属性读取返回的 Promise 状态。下面的 `#2` 是原始访问序号，用来关联跨批次的结果。实际序号随脚本变化。
+从 1.0.7 开始，`mode="debug"` 会显示宿主调用或属性读取返回的 Promise 状态。下面的 `#6` 是原始访问序号，用来关联跨批次的结果。实际序号随脚本变化。
 
 ```text
-GET window.scheduler -> <Scheduler>
-CALL scheduler.postTask(<Function>, <Object>) -> <Promise #2 pending>
-PROMISE #2 scheduler.postTask fulfilled -> 17
-ASYNC_ERROR timer !! TypeError: boom at timer.js:1:19
+[tasks.js:1:1] GET window.scheduler -> <Scheduler>
+[tasks.js:1:11] CALL scheduler.postTask(<Function>, <Object>) -> <Promise #6 pending>
+[tasks.js:1:11] PROMISE #6 scheduler.postTask fulfilled -> 17
+[timer.js:1:1] GET window.setTimeout -> <Function>
+[timer.js:1:1] CALL window.setTimeout(<Function>, 0) -> 2
+[timer.js:1:20] ASYNC_ERROR timer !! TypeError: boom
+    at <anonymous> (timer.js:1:26)
 ```
 
-仍需显式调用 `advance()`、`run_jobs()` 等方法推进任务。调试日志在每批输出时检查状态，不记录精确的结算时间。`[unhandled]` 表示当时尚无处理器，后续添加处理器不会撤回已经打印的日志。跨批次仅保留弱引用，回收或容量限制导致的观测丢失会显示警告。详细范围见 [MON-A4 验证报告](mon_a4_async_monitoring.md)。
+Promise 结果行保留原始 API 调用位置，拒绝时尽量展示实际错误栈。定时器异常行显示抛出位置，其下的栈帧可指向创建错误对象的位置。仍需显式调用 `advance()`、`run_jobs()` 等方法推进任务。调试日志在每批输出时检查状态，不记录精确的结算时间。`[unhandled]` 表示当时尚无处理器，后续添加处理器不会撤回已经打印的日志。跨批次仅保留弱引用，回收或容量限制导致的观测丢失会显示警告。详细范围见 [MON-A4 验证报告](mon_a4_async_monitoring.md)。
 
 如果需要在 Python 中读取异步异常，可以单独启用错误收集。这个缓冲区与调试日志分开管理。
 

@@ -11,9 +11,23 @@ collected by the runtime. There is no production filter or configurable limit.
 """
 
 from copy import deepcopy
+import re
 import weakref
 
 from liv8._trace_format import format_access_trace
+
+
+def operation_lines(text):
+    """Validate source prefixes while comparing existing operation payloads."""
+    result = []
+    for line in text.splitlines():
+        if line.startswith("    at "):
+            assert result and line.endswith(")"), line
+            continue
+        match = re.fullmatch(r"\[(?:unknown|[^\]]+:[1-9]\d*:[1-9]\d*)\] (.+)", line)
+        assert match, line
+        result.append(match.group(1))
+    return result
 
 
 def _capture_emission(page):

@@ -246,7 +246,7 @@ def test_actual_extra_arguments_and_complete_source_are_captured_without_inspect
     rendered = read_debug_capture(page, clear=False, format="text")
     assert len(rendered.splitlines()) == 1
     rendered_receiver = "<Function>" if api.startswith("Function") else "<Object>"
-    assert rendered.startswith("CALL " + api + ".call(" + rendered_receiver +
+    assert rendered.startswith("[to-string-args.js:1:1] CALL " + api + ".call(" + rendered_receiver +
                                ", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, <Object>, <Object>) -> ")
     returned = rendered.split(" -> ", 1)[1]
     assert json.loads(returned) == expected
@@ -265,7 +265,9 @@ def test_debug_outputs_one_intrinsic_call_and_prod_preserves_behavior_without_ou
         expression = "ts_methods[" + json.dumps(api) + "].call(ts_sample.receiver)"
         assert page.eval(expression) == expected
         receiver = "<Function>" if api.startswith("Function") else "<Object>"
-        assert capsys.readouterr().out.splitlines() == ["CALL " + api + ".call(" + receiver + ") -> " + json.dumps(expected)]
+        column = expression.index("call(") + 1
+        assert capsys.readouterr().out.splitlines() == [
+            f"[<eval>:1:{column}] CALL {api}.call({receiver}) -> " + json.dumps(expected)]
         assert read_debug_capture(page)["events"] == []
     with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
@@ -457,7 +459,7 @@ def test_debug_document_receiver_label_uses_native_metadata_and_prod_stays_silen
         expression = "ts_methods['Object.prototype.toString'].call(ts_document)"
         assert page.eval(expression) == "[object HTMLDocument]"
         assert capsys.readouterr().out.splitlines() == [
-            'CALL Object.prototype.toString.call(<HTMLDocument>) -> "[object HTMLDocument]"']
+            '[<eval>:1:41] CALL Object.prototype.toString.call(<HTMLDocument>) -> "[object HTMLDocument]"']
         assert page.eval("ts_label_reads") == 0
         assert capsys.readouterr().out == ""
     with liv8.Page(mode="prod") as page:

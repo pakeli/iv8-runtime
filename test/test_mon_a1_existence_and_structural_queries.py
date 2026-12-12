@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from debug_log_capture import begin_debug_capture, read_debug_capture
+from debug_log_capture import begin_debug_capture, operation_lines, read_debug_capture
 import liv8
 
 
@@ -102,7 +102,7 @@ def test_in_operator_traces_host_instances_collections_plugins_and_storage(capsy
             True, False,
             True, False,
         ]
-        out = capsys.readouterr().out.splitlines()
+        out = operation_lines(capsys.readouterr().out)
         for expected in (
             "HAS navigator.userAgent -> true",
             "HAS navigator.missingNavProp -> false",
@@ -258,7 +258,7 @@ def test_non_host_object_structural_and_definition_queries_in_debug_mode(capsys)
             "deleted": True,
         }
         out = capsys.readouterr().out
-        lines = out.splitlines()
+        lines = operation_lines(out)
         for expected in (
             "HAS window.frameElement -> true",
             "HAS window.OffscreenCanvas -> false",
@@ -344,7 +344,7 @@ def test_plain_objects_intrinsics_and_proxies_do_not_emit_false_or_duplicate_eve
             })();
             """
         )
-        assert capsys.readouterr().out.splitlines() == [
+        assert operation_lines(capsys.readouterr().out) == [
             "HAS navigator.userAgent -> true",
             "KEYS navigator -> <Array>",
         ]
@@ -358,7 +358,7 @@ def test_plain_objects_intrinsics_and_proxies_do_not_emit_false_or_duplicate_eve
             """
         )
         style_lines = [
-            line for line in capsys.readouterr().out.splitlines()
+            line for line in operation_lines(capsys.readouterr().out)
             if "CSSStyleDeclaration" in line
         ]
         assert style_lines == [

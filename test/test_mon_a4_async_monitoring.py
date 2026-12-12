@@ -305,8 +305,10 @@ def test_dom_exception_uses_native_reason_and_safe_single_line_text(page):
     error, = batch["async_events"]
     assert error["exception_name"] == "NotAllowedError"
     assert error["exception_message"] == "one\ntwo"
-    assert format_access_trace(batch).splitlines()[-1] == (
-        r"ASYNC_ERROR unhandled_rejection !! NotAllowedError: one\ntwo")
+    assert format_access_trace(batch).splitlines()[-2:] == [
+        r"[<eval>:3:15] ASYNC_ERROR unhandled_rejection !! NotAllowedError: one\ntwo",
+        "    at <anonymous> (<eval>:3:15)",
+    ]
 
 
 def test_rejection_and_callback_limits_are_independent_of_public_capture(page):

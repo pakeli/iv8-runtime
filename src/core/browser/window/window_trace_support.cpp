@@ -285,6 +285,28 @@ void complete_structure_trap(v8::Isolate* isolate,
     }
 }
 
+// Inspect only real properties on ordinary objects, before dispatch. A
+// getter may return undefined or even delete itself, and Proxy prototypes
+// must not receive an additional has/getOwnPropertyDescriptor trap.
+bool missing_structure_key(v8::Isolate* isolate, v8::Local<v8::Object> object,
+                           v8::Local<v8::Name> key) {
+    v8::TryCatch diagnostic(isolate);
+    auto context = isolate->GetCurrentContext();
+    v8::Local<v8::Uint32> index;
+    const bool indexed = key->IsString() && key->ToArrayIndex(context).ToLocal(&index);
+    for (int depth = 0; depth < 128; ++depth) {
+        if (object->IsProxy() || object->HasNamedLookupInterceptor() ||
+            object->HasIndexedLookupInterceptor()) return false;
+        const auto present = indexed ? object->HasRealIndexedProperty(context, index->Value())
+                                     : object->HasRealNamedProperty(context, key);
+        if (present.FromMaybe(true)) return false;
+        auto parent = object->GetPrototype();
+        if (!parent->IsObject()) return parent->IsNull();
+        object = parent.As<v8::Object>();
+    }
+    return false;
+}
+
 void returned_structure_get_trap(const v8::FunctionCallbackInfo<v8::Value>& info) {
     auto* isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
@@ -303,9 +325,12 @@ void returned_structure_get_trap(const v8::FunctionCallbackInfo<v8::Value>& info
                 suppressed = store->consume_promise_then_suppression(identity);
             }
         }
-        if (!suppressed) {
+        if (!suppressed && trace->user_entry()) {
+            const bool missing = missing_structure_key(isolate, info[0].As<v8::Object>(),
+                                                       info[1].As<v8::Name>());
             seq = trace->record(identity, "host_object", label, member,
-                                AccessOperation::kGet, {}, info[1]->IsSymbol() ? "symbol" : "");
+                                AccessOperation::kGet, missing ? "missing" : "",
+                                info[1]->IsSymbol() ? "symbol" : "");
         }
     }
     AccessCompletion completion;

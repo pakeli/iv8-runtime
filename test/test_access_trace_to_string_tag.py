@@ -360,7 +360,7 @@ def test_debug_symbol_path_and_prod_output_preserve_values_without_transport(cap
         capsys.readouterr()
         assert page.eval("tag_doc[tag_key]") == "HTMLDocument"
         assert capsys.readouterr().out.splitlines() == [
-            'GET HTMLDocument.prototype[Symbol.toStringTag] -> "HTMLDocument"']
+            '[<eval>:1:8] GET HTMLDocument.prototype[Symbol.toStringTag] -> "HTMLDocument"']
     with liv8.Page(mode="prod") as page:
         page.load(HTML, BASE)
         bind_tags(page)

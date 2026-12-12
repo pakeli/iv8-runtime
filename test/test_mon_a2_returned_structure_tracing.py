@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from debug_log_capture import begin_debug_capture, read_debug_capture
+from debug_log_capture import begin_debug_capture, operation_lines, read_debug_capture
 import liv8
 
 
@@ -99,7 +99,7 @@ def test_navigator_languages_uadata_and_capabilities_returned_structures(capsys)
             """
         )
         page.run_until_idle(max_steps=10)
-        out = capsys.readouterr().out.splitlines()
+        out = operation_lines(capsys.readouterr().out)
         actual = page.eval("monA2Out", to_py=True)
         assert actual == {
             "l0": "zh-CN",
@@ -218,7 +218,7 @@ def test_storage_performance_observer_dom_and_structural_queries_on_returned_val
             """
         )
         page.run_until_idle(max_steps=10)
-        out = capsys.readouterr().out.splitlines()
+        out = operation_lines(capsys.readouterr().out)
         check = json.loads(page.eval("JSON.stringify(obsSummary)"))
         assert check["q"] == 10737418240
         assert check["missingDetailsPresent"] is False
@@ -332,8 +332,8 @@ def test_prod_keeps_raw_unproxied_objects_and_debug_preserves_cloning_to_py_and_
         assert langs_py == ["en-US", "en"]
         to_py_lines = capsys.readouterr().out.splitlines()
         assert to_py_lines == [
-            "GET window.navigator -> <Navigator>",
-            "GET navigator.languages -> <Array>",
+            "[<eval>:1:1] GET window.navigator -> <Navigator>",
+            "[<eval>:1:11] GET navigator.languages -> <Array>",
         ]
         assert isinstance(
             dbg_page.eval("navigator.userAgentData.toJSON()", to_py=True), dict
@@ -424,5 +424,5 @@ def test_prod_keeps_raw_unproxied_objects_and_debug_preserves_cloning_to_py_and_
             == "[object Array]"
         )
         assert capsys.readouterr().out.splitlines() == [
-            'CALL Object.prototype.toString.call(<Array>) -> "[object Array]"',
+            '[<eval>:1:27] CALL Object.prototype.toString.call(<Array>) -> "[object Array]"',
         ]

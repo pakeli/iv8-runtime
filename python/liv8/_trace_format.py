@@ -201,16 +201,55 @@ def _async_line(event, complete_strings):
     if message:
         detail += ": " + _inline(message)
     location = event.get("exception_location")
-    if location:
+    if location and "location" not in event:
         detail += " at " + _inline(location)
     return prefix + " !! " + detail
+
+
+def _position(frame, cache):
+    if not frame or not frame["script_name"] or frame["line"] <= 0 or frame["column"] <= 0:
+        return "unknown"
+    # Native batches share the same frame object for repeated locations.
+    key = id(frame)
+    if key not in cache:
+        name = _inline(frame["script_name"]).replace("]", r"\u005d")
+        cache[key] = f"{name}:{frame['line']}:{frame['column']}"
+    return cache[key]
+
+
+def _append_event(lines, event, text, positions, seen):
+    # Historical reports predate the location field. New batches explicitly
+    # use None for accesses where V8 could not identify a user frame.
+    if "location" not in event:
+        lines.append(text)
+        return
+    lines.append(f"[{_position(event['location'], positions)}] {text}")
+    frames = event.get("call_stack")
+    if not frames:
+        return
+    # Compare the whole visible chain. Two callers of the same instruction
+    # must remain distinguishable, as must separate scripts with equal names.
+    chain = tuple((frame["script_id"], frame["script_name"], frame["line"],
+                   frame["column"], frame["function_name"]) for frame in frames)
+    key = (event["generation"], chain)
+    if key in seen:
+        return
+    seen.add(key)
+    for frame in frames:
+        name = _inline(frame["function_name"] or "<anonymous>")
+        lines.append(f"    at {name} ({_position(frame, positions)})")
 
 
 def format_access_trace(report):
     """Render one snapshot without inspecting live values or mutating events."""
     complete_strings = report.get("coverage", {}).get("string_capture") == "full"
-    lines = [_event_line(event, complete_strings) for event in report["events"]]
-    lines.extend(_async_line(event, complete_strings) for event in report.get("async_events", []))
+    lines = []
+    positions = {}
+    seen = set()
+    for event in report["events"]:
+        _append_event(lines, event, _event_line(event, complete_strings), positions, seen)
+    for event in report.get("async_events", []):
+        _append_event(lines, event, _async_line(event, complete_strings), positions, seen)
     dropped_async = report.get("dropped_async_events", 0)
     if dropped_async:
         lines.append(f"WARNING: {dropped_async} async observation(s) dropped.")

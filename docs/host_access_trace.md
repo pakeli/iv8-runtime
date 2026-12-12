@@ -1,5 +1,7 @@
 # Host Access Trace
 
+> [MON-A5](mon_a5_access_locations.md) adds source prefixes and selective stacks on 2026-12-12. Earlier examples without locations describe prior releases. The current [logging workflow](host_access_trace_workflow.md) uses the constructor mode.
+
 > [MON-A4](mon_a4_async_monitoring.md) adds a separate async batch for observed host Promise results, callback failures and unhandled rejections on 2026-12-12. Earlier statements about synchronous-only monitoring describe historical releases.
 
 > [MON-A3](mon_a3_protocols_and_attempts.md) adds symbol keys, independent receiver rejections and read-only attempts as of 2026-12-12. Historical stage boundaries below describe earlier releases.
