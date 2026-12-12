@@ -9,11 +9,14 @@
 
 ## 1.1.0 — 2026-12-12 稳定版
 
-状态：1.0.8 功能冻结候选版的 12 组验证已通过。1.1.0 重新构建和发布验收待完成。
+状态：稳定版 12 组构建与验证通过。[正式发布及下载](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0) · [发布说明](docs/release_notes_v1.1.0.md) · [各平台完整文件名、SHA-256 和验证记录](docs/release_1_1_0.md)。
 
 - 将冻结的 V8 15.0.245.19 运行时及 MON-A1 至 MON-A5 监控功能提升为稳定版。更新包描述和稳定状态，保留 Python、C++ 和 V8 源码版本。
 - 支持 CPython 3.11–3.14 的 macOS arm64、Windows x64 和 Linux x86-64。Page 是离线浏览器环境子集，网络传输、完整渲染和完整异步父栈不在范围内。
 - 固定 5 个 Chrome 对照脚本的 LF 换行。正式发布从同一构建提交收集全部验收过的 wheel，避免标签触发重复上传。
+- 构建提交 `d1470923e5ecca4beae6d43d7459ebca89341483`，树 `7baf5da605e071c64e8a8a7b15e2db55891a17db`。207 项构建输入中只有包元数据与冻结候选版不同。V8 版本固定为 15.0.245.19。
+- 每组专项均通过 1523 项。macOS arm64 与 Linux x86-64 各组全量 3898 通过、2 跳过，Windows x64 各组全量 3896 通过、4 跳过。16 组常规 CI 和 Linux V8 检查通过。审计了所有 wheel 的 RECORD、许可证、ABI 和原生架构。
+- macOS 安装在独立的 CPython 3.11–3.14 环境，未覆盖现有安装。Linux、Windows 在 CI 临时环境中分别安装验证。本地[源码清单](data/release-1.1.0-2026-12-12/1.1.0/source-manifest.json)和[验证清单](data/release-1.1.0-2026-12-12/1.1.0/verification.json)关联各平台安装收据、运行及产物编号。
 
 ## 1.0.8 — 2026-12-12 MON-A5 源码定位和重点操作调用栈
 

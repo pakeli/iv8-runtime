@@ -1,6 +1,6 @@
 # MON-A5 access locations and selective stacks
 
-On 2026-12-12, `liv8 1.0.8` passed local macOS arm64 verification with CPython 3.11.18 and V8 15.0.245.19. The cross-platform release matrix is pending. MON-A1 through MON-A5 now have local implementations and validation. The prior `codex/mon-a4` branch and local rollback tag `v1.0.4` remain available.
+On 2026-12-12, `liv8 1.0.8` passed local macOS arm64 verification with CPython 3.11.18 and V8 15.0.245.19. The [1.0.8 freeze report](release_1_0_8_freeze.md) and [1.1.0 stable report](release_1_1_0.md) record the subsequent successful release matrices. MON-A1 through MON-A5 now have local implementations and validation. The prior `codex/mon-a4` branch and local rollback tag `v1.0.4` remain available.
 
 ## Output contract
 

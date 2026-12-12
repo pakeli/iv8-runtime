@@ -44,7 +44,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 
 ### 安装 1.1.0 稳定版
 
-在 [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases) 选择 1.1.0，下载与操作系统、CPU 架构和 CPython 版本匹配的 wheel。文件名中的 cp311、cp312、cp313、cp314 分别表示 CPython 3.11、3.12、3.13、3.14。macOS 选择 arm64，Windows 选择 win_amd64，Linux 选择 manylinux x86_64。可用同一发布页的 SHA256SUMS 校验文件。
+在 [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0) 选择 1.1.0，下载与操作系统、CPU 架构和 CPython 版本匹配的 wheel。文件名中的 cp311、cp312、cp313、cp314 分别表示 CPython 3.11、3.12、3.13、3.14。macOS 选择 arm64，Windows 选择 win_amd64，Linux 选择 manylinux x86_64。可用同一发布页的 SHA256SUMS 校验文件。
 
 在下载目录中打开终端，先激活目标虚拟环境。pip 会在本地目录中选择兼容的 wheel。
 

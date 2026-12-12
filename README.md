@@ -9,7 +9,7 @@ liv8 是将 Google V8 嵌入 Python 的原生 JavaScript 运行时，提供纯 J
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases) 下载匹配 CPython 3.11–3.14 的 wheel。支持 Apple Silicon macOS、Windows x64 和 Linux x86-64。将下载的 wheel 放入当前目录，在目标 Python 环境中执行以下命令。
+从 [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0) 下载匹配 CPython 3.11–3.14 的 wheel。支持 Apple Silicon macOS、Windows x64 和 Linux x86-64。将下载的 wheel 放入当前目录，在目标 Python 环境中执行以下命令。
 
 ```bash
 python -m pip install --no-index --find-links=. liv8==1.1.0
