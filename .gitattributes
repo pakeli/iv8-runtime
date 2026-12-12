@@ -14,3 +14,7 @@ test/fixtures/mon_a3/*.js text eol=lf
 test/fixtures/mon_a4/*.js text eol=lf
 test/fixtures/mon_a5/*.js text eol=lf
 test/fixtures/mon_a5/*.html text eol=lf
+test/fixtures/performance_observer/probe.js text eol=lf
+test/fixtures/plugin_collections/*.js text eol=lf
+test/fixtures/plugin_interface/probe.js text eol=lf
+test/fixtures/xml_http_request/new_target_probe.js text eol=lf
