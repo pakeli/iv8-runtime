@@ -1,6 +1,6 @@
 # liv8 项目说明与使用指南
 
-更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.4`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
+更新日期：2026-12-12。适用采用 `liv8` 包名的 `0.0.2` 及后续构建（当前源码版本 `1.0.6`）；各版本验证状态见 [版本变更记录](../CHANGELOG.md)。
 
 ## 项目定位
 
@@ -38,7 +38,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 
 ## 安装与检查
 
-分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.4`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
+分发包名和 Python 导入名均为 `liv8`，当前源码版本为 `1.0.6`。旧代码需要把 `import iv8`／`from iv8 import ...` 改成 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。工程支持的 Python 版本范围为 3.11–3.14；wheel 必须同时匹配 Python ABI、操作系统和 CPU 架构。
 
 各版本的构建、测试及产物记录见 [版本变更记录](../CHANGELOG.md)。历史 `iv8 0.0.1` 的验证结果不代表当前 `liv8` 版本已完成跨平台发布；完整跨平台发布验证仍待完成。
 
@@ -49,7 +49,7 @@ liv8 提供的是可配置的浏览器环境子集，没有完整浏览器的网
 ```bash
 python -V
 python -m pip install --force-reinstall --no-deps \
-  data/review-repair-1.0.4-2026-12-12/dist/liv8-1.0.4-cp311-cp311-macosx_11_0_arm64.whl
+  data/mon-a3-1.0.6-2026-12-12/dist/liv8-1.0.6-cp311-cp311-macosx_11_0_arm64.whl
 ```
 
 这个文件适用于 Apple Silicon 的 macOS arm64，不适用于 Intel Mac。`data/` 是忽略的本地产物目录，不会随 Git 仓库分发；在其他机器上使用时，需要取得匹配的 wheel 或自行构建。
@@ -136,10 +136,21 @@ SET document.cookie = "name=value"
 
 日志显示 liv8 当前给出的值。读取不存在的属性返回 `undefined`；调用一个不存在的方法仍按 JavaScript 规则抛错。对象使用安全的类型摘要，字符串、数字等按值输出，不会为了展开对象而额外执行用户 getter。
 
+从 1.0.6 开始，调试日志可区分内置符号、自定义符号和同名字符串。以下示例展示在已缓存对象上读取符号和尝试修改只读属性的输出。
+
+```text
+GET navigator[Symbol.iterator] -> undefined
+GET navigator[Symbol("Symbol.iterator")] -> undefined
+GET navigator["Symbol.iterator"] -> undefined
+SET_ATTEMPT navigator.userAgent = "new" [read-only]
+```
+
+`SET_ATTEMPT` 表示捕获到写入尝试。严格模式下原有异常仍会抛出，普通模式下原有只读值保持不变。代理转发赋值返回 `false` 时可能显示 `[rejected]`。直接写入未安装拦截器的普通原型、用户对象以及异步 Promise 结算不在本阶段覆盖范围内。参见 [MON-A3 验证报告](mon_a3_protocols_and_attempts.md)。
+
 prod 关闭 API 日志，但不会禁用独立的 `console`、watch 或异步错误收集。API 日志写入标准输出；`console.log()` 等走 Python 的 `iv8.console` logger，两者不是同一通道。
 需要显示 `console.log()` 的 INFO 级消息时，可在宿主程序中通过 Python 的 `logging.basicConfig(level=logging.INFO)` 等方式配置日志。
 
-仅 debug 为 `Function.prototype.toString` 和 `Object.prototype.toString` 安装监控 Proxy。prod 保留原始 V8 函数；debug 的 Proxy 可被 Inspector 识别。
+仅 debug 为 `Function.prototype.toString`、`Object.prototype.toString` 和 `Object.prototype.hasOwnProperty` 安装监控 Proxy。prod 保留原始 V8 函数；debug 的 Proxy 可被 Inspector 识别。
 
 `load(mode=...)` 已移除。旧的 `start_access_trace`、`stop_access_trace`、`read_access_trace`、`access_trace_report` 也不再提供。
 

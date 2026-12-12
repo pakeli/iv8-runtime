@@ -213,7 +213,8 @@ def test_style_proxy_properties_index_css_text_and_length_have_real_records(page
         assert record["outcome"] == "returned" and record["value_summary"].startswith("string:")
     assert records(page, "CSSStyleDeclaration", "length", "get")
     assert records(page, "CSSStyleDeclaration", "0", "get")
-    assert records(page, "CSSStyleDeclaration.prototype", "[Symbol.iterator]", "get")
+    iterator, = records(page, "CSSStyleDeclaration.prototype", "Symbol.iterator", "get")
+    assert iterator["member_kind"] == "symbol" and iterator["value_summary"] == "function"
 
 
 @pytest.mark.parametrize("member,expression,count,summary", [

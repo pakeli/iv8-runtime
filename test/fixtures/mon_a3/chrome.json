@@ -1,0 +1,291 @@
+{
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "secure": true,
+  "active": false,
+  "result": {
+    "protocols": [
+      [
+        [
+          "values",
+          0,
+          "function values() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        true,
+        false,
+        true,
+        true
+      ],
+      [
+        [
+          "values",
+          0,
+          "function values() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        true,
+        false,
+        true,
+        true
+      ],
+      [
+        [
+          "values",
+          0,
+          "function values() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        true,
+        false,
+        true,
+        true
+      ],
+      [
+        [
+          "values",
+          0,
+          "function values() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        true,
+        false,
+        true,
+        true
+      ],
+      [
+        [
+          "entries",
+          0,
+          "function entries() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        true,
+        false,
+        true,
+        true
+      ]
+    ],
+    "invalid": {
+      "HTMLCollection.length": [
+        [
+          "get length",
+          0,
+          "function get length() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "HTMLCollection.item": [
+        [
+          "item",
+          1,
+          "function item() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "HTMLCollection.namedItem": [
+        [
+          "namedItem",
+          1,
+          "function namedItem() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "HTMLAllCollection.length": [
+        [
+          "get length",
+          0,
+          "function get length() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "HTMLAllCollection.item": [
+        [
+          "item",
+          0,
+          "function item() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "HTMLAllCollection.namedItem": [
+        [
+          "namedItem",
+          1,
+          "function namedItem() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "next": [
+        [
+          "next",
+          0,
+          "function next() { [native code] }",
+          false,
+          true,
+          false
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      "run": [
+        [
+          "run",
+          0,
+          "function run() { [native code] }",
+          true,
+          true,
+          true
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ]
+    },
+    "cross": [
+      [
+        [
+          "TypeError",
+          "Illegal invocation"
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ],
+      [
+        [
+          "TypeError",
+          "Illegal invocation"
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ],
+        [
+          "TypeError",
+          "Illegal invocation"
+        ]
+      ]
+    ],
+    "writes": [
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ],
+      [
+        true,
+        true,
+        false
+      ]
+    ],
+    "missing": [
+      [
+        true,
+        true
+      ],
+      [
+        true,
+        true
+      ],
+      [
+        true,
+        true
+      ],
+      [
+        true,
+        true
+      ],
+      [
+        true,
+        true
+      ]
+    ]
+  },
+  "browser": "Google Chrome 158.0.8127.109",
+  "date": "2026-12-12",
+  "execution": "macOS arm64, headless, temporary profile, file URL, no user activation, no extensions",
+  "sha256": "c87585b5d5bf88ee2408393521fc091c140b1ad4c96489954848528c05fb1656"
+}

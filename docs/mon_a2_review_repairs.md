@@ -1,6 +1,6 @@
 # MON-A2 review repairs in liv8 1.0.3 and 1.0.4
 
-On 2026-12-12, the 1.0.4 working tree passed local macOS arm64 verification on CPython 3.11.18 with V8 15.0.245.19. Cross-platform release lanes remain pending. The [original MON-A2 record](mon_a2_returned_structure_tracing.md) describes the 1.0.2 implementation. These repairs keep the same public API and leave MON-A3 queued.
+On 2026-12-12, the 1.0.4 working tree passed local macOS arm64 verification on CPython 3.11.18 with V8 15.0.245.19. Cross-platform release lanes remain pending. The [original MON-A2 record](mon_a2_returned_structure_tracing.md) describes the 1.0.2 implementation. These repairs kept the same public API. The local tag `v1.0.4` now preserves this baseline for [MON-A3](mon_a3_protocols_and_attempts.md).
 
 ## Behavior
 

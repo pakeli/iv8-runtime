@@ -543,23 +543,6 @@ void attribute_returned(v8::Isolate* isolate, std::uint64_t sequence,
     }
 }
 
-v8::Intercepted attribute_named_get(v8::Local<v8::Name> property, const v8::PropertyCallbackInfo<v8::Value>& info) {
-    if (!property->IsString()) return v8::Intercepted::kNo;
-    auto* host = callback_host(info.Holder());
-    const auto member = property_name(info.GetIsolate(), property);
-    const auto attribute = dynamic_attribute(host, member);
-    if (!attribute) {
-        attribute_missing(info.GetIsolate(), host, info.Holder(), property, member);
-        return v8::Intercepted::kNo;
-    }
-    const auto sequence = attribute_record(info.GetIsolate(), host, member, AccessOperation::kGet);
-    AccessPropertyCompletion completion(info.GetIsolate(), sequence, info);
-    info.GetReturnValue().Set(host->kind == AttributeObjectHost::Kind::Dataset
-        ? v8_string(info.GetIsolate(), attribute_value(attribute))
-        : wrap_attr(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), host->document, attribute));
-    return v8::Intercepted::kYes;
-}
-
 bool real_attribute_property_on_chain(v8::Isolate* isolate,
     v8::Local<v8::Context> context, v8::Local<v8::Object> holder,
     v8::Local<v8::Name> property) {
@@ -572,6 +555,35 @@ bool real_attribute_property_on_chain(v8::Isolate* isolate,
         current = object->GetPrototype();
     }
     return false;
+}
+
+bool map_property_is_masked(AttributeObjectHost* host, v8::Isolate* isolate,
+                            v8::Local<v8::Object> holder, v8::Local<v8::Name> property) {
+    return host->kind == AttributeObjectHost::Kind::Map &&
+        real_attribute_property_on_chain(isolate, isolate->GetCurrentContext(), holder, property);
+}
+
+v8::Intercepted attribute_named_get(v8::Local<v8::Name> property, const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (property->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kGetProbe);
+        return v8::Intercepted::kNo;
+    }
+    if (!property->IsString()) return v8::Intercepted::kNo;
+    auto* host = callback_host(info.Holder());
+    if (map_property_is_masked(host, info.GetIsolate(), info.Holder(), property))
+        return v8::Intercepted::kNo;
+    const auto member = property_name(info.GetIsolate(), property);
+    const auto attribute = dynamic_attribute(host, member);
+    if (!attribute) {
+        attribute_missing(info.GetIsolate(), host, info.Holder(), property, member);
+        return v8::Intercepted::kNo;
+    }
+    const auto sequence = attribute_record(info.GetIsolate(), host, member, AccessOperation::kGet);
+    AccessPropertyCompletion completion(info.GetIsolate(), sequence, info);
+    info.GetReturnValue().Set(host->kind == AttributeObjectHost::Kind::Dataset
+        ? v8_string(info.GetIsolate(), attribute_value(attribute))
+        : wrap_attr(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), host->document, attribute));
+    return v8::Intercepted::kYes;
 }
 
 bool real_attribute_index_on_chain(v8::Isolate* isolate,
@@ -589,10 +601,16 @@ bool real_attribute_index_on_chain(v8::Isolate* isolate,
 }
 
 v8::Intercepted attribute_named_query(v8::Local<v8::Name> property, const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (property->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kHas);
+        return v8::Intercepted::kNo;
+    }
     if (!property->IsString()) return v8::Intercepted::kNo;
     auto* isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
     auto* host = callback_host(info.Holder());
+    if (map_property_is_masked(host, info.GetIsolate(), info.Holder(), property))
+        return v8::Intercepted::kNo;
     const auto member = property_name(isolate, property);
     if (!dynamic_attribute(host, member)) {
         if (auto* trace = access_trace_from_isolate(isolate);
@@ -615,6 +633,8 @@ v8::Intercepted attribute_named_descriptor(v8::Local<v8::Name> property, const v
     auto* isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
     auto* host = callback_host(info.Holder());
+    if (map_property_is_masked(host, info.GetIsolate(), info.Holder(), property))
+        return v8::Intercepted::kNo;
     const auto attribute = dynamic_attribute(host, property_name(isolate, property));
     if (!attribute) return v8::Intercepted::kNo;
     const bool dataset = host->kind == AttributeObjectHost::Kind::Dataset;
@@ -645,8 +665,16 @@ bool set_dataset(v8::Isolate* isolate, v8::Local<v8::Context> context,
 
 v8::Intercepted attribute_named_set(v8::Local<v8::Name> property, v8::Local<v8::Value> value,
     const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    if (property->IsSymbol()) {
+        trace_read_only_write(info.GetIsolate(), info.Holder(), property, value);
+        return v8::Intercepted::kNo;
+    }
     if (!property->IsString()) return v8::Intercepted::kNo;
     auto* host = callback_host(info.Holder());
+    if (map_property_is_masked(host, info.GetIsolate(), info.Holder(), property)) {
+        trace_read_only_write(info.GetIsolate(), info.Holder(), property, value);
+        return v8::Intercepted::kNo;
+    }
     const auto member = property_name(info.GetIsolate(), property);
     if (host->kind == AttributeObjectHost::Kind::Dataset) {
         const auto sequence = attribute_record(info.GetIsolate(), host, member, AccessOperation::kSet);
@@ -661,14 +689,15 @@ v8::Intercepted attribute_named_set(v8::Local<v8::Name> property, v8::Local<v8::
         }
         return v8::Intercepted::kNo;
     }
-    const auto sequence = attribute_record(info.GetIsolate(), host, member, AccessOperation::kSet);
-    AccessPropertySetCompletion completion(info.GetIsolate(), sequence, info, value);
+    trace_read_only_write(info.GetIsolate(), info.Holder(), property, value, true);
     info.GetReturnValue().Set(false); return v8::Intercepted::kYes;
 }
 
 v8::Intercepted attribute_named_delete(v8::Local<v8::Name> property, const v8::PropertyCallbackInfo<v8::Boolean>& info) {
     if (!property->IsString()) return v8::Intercepted::kNo;
     auto* host = callback_host(info.Holder());
+    if (map_property_is_masked(host, info.GetIsolate(), info.Holder(), property))
+        return v8::Intercepted::kNo;
     const auto member = property_name(info.GetIsolate(), property);
     const auto sequence = attribute_record(info.GetIsolate(), host, member, AccessOperation::kDelete);
     const auto attribute = dynamic_attribute(host, member);
@@ -684,6 +713,8 @@ v8::Intercepted attribute_named_define(v8::Local<v8::Name> property, const v8::P
     const v8::PropertyCallbackInfo<v8::Boolean>& info) {
     if (!property->IsString()) return v8::Intercepted::kNo;
     auto* host = callback_host(info.Holder());
+    if (map_property_is_masked(host, info.GetIsolate(), info.Holder(), property))
+        return v8::Intercepted::kNo;
     const auto member = property_name(info.GetIsolate(), property);
     const auto sequence = attribute_record(info.GetIsolate(), host, member, AccessOperation::kDefineProperty);
     if (host->kind == AttributeObjectHost::Kind::Dataset) {
@@ -821,10 +852,8 @@ v8::Local<v8::Value> element_attributes(v8::Isolate* isolate, v8::Local<v8::Cont
         install_host_interface(isolate, context, host);
         auto object_template = v8::ObjectTemplate::New(isolate);
         object_template->SetInternalFieldCount(1);
-        const auto flags = static_cast<v8::PropertyHandlerFlags>(static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings) |
-            (dataset ? 0 : static_cast<int>(v8::PropertyHandlerFlags::kNonMasking)));
         object_template->SetHandler(v8::NamedPropertyHandlerConfiguration(&attribute_named_get, &attribute_named_set,
-            &attribute_named_query, &attribute_named_delete, &attribute_named_enumerate, &attribute_named_define, &attribute_named_descriptor, {}, flags));
+            &attribute_named_query, &attribute_named_delete, &attribute_named_enumerate, &attribute_named_define, &attribute_named_descriptor));
         object_template->SetHandler(v8::IndexedPropertyHandlerConfiguration(&attribute_index_get, &attribute_index_set,
             &attribute_index_query, &attribute_index_delete, &attribute_index_enumerate, nullptr, &attribute_index_descriptor));
         v8::Local<v8::Object> object;

@@ -19,6 +19,7 @@ namespace iv8 {
 enum class AccessOperation {
     kGet,
     kSet,
+    kSetAttempt,
     kCall,
     kGetProbe,
     kGetMethod,
@@ -38,8 +39,8 @@ struct AccessEvent {
     std::string object_type;
     std::string label;
     std::string member;
-    std::string member_kind;  // optional "symbol" for observed well-known Symbol keys
-    std::string operation;   // get | set | call | get_probe | get_method |
+    std::string member_kind;  // optional "symbol" for symbol keys
+    std::string operation;   // get | set | set_attempt | call | get_probe | get_method |
                              // has | delete | own_keys |
                              // get_own_property_descriptor | define_property
     std::string phase;       // "enter"

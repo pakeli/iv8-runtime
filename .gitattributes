@@ -10,3 +10,4 @@ test/fixtures/bom_09/*.js text eol=lf
 test/fixtures/bom_10/*.js text eol=lf
 test/fixtures/frame_element_descriptor/*.js text eol=lf
 test/fixtures/mon_a2_parity.js text eol=lf
+test/fixtures/mon_a3/*.js text eol=lf

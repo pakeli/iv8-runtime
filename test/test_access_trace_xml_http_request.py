@@ -266,6 +266,8 @@ def test_constant_reads_and_readonly_rejections_do_not_fabricate_set_events(page
         ("host_object", "XMLHttpRequest", "OPENED", "get"),
         ("host_object", "XMLHttpRequest.prototype", "OPENED", "get"),
         ("xml_http_request", "XMLHttpRequest", "readyState", "get"),
+        ("xml_http_request", "XMLHttpRequest", "status", "set_attempt"),
+        ("xml_http_request", "XMLHttpRequest", "status", "set_attempt"),
     ]
     assert read_debug_capture(page, clear=False)["dropped_events"] == 0
 

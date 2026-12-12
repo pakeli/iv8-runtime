@@ -899,23 +899,7 @@ std::string access_member_name(v8::Isolate* isolate,
     if (key.IsEmpty()) {
         return std::string();
     }
-    if (key->IsSymbol()) {
-        v8::Local<v8::Value> desc = key.As<v8::Symbol>()->Description(isolate);
-        std::string inner;
-        if (desc->IsString()) {
-            v8::String::Utf8Value utf8(isolate, desc);
-            if (*utf8 != nullptr) {
-                inner.assign(*utf8, static_cast<std::size_t>(utf8.length()));
-            }
-        }
-        return "Symbol(" + inner + ")";
-    }
-    if (key->IsString()) {
-        v8::String::Utf8Value utf8(isolate, key.As<v8::String>());
-        return *utf8 != nullptr
-                   ? std::string(*utf8, static_cast<std::size_t>(utf8.length()))
-                   : std::string();
-    }
+    if (key->IsName()) return trace_member_name(isolate, key.As<v8::Name>());
     if (key->IsNumber() || key->IsBoolean() || key->IsBigInt() ||
         key->IsUndefined() || key->IsNull()) {
         v8::Local<v8::String> str;
@@ -935,13 +919,14 @@ std::uint64_t record_native_query(v8::Isolate* isolate,
                                   v8::Local<v8::Context> context,
                                   v8::Local<v8::Value> target,
                                   const std::string& member,
-                                  AccessOperation operation) {
+                                  AccessOperation operation, bool symbol_key = false) {
     const NativeApiTarget info = resolve_native_api_target(isolate, context, target);
     if (info.identity == nullptr) {
         return 0;
     }
-    return access_trace_record(isolate, info.identity, info.type.c_str(),
-                               info.label.c_str(), member.c_str(), operation);
+    auto* trace = access_trace_from_isolate(isolate);
+    return trace ? trace->record(info.identity, info.type, info.label, member, operation,
+                                 {}, symbol_key ? "symbol" : "") : 0;
 }
 
 bool call_wrapped_original(const v8::FunctionCallbackInfo<v8::Value>& info,
@@ -1030,7 +1015,7 @@ std::uint64_t reflect_has_record(v8::Isolate* isolate,
                                  v8::Local<v8::Value> key) {
     const std::uint64_t seq = record_native_query(
         isolate, context, target, access_member_name(isolate, context, key),
-        AccessOperation::kHas);
+        AccessOperation::kHas, key->IsSymbol());
     ContextState* state = state_from_isolate(isolate);
     if (state == nullptr) {
         return seq;
@@ -1128,7 +1113,7 @@ std::uint64_t record_query_call(v8::Isolate* isolate,
                                 AccessOperation operation) {
     return record_native_query(
         isolate, context, target, access_member_name(isolate, context, key),
-        operation);
+        operation, key->IsSymbol());
 }
 
 void object_get_own_property_descriptor_wrapper(
@@ -1192,7 +1177,7 @@ void define_property_query_wrapper(
     if (info.Length() > 1) key = info[1];
     // Intercepted hosts (HostObject, Dataset, NamedNodeMap, Storage) already
     // record define_property with their own value/exception metadata.
-    if (target->IsObject() && !target->IsProxy() &&
+    if (!key->IsSymbol() && target->IsObject() && !target->IsProxy() && target != context->Global() &&
         target.As<v8::Object>()->HasNamedLookupInterceptor()) {
         (void)call_wrapped_original(info, context, v8::Undefined(isolate));
         return;
@@ -1211,7 +1196,7 @@ void reflect_delete_property_wrapper(
     v8::Local<v8::Value> key = v8::Undefined(isolate);
     if (info.Length() > 0) target = info[0];
     if (info.Length() > 1) key = info[1];
-    if (target->IsObject() && !target->IsProxy() &&
+    if (!key->IsSymbol() && target->IsObject() && !target->IsProxy() && target != context->Global() &&
         target.As<v8::Object>()->HasNamedLookupInterceptor()) {
         (void)call_wrapped_original(info, context, v8::Undefined(isolate));
         return;
@@ -1268,8 +1253,8 @@ struct DevToolsInspector {
     std::unique_ptr<v8_inspector::V8InspectorSession> session;
 };
 
-PageState::PageState(HostEnvironment environment)
-    : environment_(std::move(environment)) {
+PageState::PageState(HostEnvironment environment, bool debug_global)
+    : environment_(std::move(environment)), debug_global_(debug_global) {
     // Split-plan stage 0.2: the access-trace identity tokens must resolve to one
     // address program-wide. Fails loudly (every Page construction) if a token
     // ever regresses to a per-translation-unit copy.
@@ -2058,7 +2043,8 @@ void PageState::install_page(const std::string& base_url,
     // M11-50: window.status is per-document state; every generation starts "".
     window_status_.clear();
 
-    state_ = std::make_shared<ContextState>();
+    state_ = std::make_shared<ContextState>(
+        debug_global_ ? &browser::debug_window_template : nullptr);
     // Host-access tracing is Page-level. Each generation starts with fresh
     // native identity bindings; the trace configuration/events themselves persist.
     ++generation_;

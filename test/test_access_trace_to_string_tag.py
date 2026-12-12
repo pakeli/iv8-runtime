@@ -123,8 +123,11 @@ def test_data_descriptors_flags_and_own_key_order_survive_monitoring_and_readonl
         }
         return rejected===2 && tag_nav[tag_key]==='Navigator';
     })()""")
-    record, = tag_events(page)
+    first, second, record = tag_events(page)
     assert_tag(record, "Navigator", label="Navigator.prototype")
+    for attempt in (first, second):
+        assert (attempt["operation"], attempt["label"], attempt["resolution"]) == (
+            "set_attempt", "navigator", "read_only")
     assert not [event for event in tag_events(page) if event["operation"] == "set"]
     end_debug_capture(page)
     assert json.loads(page.eval(expression)) == before
@@ -147,7 +150,8 @@ def test_native_descriptor_materialization_retains_cached_original_and_wrapped_q
             return first.value==='Navigator' && second.value===first.value &&
                 !first.writable && !first.enumerable && first.configurable;
         })()""")
-        assert tag_events(page) == []
+        assert [event["operation"] for event in tag_events(page)] == [
+            "get_own_property_descriptor", "get_own_property_descriptor"]
 
 
 def test_inherited_and_different_reflect_receivers_keep_the_defining_prototype_identity(page):
@@ -241,7 +245,9 @@ def test_other_symbol_identities_and_objects_without_runtime_tags_are_not_added_
         Object.getOwnPropertyDescriptor(Object.prototype,tag_key)===undefined &&
         Object.getOwnPropertyDescriptor(Function.prototype,tag_key)===undefined &&
         Object.getOwnPropertyDescriptor(URL.prototype,tag_key)===undefined && tag_url[tag_key]===undefined;""")
-    assert tag_events(page) == []
+    descriptor, = tag_events(page)
+    assert (descriptor["label"], descriptor["operation"], descriptor["return_summary"]) == (
+        "URL.prototype", "get_own_property_descriptor", "undefined")
 
 
 def test_object_to_string_automatic_native_tag_reads_stay_quiet_before_batch_accounting(page):

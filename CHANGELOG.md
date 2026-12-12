@@ -7,9 +7,31 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.0.6 — 2026-12-12 MON-A3 符号协议、非法接收者和只读写入监控
+
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。其他平台及 ABI 的发布验证待完成。
+
+- 继承 1.0.5 的调试监控改动。两个集合接口的 6 个原生绑定在 prod 和 debug 均按 Chrome 158 校正。新增符号协议、独立回调非法接收者和只读写入尝试的监控。
+- 依据实际属性描述符识别无 setter 的访问器，补齐 NamedNodeMap 和被拒绝的代理赋值记录。区分只读写入尝试、赋值返回 false 和成功写入。
+- 修正自定义 Symbol 名的重复转义，补齐 Symbol.species 和 Symbol.matchAll 身份识别。更新离线回归和三端发布聚焦列表。
+- 普通对象和未安装拦截器的直接操作仍有观测边界，异步结算留给 MON-A4。
+- 专项 **48 passed**，聚焦 **947 passed, 1 skipped**，移动审计 **83 passed**，全量离线 **3841 passed, 2 skipped**。两个跳过项仅适用于未链接 V8 的构建。详见 [MON-A3 边界与验证报告](docs/mon_a3_protocols_and_attempts.md)。
+- 以本地标签 `v1.0.4`（`626f3fa787abd5a49989f2588107820a69b38a4c`）及[工作树源码清单](data/mon-a3-1.0.6-2026-12-12/source-manifest.json)为构建输入。205 项输入中 23 项变更。已核对独立环境 `data/mon-a3-1.0.6-2026-12-12/venv` 的 14 个安装文件，保留[安装收据](data/mon-a3-1.0.6-2026-12-12/installation.json)和[验证清单](data/mon-a3-1.0.6-2026-12-12/verification-manifest.json)。
+- [`liv8-1.0.6-cp311-cp311-macosx_11_0_arm64.whl`](data/mon-a3-1.0.6-2026-12-12/dist/liv8-1.0.6-cp311-cp311-macosx_11_0_arm64.whl)，SHA-256 `abf02ef2fbf0c736fe63534e8e3332bcfb69a72307d0c9dcd21b1b8f1f37edda`。
+
+## 1.0.5 — 2026-12-12 MON-A3 符号协议、非法接收者和只读写入尝试
+
+状态：初版验证未通过，保留作对照，后续修复使用 1.0.6。回退基线为本地标签 v1.0.4，对应提交 626f3fa787abd5a49989f2588107820a69b38a4c。
+
+- 为原生迭代协议、宿主返回值和缺失 Symbol 属性增加调试记录。区分内置符号、同名自定义符号及字符串。
+- 补充独立回调拒绝非法接收者时的异常记录。根据 Chrome 158 对照校正 HTMLCollection 和 HTMLAllCollection 的 length getter、item 和 namedItem 函数形态及接收者检查。
+- 新增只读写入尝试记录，由 V8 继续决定实际赋值结果。普通 JS 对象、未安装拦截器的直接写入以及异步结算不在本阶段范围内。
+- 首轮聚焦 **884 passed, 15 failed, 1 skipped**，首轮全量 **3778 passed, 15 failed, 2 skipped**，新增监控用例另测 **30 passed, 10 failed**。失败涉及私有构造器测试替身、旧覆盖预期、只读访问器漏记和符号格式。未进行跨平台发布。
+- macOS arm64 / CPython 3.11.18，liv8-1.0.5-cp311-cp311-macosx_11_0_arm64.whl，SHA-256 420a336943970b71fdf911ee7a65106737c1dcd6cb7b2fcc5c3c11dc831e1b0d。独立安装到 data/mon-a3-2026-12-12/venv。[源码清单](data/mon-a3-2026-12-12/source-manifest.json)、[安装收据](data/mon-a3-2026-12-12/installation.json)、[验证清单](data/mon-a3-2026-12-12/verification-manifest.json)。
+
 ## 1.0.4 — 2026-12-12 History 深层对象、错误原因和缓冲区
 
-状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。跨平台发布验证待完成。
+状态：macOS arm64 / CPython 3.11.18 独立安装验证通过。已固化为本地回退标签 `v1.0.4`，提交 `626f3fa787abd5a49989f2588107820a69b38a4c`，205 项输入与构建时一致。跨平台发布验证待完成。
 
 - 使用显式栈遍历容器，保留结构化克隆原有的 512 层限制。History 的 debug 预处理独立执行，支持深层共享引用和循环的 `Error.cause`，并由 V8 校验最终的序列化结果。
 - 保留 History 中可调整大小的缓冲区、视图的动态长度和共享关系。已分离的缓冲区按 V8 规则抛出 `DataCloneError`。

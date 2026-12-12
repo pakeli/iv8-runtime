@@ -1,6 +1,14 @@
 # Decision Log
 
-**Latest locally verified candidate on 2026-12-12 is `liv8 1.0.4`.** The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
+**MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
+
+## 2026-12-12 — Preserve `v1.0.4` and develop MON-A3 separately
+
+The original branch and the local annotated tag retain commit `626f3fa787abd5a49989f2588107820a69b38a4c`, tree `2ca23aa6053456cde83783a7993246718dc767fe`. All 205 tagged build inputs match the 1.0.4 manifest. A new branch `codex/mon-a3` contains the monitoring changes. The initial 1.0.5 wheel failed local checks and is preserved. The getter-only detection and symbol formatting corrections required a separate 1.0.6 build.
+
+Use `set_attempt` for observed read-only writes and rejected set traps. Preserve strict-mode errors and defer the assignment decision to V8. Native collection callback shapes and cross-interface receiver rejection follow the Chrome 158 fixture in both modes. The Page host supplies a debug global template without changing the bare JSContext API.
+
+**Local rollback baseline `v1.0.4` on 2026-12-12** points to `626f3fa` on `codex/bom-10-crypto-storage`. The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
 
 ## 2026-12-12 — MON-A2 review repair builds 1.0.3 and 1.0.4
 

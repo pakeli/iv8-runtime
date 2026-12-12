@@ -283,8 +283,12 @@ v8::Intercepted indexed_get(std::uint32_t index, const v8::PropertyCallbackInfo<
     return v8::Intercepted::kYes;
 }
 
-v8::Intercepted indexed_set(std::uint32_t, v8::Local<v8::Value>,
+v8::Intercepted indexed_set(std::uint32_t index, v8::Local<v8::Value> value,
     const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    if (auto* trace = access_trace_from_isolate(info.GetIsolate()); trace && trace->enabled()) {
+        trace_read_only_write(info.GetIsolate(), info.Holder(),
+            v8_string(info.GetIsolate(), std::to_string(index)).As<v8::String>(), value, true);
+    }
     info.GetReturnValue().Set(true);
     return v8::Intercepted::kYes;
 }
@@ -337,6 +341,10 @@ v8::Intercepted indexed_descriptor(std::uint32_t index, const v8::PropertyCallba
 }
 
 v8::Intercepted named_get(v8::Local<v8::Name> key, const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (key->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), key, AccessOperation::kGetProbe);
+        return v8::Intercepted::kNo;
+    }
     auto* host = collection(info.Holder());
     std::string name;
     const auto index = visible_name(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), info.Holder(), host, key, name);
@@ -349,10 +357,11 @@ v8::Intercepted named_get(v8::Local<v8::Name> key, const v8::PropertyCallbackInf
     }
     return v8::Intercepted::kYes;
 }
-v8::Intercepted named_set(v8::Local<v8::Name> key, v8::Local<v8::Value>, const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+v8::Intercepted named_set(v8::Local<v8::Name> key, v8::Local<v8::Value> value, const v8::PropertyCallbackInfo<v8::Boolean>& info) {
     std::string name;
     const auto index = visible_name(info.GetIsolate(), info.GetIsolate()->GetCurrentContext(), info.Holder(), collection(info.Holder()), key, name);
     if (index == -2) return v8::Intercepted::kYes;
+    trace_read_only_write(info.GetIsolate(), info.Holder(), key, value, index >= 0);
     if (index < 0) return v8::Intercepted::kNo;
     info.GetReturnValue().Set(true);
     return v8::Intercepted::kYes;
@@ -366,6 +375,10 @@ v8::Intercepted named_define(v8::Local<v8::Name> key, const v8::PropertyDescript
     return v8::Intercepted::kYes;
 }
 v8::Intercepted named_query(v8::Local<v8::Name> key, const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (key->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), key, AccessOperation::kHas);
+        return v8::Intercepted::kNo;
+    }
     auto* isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
     auto* host = collection(info.Holder());
@@ -422,7 +435,7 @@ v8::Intercepted named_descriptor(v8::Local<v8::Name> key, const v8::PropertyCall
 void configure_collection(v8::Local<v8::ObjectTemplate> object_template) {
     object_template->SetHandler(v8::NamedPropertyHandlerConfiguration(
         &named_get, &named_set, &named_query, &named_delete, &named_enumerate,
-        &named_define, &named_descriptor, {}, v8::PropertyHandlerFlags::kOnlyInterceptStrings));
+        &named_define, &named_descriptor));
     object_template->SetHandler(v8::IndexedPropertyHandlerConfiguration(
         &indexed_get, &indexed_set, &indexed_query, &indexed_delete, &indexed_enumerate,
         &indexed_define, &indexed_descriptor));
@@ -460,7 +473,9 @@ bool install_interface(v8::Isolate* isolate, v8::Local<v8::Context> context, Plu
             !array_prototype->IsObject() ||
             !array_prototype.As<v8::Object>()->Get(context,
                 v8::String::NewFromUtf8Literal(isolate, "values")).ToLocal(&values) || !values->IsFunction()) return false;
-        if (!prototype->DefineOwnProperty(context, v8::Symbol::GetIterator(isolate), values, v8::DontEnum).FromMaybe(false)) return false;
+        if (!install_traced_api_named_data_property(isolate, context, prototype,
+                v8::Symbol::GetIterator(isolate), values, native_api_identity(isolate, prototype),
+                "host_object", name + ".prototype", v8::DontEnum)) return false;
     }
     return prototype->SetPrivate(context, marker, v8::True(isolate)).FromMaybe(false);
 }

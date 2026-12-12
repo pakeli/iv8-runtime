@@ -54,7 +54,8 @@ public:
 // refcount.
 class ContextState : public std::enable_shared_from_this<ContextState> {
 public:
-    ContextState();
+    using GlobalTemplateFactory = v8::Local<v8::ObjectTemplate> (*)(v8::Isolate*);
+    explicit ContextState(GlobalTemplateFactory global_template = nullptr);
     ~ContextState();
 
     ContextState(const ContextState&) = delete;

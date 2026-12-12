@@ -126,6 +126,10 @@ bool has_property_on_chain(v8::Isolate* isolate, v8::Local<v8::Object> holder,
 v8::Intercepted named_property_query(
     v8::Local<v8::Name> property,
     const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (property->IsSymbol()) {
+        browser::trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kHas);
+        return v8::Intercepted::kNo;
+    }
     auto* isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
     auto* host = backing_of(info.Holder());
@@ -346,6 +350,10 @@ bool is_interface_method(v8::Isolate* isolate, v8::Local<v8::Context> context,
 v8::Intercepted named_property_getter(
     v8::Local<v8::Name> property,
     const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (property->IsSymbol()) {
+        browser::trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kGetProbe);
+        return v8::Intercepted::kNo;
+    }
     v8::Isolate* isolate = info.GetIsolate();
     auto* named_host = backing_of(info.Holder());
     std::string named_member;
@@ -439,9 +447,11 @@ v8::Intercepted named_property_setter(
             }
             prototype_value = prototype->GetPrototype();
         }
+        browser::trace_read_only_write(isolate, info.Holder(), property, value, true);
         info.GetReturnValue().Set(false);
         return v8::Intercepted::kYes;
     }
+    if (host && trace) browser::trace_read_only_write(isolate, info.Holder(), property, value);
     if (host == nullptr || trace == nullptr || !property->IsString()) return v8::Intercepted::kNo;
     v8::String::Utf8Value text(isolate, property);
     const std::string member(*text != nullptr ? *text : "");
@@ -1157,13 +1167,10 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
     // Named form controls additionally supply their legacy native property
     // semantics. Other hosts retain normal lookup, descriptors and enumeration.
     if (!host->configure_object_template(isolate, tmpl)) {
-        const auto handler_flags = static_cast<v8::PropertyHandlerFlags>(
-            static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings));
         tmpl->SetHandler(v8::NamedPropertyHandlerConfiguration(
             &named_property_getter, &named_property_setter, &named_property_query,
             &named_property_deleter, &named_property_enumerator,
-            &named_property_definer, &named_property_descriptor,
-            v8::Local<v8::Value>(), handler_flags));
+            &named_property_definer, &named_property_descriptor));
     }
 
     // Data properties are getter-computed. Read-only ones use ReadOnly|DontDelete
@@ -1224,8 +1231,10 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
                 (void)object->DefineOwnProperty(context, v8str(isolate, member), function,
                     static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
             }
-            (void)object->DefineOwnProperty(context, v8::Symbol::GetToPrimitive(isolate),
-                v8::Undefined(isolate), static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
+            (void)browser::install_traced_api_named_data_property(isolate, context, object,
+                v8::Symbol::GetToPrimitive(isolate), v8::Undefined(isolate), host,
+                host->trace_object_type(), host->trace_label(),
+                static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
         }
     }
     return object;

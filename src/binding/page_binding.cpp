@@ -21,7 +21,7 @@ void register_page(py::module_& module) {
         // value the right type), so this only unpacks it — no defaults, no merging,
         // and no re-validation here. A missing key would be a facade bug, so `cast`
         // is allowed to raise rather than silently substituting a value.
-        .def(py::init([](const py::dict& environment) {
+        .def(py::init([](const py::dict& environment, bool debug_global) {
             iv8::HostEnvironment resolved;
             resolved.user_agent = environment["userAgent"].cast<std::string>();
             resolved.app_version = environment["appVersion"].cast<std::string>();
@@ -91,8 +91,8 @@ void register_page(py::module_& module) {
             resolved.outer_height = environment["outerHeight"].cast<int>();
             resolved.screen_x = environment["screenX"].cast<int>();
             resolved.screen_y = environment["screenY"].cast<int>();
-            return std::make_unique<iv8::PageState>(std::move(resolved));
-        }), py::arg("environment"))
+            return std::make_unique<iv8::PageState>(std::move(resolved), debug_global);
+        }), py::arg("environment"), py::arg("debug_global") = false)
         .def_property_readonly("disposed", &iv8::PageState::disposed)
         .def("eval", &iv8::PageState::eval, py::arg("source"), py::arg("to_py"),
              py::arg("name"))

@@ -14,9 +14,25 @@ namespace iv8::browser {
 
 namespace {
 
+v8::Intercepted window_write_attempt(v8::Local<v8::Name> property, v8::Local<v8::Value> value,
+    const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    auto* isolate = info.GetIsolate();
+    auto* trace = access_trace_from_isolate(isolate);
+    if (trace && trace->enabled()) {
+        trace_read_only_write(isolate, isolate->GetCurrentContext()->Global(), property, value);
+    }
+    return v8::Intercepted::kNo;
+}
+
 v8::Intercepted window_named_property(
     v8::Local<v8::Name> property,
     const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (property->IsSymbol()) {
+        auto* isolate = info.GetIsolate();
+        trace_symbol_lookup(isolate, isolate->GetCurrentContext()->Global(), property,
+                            AccessOperation::kGetProbe);
+        return v8::Intercepted::kNo;
+    }
     if (!property->IsString() || !info.Data()->IsExternal()) {
         return v8::Intercepted::kNo;
     }
@@ -52,15 +68,19 @@ v8::Intercepted window_named_property(
 
 }  // namespace
 
+v8::Local<v8::ObjectTemplate> debug_window_template(v8::Isolate* isolate) {
+    auto global = v8::ObjectTemplate::New(isolate);
+    global->SetHandler(v8::NamedPropertyHandlerConfiguration(nullptr, &window_write_attempt));
+    return global;
+}
+
 bool install_window_named_properties(v8::Isolate* isolate,
     v8::Local<v8::Context> context, DocumentHost* document) {
     auto named_template = v8::ObjectTemplate::New(isolate);
     named_template->SetHandler(v8::NamedPropertyHandlerConfiguration(
         &window_named_property, nullptr, nullptr, nullptr, nullptr,
         v8::External::New(isolate, document, v8::kExternalPointerTypeTagDefault),
-        static_cast<v8::PropertyHandlerFlags>(
-            static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings) |
-            static_cast<int>(v8::PropertyHandlerFlags::kNonMasking))));
+        v8::PropertyHandlerFlags::kNonMasking));
     v8::Local<v8::Object> named_properties;
     return named_template->NewInstance(context).ToLocal(&named_properties) &&
         replace_window_properties_prototype(isolate, context, named_properties);

@@ -5,7 +5,7 @@ liv8 是将 Google V8 嵌入 Python 的原生 JavaScript 运行时，提供纯 J
 完整的项目定位、功能范围、安装方式和可运行示例见 **[中文使用指南](docs/project_guide_zh.md)**。
 
 各版本的修改、验证结果和构建记录见 **[版本变更记录](CHANGELOG.md)**。
-当前源码版本为 `1.0.4`，分发包名和 Python 导入名均为 `liv8`。旧代码请将 `import iv8`／`from iv8 import ...` 改为 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。构建及验证状态以变更记录为准，后续修改并重新编译时继续递增版本。
+当前源码版本为 `1.0.6`，分发包名和 Python 导入名均为 `liv8`。旧代码请将 `import iv8`／`from iv8 import ...` 改为 `import liv8`／`from liv8 import ...`；新包不提供 `iv8` 兼容别名。构建及验证状态以变更记录为准，后续修改并重新编译时继续递增版本。
 
 安装匹配平台和 Python 版本的 V8 版 wheel 后：
 

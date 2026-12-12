@@ -125,6 +125,7 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
                  event.get("resolution"))
                 for event in events] == [
             ("visualViewport", "get", None),
+            ("width", "set_attempt", "read_only"),
             ("visualViewport", "get", None),
             ("width", "get_own_property_descriptor", None),
             ("visualViewport", "get", None),
@@ -169,7 +170,10 @@ def test_visual_viewport_read_only_and_missing_probe_behavior():
             page.eval("'use strict'; visualViewport.width = 1;",
                       name="probe.js")
         assert [(event["object_type"], event["member"], event["operation"])
-                for event in _events(page)] == [("window", "visualViewport", "get")]
+                for event in _events(page)] == [
+            ("window", "visualViewport", "get"),
+            ("visual_viewport", "width", "set_attempt"),
+        ]
 
 
 @on_only

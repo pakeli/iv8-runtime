@@ -381,10 +381,7 @@ void memory_info_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (!info.This()->IsObject() ||
         !info.This().As<v8::Object>()->HasPrivate(
             context, memory_info_brand_slot(isolate)).FromMaybe(false)) {
-        const auto seq = access_trace_record(isolate,
-            native_api_identity(isolate, info.This()->IsObject()
-                ? info.This().As<v8::Object>() : context->Global()),
-            "host_object", "MemoryInfo", prop, AccessOperation::kGet);
+        const auto seq = rejected_callback_record(isolate, "MemoryInfo", prop, AccessOperation::kGet);
         AccessFunctionPropertyCompletion completion(
             isolate, seq, info, AccessOperation::kGet);
         isolate->ThrowException(v8::Exception::TypeError(
@@ -466,6 +463,9 @@ void ec_iter_next_callback(const v8::FunctionCallbackInfo<v8::Value>& info) {
     if (!info.This()->IsObject() ||
         !info.This().As<v8::Object>()->HasPrivate(
             context, ec_iter_index_slot(isolate)).FromMaybe(false)) {
+        const auto seq = rejected_callback_record(isolate, "EventCounts Iterator", "next",
+                                                   AccessOperation::kCall);
+        AccessCallCompletion completion(isolate, seq, info);
         isolate->ThrowException(v8::Exception::TypeError(
             v8::String::NewFromUtf8Literal(isolate, "Illegal invocation")));
         return;
@@ -732,10 +732,7 @@ void perf_entry_detail_getter(const v8::FunctionCallbackInfo<v8::Value>& info) {
     HostObject* host = host_object_backing(info.This());
     if (host == nullptr || expected_iface.empty() ||
         !web_interface_inherits(host->prototype_key(), expected_iface)) {
-        const auto seq = access_trace_record(isolate,
-            native_api_identity(isolate, info.This()->IsObject()
-                ? info.This().As<v8::Object>() : context->Global()),
-            "host_object", expected_iface.c_str(), "detail", AccessOperation::kGet);
+        const auto seq = rejected_callback_record(isolate, expected_iface.c_str(), "detail", AccessOperation::kGet);
         AccessFunctionPropertyCompletion completion(
             isolate, seq, info, AccessOperation::kGet);
         isolate->ThrowException(v8::Exception::TypeError(

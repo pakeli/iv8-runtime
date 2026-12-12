@@ -89,8 +89,13 @@ def _path(event):
     label = event.get("label") or event.get("object_type") or "<unknown>"
     path = _inline(label)
     member = event.get("member", "")
-    if event.get("member_kind") == "symbol" and member == "Symbol.toStringTag":
-        return path + "[Symbol.toStringTag]"
+    if event.get("member_kind") == "symbol":
+        if member.startswith("Symbol(") and member.endswith(")"):
+            description = member[7:-1]
+            return path + "[Symbol(" + (_quoted(description) if description else "") + ")]"
+        if member.startswith("Symbol.") and _IDENTIFIER.fullmatch(member[7:]):
+            return path + "[" + member + "]"
+        return path + "[" + _quoted(member) + "]"
     if event.get("operation") == "own_keys":
         return path
     if _IDENTIFIER.fullmatch(member):
@@ -138,9 +143,12 @@ def _event_line(event, complete_strings=False):
             arguments = receiver + (", " + arguments if arguments else "")
             path += ".call"
         line = f"CALL {path}({arguments})"
-    elif operation == "set":
+    elif operation in ("set", "set_attempt"):
         value = _summary(event.get("value_summary"), "<value not recorded>", complete_strings,
                          event.get("value_type"))
+        if operation == "set_attempt":
+            reason = "read-only" if event.get("resolution") == "read_only" else "rejected"
+            return f"SET_ATTEMPT {path} = {value} [{reason}]"
         line = f"SET {path} = {value}"
     else:
         verb = {"get": "GET", "get_probe": "GET", "get_method": "METHOD",

@@ -17,6 +17,8 @@ const char* operation_name(AccessOperation operation) {
             return "get";
         case AccessOperation::kSet:
             return "set";
+        case AccessOperation::kSetAttempt:
+            return "set_attempt";
         case AccessOperation::kCall:
             return "call";
         case AccessOperation::kGetProbe:
@@ -306,6 +308,12 @@ void AccessTrace::complete(std::uint64_t seq,
             if (it->seq != seq) {
                 continue;
             }
+            // Reflect.set can report a rejection even for absent keys on a
+            // non-extensible object. Do not invent a read-only descriptor.
+            if (it->operation == "set" && completion.outcome == "rejected") {
+                it->operation = "set_attempt";
+                it->resolution = "rejected";
+            }
             it->outcome = std::move(completion.outcome);
             it->value_summary = std::move(completion.value_summary);
             it->value_type = std::move(completion.value_type);
@@ -384,10 +392,10 @@ const std::vector<std::string>& AccessTrace::not_covered() {
         "remaining performance/crypto/Storage property reads (their native method calls and performance.timeOrigin are covered)",
         "unmapped window/global data properties (the 49 PRES-03 Window entries are traced)",
         "permission-status missing probes/onchange and MediaQueryList onchange/missing probes",
-        "Symbol.iterator and non-toStringTag symbol protocols (returned BOM/DOM/Performance arrays and dictionaries are covered in debug mode)",
+        "symbol lookups on plain uninstrumented prototypes and dynamic Proxy prototype chains",
         "user-created plain JS objects",
         "raw `in` operator on `window` and shared interface prototypes (`in` on host instances and Reflect.has / Object.hasOwn / hasOwnProperty across window, prototypes, and instances are covered)",
-        "read-only write attempts",
+        "direct read-only writes on plain objects without a native setter interceptor",
         "locations/stacks for non-throwing events and exception metadata from asynchronous sources",
     };
     return gaps;

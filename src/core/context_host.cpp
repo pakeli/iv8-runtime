@@ -54,7 +54,7 @@ OperationScope::OperationScope(ContextState& state)
     }
 }
 
-ContextState::ContextState() {
+ContextState::ContextState(GlobalTemplateFactory global_template) {
     EngineRuntime::ensure_initialized();
     isolate_host_ = std::make_unique<IsolateHost>();
 
@@ -66,7 +66,8 @@ ContextState::ContextState() {
     isolate->SetMicrotasksPolicy(v8::MicrotasksPolicy::kExplicit);
     v8::Isolate::Scope isolate_scope(isolate);
     v8::HandleScope handle_scope(isolate);
-    v8::Local<v8::Context> local = v8::Context::New(isolate);
+    auto local = global_template == nullptr ? v8::Context::New(isolate) :
+        v8::Context::New(isolate, nullptr, global_template(isolate));
     context_.Reset(isolate, local);
     // Listener installation can allocate V8 handles: enter the isolate and
     // HandleScope first, just like every other V8 registration operation.

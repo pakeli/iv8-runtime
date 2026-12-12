@@ -1,6 +1,8 @@
 # iv8-runtime Runtime Surface Index
 
-**Latest locally verified candidate on 2026-12-12 is `liv8 1.0.4`.** The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
+**MON-A3 passed local verification on 2026-12-12 with `liv8 1.0.6`.** Debug mode records symbol protocol reads, additional invalid native receivers and read-only write attempts. The macOS arm64 CPython 3.11.18 suite passed 3841 tests with 2 V8-free checks skipped. Focused tests passed 947 with 1 skip, including 48 MON-A3 cases. All 83 move-audit tests passed. Cross-platform release verification is pending. See [scope and receipts](mon_a3_protocols_and_attempts.md).
+
+**Local rollback baseline `v1.0.4` on 2026-12-12** points to `626f3fa` on `codex/bom-10-crypto-storage`. The MON-A2 review repairs cover History state graphs, getter receivers, clone keys, vibration, hasOwnProperty, temporary trace identities and M1 conversion. The macOS arm64 CPython 3.11.18 wheel passed 509 focused tests with 1 skip, 83 move-audit tests and 3793 full-suite tests with 2 skips. Cross-platform release verification is pending. See [scope and build receipts](mon_a2_review_repairs.md).
 
 Since 1.0.4, debug History prepares state with a depth-first work stack and an 8192-level guard before V8 serialization. The existing structured clone depth bound remains 512. Accessors see their public receiver. Snapshot identity tokens follow handler reachability, and the M1 conversion rules apply to scalar, nested and retained values.
 
@@ -61,7 +63,7 @@ browser fixtures and remaining ISBNdb blockers: `docs/performance_observer.md`.
 
 **Build order (`2026-11-28`, user direction): macOS arm64 / Python 3.11 first.** Build and validate the local Python 3.11 wheel before other ABI targets. For a full release matrix, complete the local macOS Python 3.11–3.14 wheels before dispatching Linux/Windows release builds. Hosted macOS is supplementary while runner capacity is unreliable; preserve its actual result separately. Reuse only matching pinned V8 caches, rebuild the extension/wheels, and record source/ABI/hash/test evidence.
 
-**Current user direction (`2026-11-17`): complete BOM environment first; defer further Symbol.iterator monitoring.** Continue Navigator and existing BOM subobjects under `docs/bom_coverage_plan.md`. BOM-01 selects offline getGamepads/scheduling and connection/orientation/viewport native event foundations; boundary: `docs/bom_01_capabilities.md`. Existing monitoring regressions stay protected. This priority change does not mark remaining API observation or cross-platform release/deployment complete.
+**Historical BOM priority on 2026-11-17, before MON-A3 resumed iterator monitoring.** Continue Navigator and existing BOM subobjects under `docs/bom_coverage_plan.md`. BOM-01 selects offline getGamepads/scheduling and connection/orientation/viewport native event foundations; boundary: `docs/bom_01_capabilities.md`. Existing monitoring regressions stay protected. This priority change does not mark remaining API observation or cross-platform release/deployment complete.
 
 **Previous implemented/validated candidate (`2026-11-17`): BOM-01, source `6839c9ab4fec026cedf24b4de351c81c6e7d92e6` / tree `7d5f85f379b0f797b8512f8d318aa104183b4975`.** PR #32 includes native getGamepads/Scheduling and connection/orientation/viewport event foundations. All 12 Python 3.11–3.14 lanes pass the **917-test gate**: Linux/Windows are hosted; macOS arm64 uses local fallback after hosted runner acquisition failed before any code executed. Full Linux/macOS: **3143 passed, 2 skipped**; Windows: **3141 passed, 4 skipped**. Both source V8 CI checks pass **83 audit / 917 gate / 3143 passed, 2 skipped**; merge-snapshot identity remains separate. No merge, tag or shared SDK replacement. Hosted Mac failure stays explicit, and the latest fully hosted release matrix remains aa72e50. Scope/evidence: `docs/bom_01_capabilities.md`, `docs/bom_01_capabilities_report.md`, `docs/bom_01_release_report.md`.
 
@@ -445,13 +447,20 @@ Replacing a mapped data property with a user JS accessor
 ends that native data path. Promise call completion summarizes the returned
 Promise and does not observe settlement. See `docs/window_monitoring.md`.
 
+[MON-A3](mon_a3_protocols_and_attempts.md) observes native iterator and async
+iterator reads, missing symbol probes, rejected independent callbacks and
+read-only writes. Native symbol keys carry `member_kind="symbol"`. Intercepted
+read-only assignments use `set_attempt` and preserve the engine's assignment
+semantics. The two live collection interfaces now enforce their own receiver
+brands and expose Chrome-derived native method and getter signatures.
+
 Tracing still does not cover MediaQueryList/PermissionStatus
 `onchange`/missing probes,
 unmapped global binding reads, arbitrary user-created plain JS objects,
-`Symbol.iterator` and non-`toStringTag` symbol protocols (`MON-A3`),
+symbol reads on uninstrumented plain prototypes and unknown Proxy chains,
 raw `'prop' in window` or `'prop' in Interface.prototype`
 (V8 15.0 `NamedPropertyQueryCallback` lacks receiver/operation context),
-read-only property write attempts (`MON-A3`),
+direct writes on plain targets without native setter interception,
 asynchronous exception/Promise-settlement metadata (`MON-A4`), or missing probes on
 non-HostObject prototypes in this slice. See `docs/host_access_trace.md`,
 `docs/mon_a1_existence_and_structural_queries.md`, and

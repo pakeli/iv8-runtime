@@ -237,8 +237,17 @@ bool storage_real_property_on_chain(v8::Isolate* isolate, v8::Local<v8::Context>
     return false;
 }
 
-v8::Intercepted storage_noop_setter(v8::Local<v8::Name> property, v8::Local<v8::Value>,
+v8::Intercepted storage_symbol_get(v8::Local<v8::Name> property,
+    const v8::PropertyCallbackInfo<v8::Value>& info) {
+    if (property->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kGetProbe);
+    }
+    return v8::Intercepted::kNo;
+}
+
+v8::Intercepted storage_noop_setter(v8::Local<v8::Name> property, v8::Local<v8::Value> value,
                                     const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+    trace_read_only_write(info.GetIsolate(), info.Holder(), property, value);
     auto* isolate = info.GetIsolate();
     auto* trace = access_trace_from_isolate(isolate);
     if (trace != nullptr && trace->enabled() && !property.IsEmpty() && property->IsString()) {
@@ -263,6 +272,10 @@ v8::Intercepted storage_noop_descriptor(v8::Local<v8::Name>,
 
 v8::Intercepted storage_property_query(v8::Local<v8::Name> property,
                                        const v8::PropertyCallbackInfo<v8::Integer>& info) {
+    if (property->IsSymbol()) {
+        trace_symbol_lookup(info.GetIsolate(), info.Holder(), property, AccessOperation::kHas);
+        return v8::Intercepted::kNo;
+    }
     auto* isolate = info.GetIsolate();
     auto* trace = access_trace_from_isolate(isolate);
     if (trace == nullptr || !trace->enabled() || property.IsEmpty() || !property->IsString()) {
@@ -371,10 +384,9 @@ v8::Local<v8::Object> make_storage_object(v8::Isolate* isolate,
                                           StorageStore* store) {
     auto tmpl = v8::ObjectTemplate::New(isolate);
     tmpl->SetHandler(v8::NamedPropertyHandlerConfiguration(
-        nullptr, &storage_noop_setter, &storage_property_query,
+        &storage_symbol_get, &storage_noop_setter, &storage_property_query,
         &storage_property_deleter, &storage_property_enumerator,
-        &storage_property_definer, &storage_noop_descriptor,
-        v8::Local<v8::Value>(), v8::PropertyHandlerFlags::kOnlyInterceptStrings));
+        &storage_property_definer, &storage_noop_descriptor));
     v8::Local<v8::Object> storage = tmpl->NewInstance(context).ToLocalChecked();
     v8::Local<v8::Value> data = v8::External::New(isolate, store, kStorageTag);
     (void)storage->SetPrivate(context, storage_brand(isolate), data);

@@ -44,6 +44,8 @@ public:
     }
     void release_v8_handles() noexcept override {
         structures_.clear();
+        species_.Reset();
+        match_all_.Reset();
         handler_template_.Reset();
     }
     // Each temporary snapshot owns one handler. The weak handle keeps native
@@ -60,6 +62,30 @@ public:
         return identity;
     }
     std::size_t structure_count() const { return structures_.size(); }
+    // These two standard symbols have no v8::Symbol accessor in the pinned SDK.
+    // Cache their actual identities before any script can replace global Symbol.
+    bool capture_symbols(v8::Isolate* isolate, v8::Local<v8::Context> context) {
+        v8::Local<v8::Value> ctor, species, match_all;
+        if (!context->Global()->Get(context, v8::String::NewFromUtf8Literal(isolate, "Symbol"))
+                .ToLocal(&ctor) || !ctor->IsObject() ||
+            !ctor.As<v8::Object>()->Get(context, v8::String::NewFromUtf8Literal(isolate, "species"))
+                .ToLocal(&species) || !species->IsSymbol() ||
+            !ctor.As<v8::Object>()->Get(context, v8::String::NewFromUtf8Literal(isolate, "matchAll"))
+                .ToLocal(&match_all) || !match_all->IsSymbol()) return false;
+        species_.Reset(isolate, species.As<v8::Symbol>());
+        match_all_.Reset(isolate, match_all.As<v8::Symbol>());
+        return true;
+    }
+    const char* extra_symbol_name(v8::Isolate* isolate, v8::Local<v8::Name> key) const {
+        if (key == species_.Get(isolate)) return "Symbol.species";
+        if (key == match_all_.Get(isolate)) return "Symbol.matchAll";
+        return nullptr;
+    }
+    const void* callback_identity(const char* owner) {
+        // Never attach diagnostic metadata to a rejected (possibly revoked)
+        // receiver. One native token per binding family and generation.
+        return &callback_tokens_[owner];
+    }
     const void* allocate() {
         tokens_.push_back(std::make_unique<char>(0));
         return tokens_.back().get();
@@ -84,8 +110,11 @@ public:
     }
 private:
     std::unordered_map<StructureIdentity*, std::unique_ptr<StructureIdentity>> structures_;
+    std::unordered_map<std::string, char> callback_tokens_;
     std::vector<std::unique_ptr<char>> tokens_;
     v8::Global<v8::ObjectTemplate> handler_template_;
+    v8::Global<v8::Symbol> species_;
+    v8::Global<v8::Symbol> match_all_;
     const void* suppress_promise_then_identity_ = nullptr;
 };
 
@@ -114,20 +143,36 @@ v8::Local<v8::Private> api_trace_store_key(v8::Isolate* isolate) {
         v8::String::NewFromUtf8Literal(isolate, "iv8.trace.api-object-store"));
 }
 
-std::string trace_member_name(v8::Isolate* isolate, v8::Local<v8::Name> name) {
-    if (name->IsSymbol()) {
-        auto description = name.As<v8::Symbol>()->Description(isolate);
-        if (!description->IsString()) return "[Symbol]";
-        v8::String::Utf8Value text(isolate, description);
-        return *text == nullptr ? "[Symbol]" : "[" + std::string(*text, text.length()) + "]";
+bool read_only_descriptor(v8::Isolate* isolate, v8::Local<v8::Object> holder,
+                          v8::Local<v8::Name> key) {
+    auto context = isolate->GetCurrentContext();
+    for (int depth = 0; depth < 128 && !holder->IsProxy(); ++depth) {
+        const auto own = holder->HasRealNamedProperty(context, key);
+        if (own.IsNothing()) return false;
+        if (own.FromJust()) {
+            const auto attrs = holder->GetRealNamedPropertyAttributes(context, key);
+            if (attrs.FromMaybe(v8::None) & v8::ReadOnly) return true;
+            // V8 also classifies Web IDL accessor pairs as callbacks. A
+            // missing setter is visible only on the actual descriptor. The
+            // runtime origin suppresses native data materialization noise.
+            v8::Local<v8::Value> descriptor, setter;
+            auto set = v8::String::NewFromUtf8Literal(isolate, "set");
+            return holder->GetOwnPropertyDescriptor(context, key).ToLocal(&descriptor) &&
+                descriptor->IsObject() &&
+                descriptor.As<v8::Object>()->HasOwnProperty(context, set).FromMaybe(false) &&
+                descriptor.As<v8::Object>()->Get(context, set).ToLocal(&setter) &&
+                setter->IsUndefined();
+        }
+        auto parent = holder->GetPrototype();
+        if (!parent->IsObject()) break;
+        holder = parent.As<v8::Object>();
     }
-    v8::String::Utf8Value text(isolate, name.As<v8::String>());
-    return *text == nullptr ? std::string() : std::string(*text, text.length());
+    return false;
 }
 
 std::uint64_t data_trace_record(v8::Isolate* isolate, v8::Local<v8::Array> data,
     v8::Local<v8::Object> receiver, const char* member, AccessOperation operation,
-    bool tag_symbol = false) {
+    bool symbol_key = false) {
     if (data->Length() == 1) return window_trace_record(isolate, member, operation);
     auto* trace = access_trace_from_isolate(isolate);
     if (trace == nullptr || !trace->enabled()) return 0;
@@ -146,17 +191,17 @@ std::uint64_t data_trace_record(v8::Isolate* isolate, v8::Local<v8::Array> data,
         }
     }
     return trace->record(native_identity,
-        *type_text, *label_text, member, operation, {}, tag_symbol ? "symbol" : "");
+        *type_text, *label_text, member, operation, {}, symbol_key ? "symbol" : "");
 }
 
 void window_data_getter(v8::Local<v8::Name> property,
                          const v8::PropertyCallbackInfo<v8::Value>& info) {
     auto isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
-    const bool tag_symbol = property == v8::Symbol::GetToStringTag(isolate);
-    const auto member = tag_symbol ? std::string("Symbol.toStringTag") : trace_member_name(isolate, property);
+    const bool symbol_key = property->IsSymbol();
+    const auto member = trace_member_name(isolate, property);
     const auto sequence = data_trace_record(isolate, info.Data().As<v8::Array>(),
-        info.Holder(), member.c_str(), AccessOperation::kGet, tag_symbol);
+        info.Holder(), member.c_str(), AccessOperation::kGet, symbol_key);
     AccessPropertyCompletion completion(isolate, sequence, info);
     v8::Local<v8::Value> value;
     if (info.Data().As<v8::Array>()->Get(context, 0).ToLocal(&value)) {
@@ -169,10 +214,10 @@ void window_data_setter(v8::Local<v8::Name> property,
                          const v8::PropertyCallbackInfo<void>& info) {
     auto isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
-    const bool tag_symbol = property == v8::Symbol::GetToStringTag(isolate);
-    const auto member = tag_symbol ? std::string("Symbol.toStringTag") : trace_member_name(isolate, property);
+    const bool symbol_key = property->IsSymbol();
+    const auto member = trace_member_name(isolate, property);
     const auto sequence = data_trace_record(isolate, info.Data().As<v8::Array>(),
-        info.Holder(), member.c_str(), AccessOperation::kSet, tag_symbol);
+        info.Holder(), member.c_str(), AccessOperation::kSet, symbol_key);
     AccessPropertySetCompletion completion(isolate, sequence, info, value);
     if (!info.Data().As<v8::Array>()->CreateDataProperty(context, 0, value).FromMaybe(false)) return;
 }
@@ -219,7 +264,9 @@ void complete_structure_trap(v8::Isolate* isolate,
                 if (operation == AccessOperation::kGet) {
                     completion.value_summary = access_value_summary(isolate, result);
                     completion.value_type = access_host_type(result);
-                } else if (operation != AccessOperation::kSet) {
+                } else if (operation == AccessOperation::kSet) {
+                    if (!result.IsEmpty() && result->IsFalse()) completion.outcome = "rejected";
+                } else {
                     completion.return_summary = access_value_summary(isolate, result);
                     completion.return_type = access_host_type(result);
                 }
@@ -247,8 +294,7 @@ void returned_structure_get_trap(const v8::FunctionCallbackInfo<v8::Value>& info
     auto* trace = access_trace_from_isolate(isolate);
     const void* identity = nullptr;
     std::string label;
-    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
-        info[1]->IsName() &&
+    if (trace != nullptr && trace->enabled() && info[1]->IsName() &&
         read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
         const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
         bool suppressed = false;
@@ -258,8 +304,8 @@ void returned_structure_get_trap(const v8::FunctionCallbackInfo<v8::Value>& info
             }
         }
         if (!suppressed) {
-            seq = trace->record(identity, "host_object", label.c_str(),
-                                member.c_str(), AccessOperation::kGet);
+            seq = trace->record(identity, "host_object", label, member,
+                                AccessOperation::kGet, {}, info[1]->IsSymbol() ? "symbol" : "");
         }
     }
     AccessCompletion completion;
@@ -280,16 +326,28 @@ void returned_structure_set_trap(const v8::FunctionCallbackInfo<v8::Value>& info
     const void* identity = nullptr;
     std::string label;
     AccessCompletion completion;
-    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
-        info[1]->IsName() &&
+    if (trace != nullptr && trace->enabled() && info[1]->IsName() &&
         read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
-        const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
-        seq = trace->record(identity, "host_object", label.c_str(),
-                            member.c_str(), AccessOperation::kSet);
+        auto key = info[1].As<v8::Name>();
+        const std::string member = trace_member_name(isolate, key);
+        bool read_only = false;
+        {
+            v8::TryCatch diagnostic(isolate);
+            auto runtime = access_runtime_scope(isolate);
+            read_only = read_only_descriptor(isolate, info[0].As<v8::Object>(), key);
+        }
+        seq = trace->record(identity, "host_object", label, member,
+            read_only ? AccessOperation::kSetAttempt : AccessOperation::kSet,
+            read_only ? "read_only" : "", key->IsSymbol() ? "symbol" : "");
         if (seq != 0) {
             try {
                 completion.value_summary = access_value_summary(isolate, info[2]);
                 completion.value_type = access_host_type(info[2]);
+                if (read_only) {
+                    completion.outcome = "attempted";
+                    trace->complete(seq, std::move(completion));
+                    seq = 0;
+                }
             } catch (...) {}
         }
     }
@@ -309,12 +367,11 @@ void returned_structure_has_trap(const v8::FunctionCallbackInfo<v8::Value>& info
     auto* trace = access_trace_from_isolate(isolate);
     const void* identity = nullptr;
     std::string label;
-    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
-        info[1]->IsName() &&
+    if (trace != nullptr && trace->enabled() && info[1]->IsName() &&
         read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
         const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
-        seq = trace->record(identity, "host_object", label.c_str(),
-                            member.c_str(), AccessOperation::kHas);
+        seq = trace->record(identity, "host_object", label, member,
+                                AccessOperation::kHas, {}, info[1]->IsSymbol() ? "symbol" : "");
     }
     AccessCompletion completion;
     v8::TryCatch try_catch(isolate);
@@ -333,12 +390,11 @@ void returned_structure_delete_trap(const v8::FunctionCallbackInfo<v8::Value>& i
     auto* trace = access_trace_from_isolate(isolate);
     const void* identity = nullptr;
     std::string label;
-    if (trace != nullptr && trace->enabled() && !info[1]->IsSymbol() &&
-        info[1]->IsName() &&
+    if (trace != nullptr && trace->enabled() && info[1]->IsName() &&
         read_returned_structure_meta(isolate, info.This(), &identity, &label)) {
         const std::string member = trace_member_name(isolate, info[1].As<v8::Name>());
-        seq = trace->record(identity, "host_object", label.c_str(),
-                            member.c_str(), AccessOperation::kDelete);
+        seq = trace->record(identity, "host_object", label, member,
+                                AccessOperation::kDelete, {}, info[1]->IsSymbol() ? "symbol" : "");
     }
     AccessCompletion completion;
     v8::TryCatch try_catch(isolate);
@@ -419,9 +475,119 @@ bool install_returned_structure_handler_proto(v8::Isolate* isolate,
 
 }  // namespace
 
+std::string trace_member_name(v8::Isolate* isolate, v8::Local<v8::Name> name) {
+    if (name->IsSymbol()) {
+        // Compare actual symbols. A user Symbol("Symbol.iterator") must not
+        // impersonate the engine's well-known iterator key.
+        if (name == v8::Symbol::GetIterator(isolate)) return "Symbol.iterator";
+        if (name == v8::Symbol::GetAsyncIterator(isolate)) return "Symbol.asyncIterator";
+        if (name == v8::Symbol::GetToStringTag(isolate)) return "Symbol.toStringTag";
+        if (name == v8::Symbol::GetToPrimitive(isolate)) return "Symbol.toPrimitive";
+        if (name == v8::Symbol::GetHasInstance(isolate)) return "Symbol.hasInstance";
+        if (name == v8::Symbol::GetIsConcatSpreadable(isolate)) return "Symbol.isConcatSpreadable";
+        if (name == v8::Symbol::GetMatch(isolate)) return "Symbol.match";
+        if (name == v8::Symbol::GetReplace(isolate)) return "Symbol.replace";
+        if (name == v8::Symbol::GetSearch(isolate)) return "Symbol.search";
+        if (name == v8::Symbol::GetSplit(isolate)) return "Symbol.split";
+        if (name == v8::Symbol::GetUnscopables(isolate)) return "Symbol.unscopables";
+        if (name == v8::Symbol::GetDispose(isolate)) return "Symbol.dispose";
+        if (name == v8::Symbol::GetAsyncDispose(isolate)) return "Symbol.asyncDispose";
+        if (auto* store = api_trace_store_from_context(isolate, isolate->GetCurrentContext())) {
+            if (const char* member = store->extra_symbol_name(isolate, name)) return member;
+        }
+        auto description = name.As<v8::Symbol>()->Description(isolate);
+        if (!description->IsString()) return "Symbol()";
+        v8::String::Utf8Value text(isolate, description);
+        return *text == nullptr ? "Symbol()" : "Symbol(" + std::string(*text, text.length()) + ")";
+    }
+    v8::String::Utf8Value text(isolate, name.As<v8::String>());
+    return *text == nullptr ? std::string() : std::string(*text, text.length());
+}
+
+void trace_symbol_lookup(v8::Isolate* isolate, v8::Local<v8::Object> holder,
+                         v8::Local<v8::Name> key, AccessOperation operation) {
+    auto* trace = access_trace_from_isolate(isolate);
+    if (!trace || !trace->enabled() || !trace->user_entry()) return;
+    if (operation == AccessOperation::kGetProbe && key == v8::Symbol::GetToStringTag(isolate)) return;
+    auto context = isolate->GetCurrentContext();
+    v8::TryCatch diagnostic(isolate);
+    try {
+        const auto target = resolve_native_api_target(isolate, context, holder);
+        if (!target.identity) return;
+        const auto member = trace_member_name(isolate, key);
+        if (operation == AccessOperation::kHas &&
+            trace->consume_setter_passthrough(target.identity, member)) return;
+        // Observe only provable misses here. Installed native symbols record
+        // the actual value at their defining owner. Leave user getters alone.
+        for (int depth = 0; depth < 128 && !holder->IsProxy(); ++depth) {
+            const auto own = holder->HasRealNamedProperty(context, key);
+            if (own.IsNothing()) return;
+            auto parent = holder->GetPrototype();
+            if (own.FromJust() || !parent->IsObject()) {
+                if (operation == AccessOperation::kGetProbe && own.FromJust()) return;
+                const auto seq = trace->record(target.identity, target.type, target.label,
+                    member, operation, own.FromJust() ? "present" : "missing", "symbol");
+                if (seq && operation == AccessOperation::kHas) {
+                    AccessCompletion completion;
+                    completion.outcome = "returned";
+                    completion.return_summary = own.FromJust() ? "boolean:true" : "boolean:false";
+                    trace->complete(seq, std::move(completion));
+                }
+                return;
+            }
+            holder = parent.As<v8::Object>();
+        }
+    } catch (...) {
+        // A diagnostic failure never changes normal symbol resolution.
+    }
+}
+
+void trace_read_only_write(v8::Isolate* isolate, v8::Local<v8::Object> holder,
+                           v8::Local<v8::Name> key, v8::Local<v8::Value> value,
+                           bool known_read_only) {
+    auto* trace = access_trace_from_isolate(isolate);
+    if (!trace || !trace->enabled() || !trace->user_entry()) return;
+    v8::TryCatch diagnostic(isolate);
+    try {
+        const auto target = resolve_native_api_target(isolate, isolate->GetCurrentContext(), holder);
+        if (!target.identity) return;
+        auto member = trace_member_name(isolate, key);
+        if (key->IsSymbol()) trace->mark_setter_passthrough(target.identity, member);
+        if (!known_read_only) {
+            auto runtime = access_runtime_scope(isolate);
+            if (!read_only_descriptor(isolate, holder, key)) return;
+        }
+        const auto seq = trace->record(target.identity, target.type, target.label, member,
+            AccessOperation::kSetAttempt, "read_only", key->IsSymbol() ? "symbol" : "");
+        if (seq) {
+            AccessCompletion completion;
+            completion.outcome = "attempted";
+            completion.value_summary = access_value_summary(isolate, value);
+            completion.value_type = access_host_type(value);
+            trace->complete(seq, std::move(completion));
+        }
+    } catch (...) {
+        // V8 still decides whether to ignore or reject this write.
+    }
+}
+
+std::uint64_t rejected_callback_record(v8::Isolate* isolate, const char* owner,
+                                       const char* member, AccessOperation operation) {
+    auto* trace = access_trace_from_isolate(isolate);
+    if (!trace || !trace->enabled()) return 0;
+    v8::TryCatch diagnostic(isolate);
+    try {
+        auto* store = api_trace_store_from_context(isolate, isolate->GetCurrentContext());
+        if (store) return trace->record(store->callback_identity(owner), "host_object",
+                                        owner, member, operation, "invalid_receiver");
+    } catch (...) {}
+    return 0;
+}
+
 bool install_native_api_trace_store(v8::Isolate* isolate,
     v8::Local<v8::Context> context, std::vector<std::unique_ptr<HostObject>>& owners) {
     auto store = std::make_unique<ApiTraceStoreHost>();
+    if (!store->capture_symbols(isolate, context)) return false;
     if (!context->Global()->SetPrivate(context, api_trace_store_key(isolate),
             v8::External::New(isolate, store.get(), v8::kExternalPointerTypeTagDefault)).FromMaybe(false)) return false;
     if (!install_returned_structure_handler_proto(isolate, context)) return false;
@@ -646,7 +812,16 @@ std::uint64_t native_api_trace_record(v8::Isolate* isolate, v8::Local<v8::Object
     const char* label, const char* member, AccessOperation operation) {
     auto* trace = access_trace_from_isolate(isolate);
     if (trace == nullptr || !trace->enabled()) return 0;
+    // Native entry can receive a user Proxy, including a revoked one. Use
+    // the binding identity without unwrapping or classifying the receiver.
     v8::TryCatch diagnostic(isolate);
+    if (object->IsProxy()) {
+        try {
+            auto* store = api_trace_store_from_context(isolate, isolate->GetCurrentContext());
+            return store ? trace->record(store->callback_identity(label), "host_object",
+                                         label, member, operation) : 0;
+        } catch (...) { return 0; }
+    }
     const auto* identity = native_api_identity(isolate, object);
     if (diagnostic.HasCaught()) {
         if (!diagnostic.CanContinue()) { diagnostic.ReThrow(); return 0; }

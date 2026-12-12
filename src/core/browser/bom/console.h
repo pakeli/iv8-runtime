@@ -38,6 +38,8 @@ inline void console_task_run_callback(const v8::FunctionCallbackInfo<v8::Value>&
     v8::Isolate* isolate = info.GetIsolate();
     v8::Local<v8::Context> context = isolate->GetCurrentContext();
     if (info.IsConstructCall()) {
+        const auto seq = rejected_callback_record(isolate, "ConsoleTask", "run", AccessOperation::kCall);
+        AccessCallCompletion completion(isolate, seq, info);
         isolate->ThrowException(v8::Exception::Error(
             v8::String::NewFromUtf8Literal(
                 isolate, "'run' called with illegal receiver.")));
@@ -46,6 +48,8 @@ inline void console_task_run_callback(const v8::FunctionCallbackInfo<v8::Value>&
     if (!info.This()->IsObject() ||
         !info.This().As<v8::Object>()->HasPrivate(
             context, console_task_brand_slot(isolate)).FromMaybe(false)) {
+        const auto seq = rejected_callback_record(isolate, "ConsoleTask", "run", AccessOperation::kCall);
+        AccessCallCompletion completion(isolate, seq, info);
         isolate->ThrowException(v8::Exception::TypeError(
             v8::String::NewFromUtf8Literal(isolate, "Illegal invocation")));
         return;

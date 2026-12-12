@@ -527,7 +527,7 @@ class Page:
         # re-reads it on every generation, so load() keeps the same values.
         self._environment = resolved_environment
         # Native page holder: creates the context and installs host objects.
-        self._native = _core.Page(resolved_environment)
+        self._native = _core.Page(resolved_environment, debug_global=mode == "debug")
         # M3-2 page lifecycle: a fresh page has its (blank) default generation
         # installed, so it starts "complete". load() drives loading -> complete.
         self._ready_state = "complete"
