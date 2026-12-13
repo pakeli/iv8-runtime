@@ -1003,7 +1003,7 @@ bool install_scheduler_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&ts_decl)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_ctor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -1047,7 +1047,8 @@ bool install_scheduler_interfaces(v8::Isolate* isolate,
     isolate->SetContinuationPreservedEmbedderDataV2(v8::Local<v8::Data>());
     auto sched_host = std::make_unique<SchedulerHost>(owner);
     auto* sched_raw = sched_host.get();
-    auto sched_obj = owner->adopt_host_object(isolate, context, std::move(sched_host));
+    v8::Local<v8::Object> sched_obj;
+    if (!owner->adopt_initial_host_object(isolate, context, std::move(sched_host)).ToLocal(&sched_obj)) return false;
     sched_raw->bind_wrapper(isolate, sched_obj);
     return install_traced_window_data_property(isolate, context, context->Global(),
         "scheduler", sched_obj,

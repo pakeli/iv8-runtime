@@ -412,7 +412,7 @@ bool install_performance_observer_interfaces(v8::Isolate* isolate,
     ObserverHost observer(owner, store);
     EntryListHost list;
     for (HostObject* host : {static_cast<HostObject*>(&observer), static_cast<HostObject*>(&list)}) {
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         auto prototype = web_interface_prototype(isolate, context, host->prototype_key());
         if (prototype.IsEmpty() || !order_constructor_last(isolate, context, prototype, host->prototype_key().c_str())) return false;
     }

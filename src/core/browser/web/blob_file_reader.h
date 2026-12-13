@@ -42,7 +42,7 @@ bool is_file_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
 bool is_blob_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
                     v8::Local<v8::Value> value);
 
-void register_runtime_blob_constructor(v8::Isolate* isolate,
+bool register_runtime_blob_constructor(v8::Isolate* isolate,
                                        v8::Local<v8::Context> context,
                                        v8::Local<v8::Function> constructor);
 

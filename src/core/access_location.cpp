@@ -38,7 +38,10 @@ FrameRef AccessTrace::copy_frame(v8::Local<v8::StackFrame> frame) {
     site->column = location.GetColumnNumber() + 1;
     site->script_name = frame_text(origin_isolate_, frame->GetScriptNameOrSourceURL());
     site->function_name = frame_text(origin_isolate_, frame->GetFunctionName());
-    if (offset >= 0 && frame_cache_.size() < kCachedSites) frame_cache_.emplace(key, site);
+    if (offset >= 0 && frame_cache_.size() < kCachedSites &&
+        charge_payload(frame_cache_bytes_, site->script_name.size() + site->function_name.size())) {
+        frame_cache_.emplace(key, site);
+    }
     return site;
 }
 

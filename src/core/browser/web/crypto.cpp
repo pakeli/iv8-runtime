@@ -491,13 +491,13 @@ bool install_crypto_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context, PageState* owner, bool secure) {
     // Chrome orders getRandomValues, constructor, then secure-only members.
     CryptoHost common(owner, false);
-    install_host_interface(isolate, context, &common);
+    if (!install_host_interface(isolate, context, &common)) return false;
     if (!move_crypto_constructor_to_end(isolate, context, "Crypto")) return false;
     if (secure) {
         SubtleCryptoHost subtle(owner);
         CryptoKeyDeclaration key;
-        install_host_interface(isolate, context, &subtle);
-        install_host_interface(isolate, context, &key);
+        if (!install_host_interface(isolate, context, &subtle)) return false;
+        if (!install_host_interface(isolate, context, &key)) return false;
         if (!move_crypto_constructor_to_end(isolate, context, "SubtleCrypto") ||
             !move_crypto_constructor_to_end(isolate, context, "CryptoKey")) return false;
         auto prototype = web_interface_prototype(isolate, context, "SubtleCrypto");
@@ -512,8 +512,9 @@ bool install_crypto_interfaces(v8::Isolate* isolate,
                 "supports", supports, native_api_identity(isolate, constructor.As<v8::Object>()),
                 "crypto", "SubtleCrypto")) return false;
     }
-    auto object = owner->adopt_host_object(isolate, context,
-        std::make_unique<CryptoHost>(owner, secure));
+    v8::Local<v8::Object> object;
+    if (!owner->adopt_initial_host_object(isolate, context,
+        std::make_unique<CryptoHost>(owner, secure)).ToLocal(&object)) return false;
     v8::Local<v8::Function> getter;
     if (!make_web_method(isolate, context, "get crypto", 0, &global_crypto_getter, object)
             .ToLocal(&getter)) return false;

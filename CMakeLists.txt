@@ -61,6 +61,8 @@ if(IV8_LINK_V8)
       src/core/base64.cpp
       src/core/html_entities.cpp
       src/core/page_state.cpp
+      src/core/browser/page_installation.cpp
+      src/core/browser/event_loop.cpp
       src/core/browser/window/history.cpp
       src/core/browser/window/history_state.cpp
       src/core/browser/window/window_functions.cpp

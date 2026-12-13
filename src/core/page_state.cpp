@@ -32,29 +32,17 @@
 
 #include "browser/internal/common.h"
 #include "browser/host/event_target.h"
-#include "browser/host/event_handler_names.h"
 #include "browser/host/node_hosts.h"
 #include "browser/host/document_host.h"
 #include "browser/bom/screen.h"
-#include "browser/bom/navigator_identity.h"
-#include "browser/bom/navigator_capabilities.h"
-#include "browser/bom/navigator_methods.h"
 #include "browser/bom/navigator_permissions_bom.h"
 #include "browser/bom/navigator_devices_bom.h"
-#include "browser/bom/legacy_quota.h"
 #include "browser/web/dom_exception.h"
 #include "browser/window/window_event_target.h"
-#include "browser/window/window_functions.h"
-#include "browser/window/window_presence_functions.h"
-#include "browser/window/window_shell_objects.h"
-#include "browser/window/window_error_support.h"
 #include "browser/window/window_trace_support.h"
 #include "browser/window/history.h"
-#include "browser/window/window_event_handlers.h"
-#include "browser/window/window_named_properties.h"
-#include "browser/window/post_message.h"
-#include "browser/web/blob_file_reader.h"
 #include "browser/window/window_metadata.h"
+#include "browser/window/window_named_properties.h"
 #include "browser/dom/dom_node.h"
 #include "browser/dom/html_parser.h"
 #include "browser/dom/html_serializer.h"
@@ -62,33 +50,21 @@
 #include "browser/dom/selector_match.h"
 #include "browser/dom/form_controls.h"
 #include "browser/internal/trace_hooks.h"
-#include "browser/web/base64_globals.h"
-#include "browser/web/crypto.h"
 #include "browser/web/file_system.h"
-#include "browser/web/encoding.h"
 #include "browser/bom/host_probe.h"
 #include "browser/bom/console.h"
-#include "browser/bom/web_storage.h"
 #include "browser/bom/navigator_parts.h"
-#include "browser/bom/plugin_interface.h"
 #include "browser/bom/media_query.h"
 #include "browser/bom/navigator.h"
-#include "browser/bom/visual_viewport.h"
 #include "browser/bom/location.h"
 #include "browser/web/performance.h"
 #include "browser/web/performance_observer.h"
-#include "browser/web/structured_clone.h"
 #include "browser/web/dom_parser.h"
-#include "browser/host/attribute_hosts.h"
 #include "browser/web/capabilities.h"
 #include "browser/web/xml_http_request.h"
 #include "browser/window/to_string_monitoring.h"
-#include "browser/web/event_constructors.h"
 #include "browser/web/observable.h"
 #include "browser/web/scheduler.h"
-#include "browser/web/url.h"
-#include "browser/bootstrap/bootstrap_scripts.h"
-#include "browser/internal/event_support.h"
 
 
 // M9-1: V8 Inspector (CDP) attach base. Included after context_host.h so the
@@ -113,7 +89,7 @@ void require_to_string_monitoring(v8::Isolate* isolate,
         throw JsEvalError(extract_js_error(
             isolate, context, installation, "<debug-setup>"));
     }
-    throw std::runtime_error("Could not install toString debug monitoring");
+    throw PageSetupError("Could not install toString debug monitoring");
 }
 
 }  // namespace
@@ -1399,8 +1375,7 @@ void PageState::install_reflect_get_hook(v8::Isolate* isolate,
     v8::Local<v8::Function> wrapper;
     if (make_web_method(isolate, context, "get", 2, &reflect_get_wrapper, get_value)
             .ToLocal(&wrapper)) {
-        (void)reflect->Set(context, v8_string(isolate, "get"), wrapper);
-        reflect_hook_installed_ = true;
+        reflect_hook_installed_ = reflect->Set(context, v8_string(isolate, "get"), wrapper).FromMaybe(false);
     }
 }
 
@@ -1458,8 +1433,7 @@ void PageState::install_reflect_has_hook(v8::Isolate* isolate,
     v8::Local<v8::Function> wrapper;
     if (make_web_method(isolate, context, "has", 2, &reflect_has_wrapper, has_value)
             .ToLocal(&wrapper)) {
-        (void)reflect->Set(context, v8_string(isolate, "has"), wrapper);
-        reflect_has_hook_installed_ = true;
+        reflect_has_hook_installed_ = reflect->Set(context, v8_string(isolate, "has"), wrapper).FromMaybe(false);
     }
 }
 
@@ -1515,8 +1489,7 @@ void PageState::install_reflect_ownkeys_hook(v8::Isolate* isolate,
     v8::Local<v8::Function> wrapper;
     if (make_web_method(isolate, context, "ownKeys", 1, &reflect_ownkeys_wrapper, ownkeys_value)
             .ToLocal(&wrapper)) {
-        (void)reflect->Set(context, v8_string(isolate, "ownKeys"), wrapper);
-        reflect_ownkeys_hook_installed_ = true;
+        reflect_ownkeys_hook_installed_ = reflect->Set(context, v8_string(isolate, "ownKeys"), wrapper).FromMaybe(false);
     }
 }
 
@@ -1571,15 +1544,14 @@ void PageState::install_object_keys_hook(v8::Isolate* isolate,
     v8::Local<v8::Function> wrapper;
     if (make_web_method(isolate, context, "keys", 1, &object_keys_wrapper, keys_value)
             .ToLocal(&wrapper)) {
-        (void)object_ctor->Set(context, v8_string(isolate, "keys"), wrapper);
-        object_keys_hook_installed_ = true;
+        object_keys_hook_installed_ = object_ctor->Set(context, v8_string(isolate, "keys"), wrapper).FromMaybe(false);
     }
 }
 
-void PageState::install_access_trace_query_hooks(
+bool PageState::install_access_trace_query_hooks(
     v8::Isolate* isolate, v8::Local<v8::Context> context) {
     if (access_trace_query_hooks_installed_) {
-        return;
+        return true;
     }
     // Reflect.has, Reflect.ownKeys, and Object.keys are shared with the M9/M10
     // watch channels; install each once per debug generation.
@@ -1592,18 +1564,19 @@ void PageState::install_access_trace_query_hooks(
     if (!object_keys_hook_installed_) {
         install_object_keys_hook(isolate, context);
     }
+    if (!reflect_has_hook_installed_ || !reflect_ownkeys_hook_installed_ ||
+        !object_keys_hook_installed_) return false;
     const auto install_wrapper = [&](v8::Local<v8::Object> holder,
                                      const char* name, int length,
                                      v8::FunctionCallback callback) {
         v8::Local<v8::Value> original;
         if (!holder->Get(context, v8_string(isolate, name)).ToLocal(&original) ||
             !original->IsFunction()) {
-            return;
+            return false;
         }
         v8::Local<v8::Function> wrapper;
-        if (make_web_method(isolate, context, name, length, callback, original).ToLocal(&wrapper)) {
-            (void)holder->Set(context, v8_string(isolate, name), wrapper);
-        }
+        return make_web_method(isolate, context, name, length, callback, original).ToLocal(&wrapper) &&
+            holder->Set(context, v8_string(isolate, name), wrapper).FromMaybe(false);
     };
     v8::Local<v8::Value> object_value;
     if (context->Global()
@@ -1611,32 +1584,33 @@ void PageState::install_access_trace_query_hooks(
             .ToLocal(&object_value) &&
         object_value->IsObject()) {
         v8::Local<v8::Object> object_ctor = object_value.As<v8::Object>();
-        install_wrapper(object_ctor, "getOwnPropertyDescriptor", 2,
-                        &object_get_own_property_descriptor_wrapper);
-        install_wrapper(object_ctor, "getOwnPropertyDescriptors", 1,
-                        &object_get_own_property_descriptors_wrapper);
-        install_wrapper(object_ctor, "getOwnPropertyNames", 1,
-                        &object_own_keys_query_wrapper);
-        install_wrapper(object_ctor, "getOwnPropertySymbols", 1,
-                        &object_own_keys_query_wrapper);
-        install_wrapper(object_ctor, "defineProperty", 3,
-                        &define_property_query_wrapper);
-        install_wrapper(object_ctor, "hasOwn", 2, &object_has_own_wrapper);
-    }
+        if (!install_wrapper(object_ctor, "getOwnPropertyDescriptor", 2,
+                        &object_get_own_property_descriptor_wrapper)) return false;
+        if (!install_wrapper(object_ctor, "getOwnPropertyDescriptors", 1,
+                        &object_get_own_property_descriptors_wrapper)) return false;
+        if (!install_wrapper(object_ctor, "getOwnPropertyNames", 1,
+                        &object_own_keys_query_wrapper)) return false;
+        if (!install_wrapper(object_ctor, "getOwnPropertySymbols", 1,
+                        &object_own_keys_query_wrapper)) return false;
+        if (!install_wrapper(object_ctor, "defineProperty", 3,
+                        &define_property_query_wrapper)) return false;
+        if (!install_wrapper(object_ctor, "hasOwn", 2, &object_has_own_wrapper)) return false;
+    } else return false;
     v8::Local<v8::Value> reflect_value;
     if (context->Global()
             ->Get(context, v8_string(isolate, "Reflect"))
             .ToLocal(&reflect_value) &&
         reflect_value->IsObject()) {
         v8::Local<v8::Object> reflect_obj = reflect_value.As<v8::Object>();
-        install_wrapper(reflect_obj, "getOwnPropertyDescriptor", 2,
-                        &reflect_get_own_property_descriptor_wrapper);
-        install_wrapper(reflect_obj, "defineProperty", 3,
-                        &define_property_query_wrapper);
-        install_wrapper(reflect_obj, "deleteProperty", 2,
-                        &reflect_delete_property_wrapper);
-    }
+        if (!install_wrapper(reflect_obj, "getOwnPropertyDescriptor", 2,
+                        &reflect_get_own_property_descriptor_wrapper)) return false;
+        if (!install_wrapper(reflect_obj, "defineProperty", 3,
+                        &define_property_query_wrapper)) return false;
+        if (!install_wrapper(reflect_obj, "deleteProperty", 2,
+                        &reflect_delete_property_wrapper)) return false;
+    } else return false;
     access_trace_query_hooks_installed_ = true;
+    return true;
 }
 
 void PageState::watch_object_keys(bool enabled, bool break_on_hit) {
@@ -1674,8 +1648,15 @@ void PageState::set_debug_logging(bool enabled) {
             if (enabled) {
                 require_to_string_monitoring(isolate, context);
                 isolate->SetCaptureStackTraceForUncaughtExceptions(true, 20, v8::StackTrace::kDetailed);
+                v8::TryCatch caught(isolate);
+                if (!install_access_trace_query_hooks(isolate, context) || caught.HasCaught()) {
+                    if (caught.HasCaught()) {
+                        py::gil_scoped_release release;
+                        throw JsEvalError(extract_js_error(isolate, context, caught, "<debug-setup>"));
+                    }
+                    throw PageSetupError("Could not install debug query hooks");
+                }
                 access_trace_.enable_debug();
-                install_access_trace_query_hooks(isolate, context);
             } else {
                 access_trace_.disable_debug();
                 isolate->SetCaptureStackTraceForUncaughtExceptions(false);
@@ -1816,6 +1797,7 @@ py::dict PageState::drain_debug_log() {
     report["enabled"] = snapshot.enabled;
     report["generation"] = py::cast(snapshot.generation);
     report["max_events"] = py::cast(snapshot.max_events);
+    report["max_payload_bytes"] = py::cast(AccessTrace::kPayloadLimit);
     report["dropped_events"] = py::cast(snapshot.dropped_events);
     // Metadata describes the current mode batch and its diagnostic limits;
     // there is no manual filtering/configuration or aggregate report API.
@@ -1932,6 +1914,13 @@ v8::Local<v8::Value> PageState::create_dom_exception(v8::Isolate* isolate,
     }
     host_objects_.push_back(std::move(error));
     return object;
+}
+
+v8::MaybeLocal<v8::Object> PageState::adopt_initial_host_object(v8::Isolate* isolate,
+    v8::Local<v8::Context> context, std::unique_ptr<HostObject> host) {
+    // Own the backing before attempting to bind any persistent handles.
+    host_objects_.push_back(std::move(host));
+    return make_initial_host_object(isolate, context, host_objects_.back().get());
 }
 
 v8::Local<v8::Object> PageState::adopt_host_object(v8::Isolate* isolate,
@@ -2080,9 +2069,21 @@ v8::Local<v8::Value> PageState::create_web_interface(v8::Isolate* isolate,
         host_objects_.push_back(std::move(target));
         return object;
     }
+    NodeKind kind;
+    if (name == "Text") {
+        kind = NodeKind::Text;
+    } else if (name == "Comment") {
+        kind = NodeKind::Comment;
+    } else if (name == "DocumentFragment") {
+        kind = NodeKind::DocumentFragment;
+    } else {
+        isolate->ThrowException(v8::Exception::TypeError(
+            v8::String::NewFromUtf8Literal(isolate, "Unknown Web interface constructor")));
+        return v8::Undefined(isolate);
+    }
     auto* document = static_cast<DocumentHost*>(document_host_);
     auto node = std::make_unique<DomNode>();
-    node->kind = name == "Text" ? NodeKind::Text : name == "Comment" ? NodeKind::Comment : NodeKind::DocumentFragment;
+    node->kind = kind;
     if (node->kind != NodeKind::DocumentFragment && arguments->Length() > 0) {
         v8::Local<v8::Value> value;
         if (!arguments->Get(context, 0).ToLocal(&value)) return v8::Undefined(isolate);
@@ -2097,13 +2098,14 @@ v8::Local<v8::Value> PageState::create_web_interface(v8::Isolate* isolate,
 }
 
 void PageState::install_page(const std::string& base_url,
-                             const std::string& html) {
+                             const std::string& html) try {
     bootstrap_ = PageBootstrap{html, base_url};
     // M11-50: window.status is per-document state; every generation starts "".
     window_status_.clear();
 
     state_ = std::make_shared<ContextState>(
         debug_global_ ? &browser::debug_window_template : nullptr);
+    state_->install_event_loop();
     // Host-access tracing is Page-level. Each generation starts with fresh
     // native identity bindings; the trace configuration/events themselves persist.
     ++generation_;
@@ -2159,6 +2161,7 @@ void PageState::install_page(const std::string& base_url,
             window_events_->release_v8_handles();
         }
     });
+    document_host_ = nullptr;
     host_objects_.clear();
     ephemeral_host_objects_.clear();
     // Step 5g: matchMedia backings are per-generation; their JS wrappers died
@@ -2195,781 +2198,56 @@ void PageState::install_page(const std::string& base_url,
         state_->with_scope(
             [this, &base_url](v8::Isolate* isolate,
                               v8::Local<v8::Context> context) {
-            access_trace_.bind_isolate(isolate);
-            if (!capture_window_intrinsic_names(isolate, context)) return;
-            if (!install_native_api_trace_store(isolate, context, host_objects_)) return;
-            install_web_interfaces(isolate, context, &web_interface_factory,
-                v8::External::New(isolate, this, v8::kExternalPointerTypeTagDefault));
-            if (!install_plugin_interface(isolate, context)) return;
-            if (!install_xml_http_request_interfaces(isolate, context,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
-            install_navigator_identity_interfaces(isolate, context, &environment_);
-            if (!install_navigator_capability_interfaces(isolate, context) ||
-                !install_bom_event_interfaces(isolate, context, &environment_)) return;
-            if (!install_legacy_quota_interfaces(isolate, context, this)) return;
-            if (!install_navigator_method_interfaces(isolate, context, this,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
-            if (!install_navigator_bom05_interfaces(isolate, context, this,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate),
-                    base_url)) return;
-            if (!install_navigator_bom06_interfaces(isolate, context, this,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
-            if (!install_navigator_bom07_interfaces(isolate, context, this,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
-            if (!install_observable_and_abort_interfaces(isolate, context, this)) return;
-            if (!install_file_system_interfaces(isolate, context, this,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
-            install_dom_parser_interface(isolate, context, this);
-            install_attribute_interfaces(isolate, context);
-            set_window_host(isolate, context, window_events_.get());
-            install_host_interface(isolate, context, window_events_.get());
-            v8::Local<v8::Object> global = context->Global();
-            for (const auto& host : host_objects_) {
-                const auto host_name = host->global_name();
-                if (host_name.empty()) continue;
-                if (host_name == "history") {
-                    static_cast<HistoryHost*>(host.get())->install(isolate, context);
-                } else if (host_name == "navigator" || host_name == "document" ||
-                           host_name == "screen" || host_name == "console") {
-                    v8::Local<v8::String> property;
-                    if (!v8::String::NewFromUtf8(isolate, host_name.c_str()).ToLocal(&property)) return;
-                    v8::PropertyAttribute attributes = v8::None;
-                    const auto own = global->HasOwnProperty(context, property);
-                    if (own.IsNothing()) return;
-                    if (own.FromMaybe(false)) {
-                        const auto existing = global->GetPropertyAttributes(context, property);
-                        if (existing.IsNothing()) return;
-                        attributes = existing.FromMaybe(v8::None);
-                    }
-                    auto object = make_host_object(isolate, context, host.get());
-                    if (host_name == "console" &&
-                        !install_console_extras(isolate, context, object,
-                            static_cast<ConsoleHost*>(host.get()))) return;
-                    if (!install_traced_window_data_property(isolate, context, global,
-                            host_name, object, attributes)) return;
-                } else {
-                    install_host_object(isolate, context, host.get());
-                }
-            }
-            auto* document = static_cast<DocumentHost*>(document_host_);
-            v8::Local<v8::Value> document_object;
-            if (!global->Get(context, v8_string(isolate, "document")).ToLocal(&document_object)) return;
-            document->set_wrapper(isolate, document_object.As<v8::Object>());
-            // Register tag-specific member sets without creating JS instances.
-            for (const char* tag : {"html", "head", "body", "title", "div", "span", "p",
-                    "form", "script", "meta", "a", "area", "input", "button", "select",
-                    "textarea", "option", "canvas", "img", "iframe", "link", "style"}) {
-                DomNode node;
-                node.tag = tag;
-                ElementHost host(&node, document);
-                install_host_interface(isolate, context, &host);
-            }
-            for (auto kind : {NodeKind::Text, NodeKind::Comment, NodeKind::DocumentFragment}) {
-                DomNode node;
-                node.kind = kind;
-                if (kind == NodeKind::DocumentFragment) {
-                    DocumentFragmentHost host(&node, document);
-                    install_host_interface(isolate, context, &host);
-                } else {
-                    CharacterDataHost host(&node, document);
-                    install_host_interface(isolate, context, &host);
-                }
-            }
-            auto window_prototype = web_interface_prototype(isolate, context, "Window");
-            if (!install_window_named_properties(isolate, context, document)) return;
-            (void)global->SetPrototype(context, window_prototype);
-            v8::Local<v8::Value> location;
-            if (!global->Get(context, v8_string(isolate, "location")).ToLocal(&location)) return;
-            (void)global->SetPrivate(context, window_location_slot(isolate), location);
-            v8::Local<v8::Function> location_getter;
-            v8::Local<v8::Function> location_setter;
-            if (!make_web_method(isolate, context, "get location", 0, &window_location_get).ToLocal(&location_getter) ||
-                !make_web_method(isolate, context, "set location", 1, &window_location_set).ToLocal(&location_setter)) return;
-            v8::PropertyDescriptor location_descriptor(location_getter, location_setter);
-            location_descriptor.set_enumerable(true);
-            location_descriptor.set_configurable(false);
-            (void)global->DefineProperty(context, v8_string(isolate, "location").As<v8::String>(), location_descriptor);
-            install_global_function(isolate, context, global, "fetch", &offline_fetch);
-
-            (void)global->Set(
-                context, v8::String::NewFromUtf8Literal(isolate, "window"), global);
-            (void)global->Set(
-                context, v8::String::NewFromUtf8Literal(isolate, "self"), global);
-            // M11-35: mutable window.name, persisted by PageState across load().
-            (void)global->SetNativeDataProperty(
-                context, v8::String::NewFromUtf8Literal(isolate, "name"),
-                &window_name_getter, &window_name_setter,
-                v8::External::New(isolate, this, kWindowNameTag));
-            // M11-50: writable window.status, reset per generation (see
-            // install_page). It follows the same ToString + trace shape as name.
-            (void)global->SetNativeDataProperty(
-                context, v8::String::NewFromUtf8Literal(isolate, "status"),
-                &window_status_getter, &window_status_setter,
-                v8::External::New(isolate, this, kWindowNameTag));
-            // M2-4 JS-visible timers (manual-pump; see PageState::run_timers).
-            install_global_function(isolate, context, global, "setTimeout",
-                                    &set_timeout_callback);
-            install_global_function(isolate, context, global, "clearTimeout",
-                                    &clear_timer_callback);
-            install_global_function(isolate, context, global, "setInterval",
-                                    &set_interval_callback);
-            install_global_function(isolate, context, global, "clearInterval",
-                                    &clear_timer_callback);
-            // M11-4 JS-visible microtasks. This feeds the existing V8 microtask
-            // queue; Page.run_jobs() is the only trigger (no new pump).
-            install_global_function(isolate, context, global, "queueMicrotask",
-                                    &queue_microtask_callback);
-            // M11-2 JS-visible animation frames (manual-pump; see
-            // PageState::run_animation_frame). No clock, no background thread — a
-            // queued callback runs only when Page.run_animation_frame() is called.
-            install_global_function(isolate, context, global,
-                                    "requestAnimationFrame",
-                                    &request_animation_frame_callback);
-            install_global_function(isolate, context, global,
-                                    "cancelAnimationFrame",
-                                    &cancel_animation_frame_callback);
-            // M11-3 JS-visible idle callbacks (manual-pump; see
-            // PageState::run_idle_callbacks). Independent of the timer and
-            // animation-frame queues; nothing fires until the pump is called.
-            install_global_function(isolate, context, global,
-                                    "requestIdleCallback",
-                                    &request_idle_callback_callback);
-            install_global_function(isolate, context, global,
-                                    "cancelIdleCallback",
-                                    &cancel_idle_callback_callback);
-            // M11-36 deterministic dialog stubs (no UI, no blocking).
-            install_global_function(isolate, context, global, "alert",
-                                    &alert_callback);
-            install_global_function(isolate, context, global, "confirm",
-                                    &confirm_callback);
-            install_global_function(isolate, context, global, "prompt",
-                                    &prompt_callback);
-            install_global_function(isolate, context, global, "print",
-                                    &print_callback);
-            // M11-50 deterministic scroll / focus / OS-window stubs. No layout,
-            // focus, or window-manager integration; all return undefined.
-            install_global_function(isolate, context, global, "scroll",
-                                    &window_scroll_callback);
-            install_global_function(isolate, context, global, "scrollTo",
-                                    &window_scroll_to_callback);
-            install_global_function(isolate, context, global, "scrollBy",
-                                    &window_scroll_by_callback);
-            install_global_function(isolate, context, global, "focus",
-                                    &window_focus_callback);
-            install_global_function(isolate, context, global, "blur",
-                                    &window_blur_callback);
-            install_global_function(isolate, context, global, "moveBy",
-                                    &window_move_by_callback);
-            install_global_function(isolate, context, global, "moveTo",
-                                    &window_move_to_callback);
-            install_global_function(isolate, context, global, "resizeBy",
-                                    &window_resize_by_callback);
-            install_global_function(isolate, context, global, "resizeTo",
-                                    &window_resize_to_callback);
-            install_global_function(isolate, context, global, "stop",
-                                    &window_stop_callback);
-            // M11-38 bounded structured clone.
-            install_global_function(isolate, context, global, "structuredClone",
-                                    &structured_clone_callback);
-            if (!install_performance_interfaces(
-                    isolate, context, this, performance_store_.get(), base_url)) return;
-            // BOM-10 digest slice: native Crypto/SubtleCrypto with browser
-            // secure-context gating, while random APIs keep OS entropy.
-            if (!install_crypto_interfaces(isolate, context, this,
-                    window_metadata_value(isolate, "isSecureContext")->BooleanValue(isolate))) return;
-            // M11-1/M11-26 window geometry. window is the intrinsic global object;
-            // these are read-only native accessors on it. Values come from the
-            // Page-level environment_ and are re-applied on every generation. M11-35 adds window.length,
-            // screenLeft/screenTop aliases, and isSecureContext. Geometry and
-            // capabilities are read-only (ReadOnly|DontDelete); no scroll /
-            // resize / matchMedia surface.
-            {
-                // Host-access trace step 5: these were read-only data properties;
-                // they are now read-only native accessors so their reads can be
-                // observed. Values and assignment behavior are unchanged.
-                const auto define_traced_readonly = [&](const char* name) {
-                    (void)global->SetNativeDataProperty(
-                        context,
-                        v8::String::NewFromUtf8(isolate, name)
-                            .ToLocalChecked(),
-                        &window_metadata_getter, nullptr,
-                        v8::External::New(isolate, this, kWindowTraceTag),
-                        static_cast<v8::PropertyAttribute>(
-                            v8::ReadOnly | v8::DontDelete));
-                };
-                define_traced_readonly("devicePixelRatio");
-                define_traced_readonly("innerWidth");
-                define_traced_readonly("innerHeight");
-                // M11-26: reported window geometry (read-only; no layout engine).
-                define_traced_readonly("outerWidth");
-                define_traced_readonly("outerHeight");
-                define_traced_readonly("screenX");
-                define_traced_readonly("screenY");
-                // M11-35: no child browsing contexts -> length 0; screenLeft/Top
-                // alias the reported screen coordinates.
-                define_traced_readonly("length");
-                define_traced_readonly("screenLeft");
-                define_traced_readonly("screenTop");
-                define_traced_readonly("isSecureContext");
-                // M11-41 window flags, now sourced through the same accessor.
-                define_traced_readonly("origin");
-                define_traced_readonly("crossOriginIsolated");
-                define_traced_readonly("closed");
-                // Chrome exposes frameElement as an ordinary configurable
-                // accessor. Keeping DontDelete here incorrectly prevents a
-                // script from installing its own accessor on the Window.
-                v8::Local<v8::Function> frame_element_getter;
-                if (!make_web_method(isolate, context, "get frameElement", 0,
-                        &window_frame_element_getter).ToLocal(&frame_element_getter)) return;
-                v8::PropertyDescriptor frame_element_descriptor(
-                    frame_element_getter, v8::Undefined(isolate));
-                frame_element_descriptor.set_enumerable(true);
-                frame_element_descriptor.set_configurable(true);
-                if (!global->DefineProperty(context,
-                        v8::String::NewFromUtf8Literal(isolate, "frameElement"),
-                        frame_element_descriptor).FromMaybe(false)) return;
-                // M11-50: no layout engine, so the viewport never scrolls.
-                // scrollX/scrollY are always 0 and the legacy pageXOffset /
-                // pageYOffset names alias them; scroll()/scrollTo()/scrollBy()
-                // are no-ops (installed above with the other global stubs).
-                define_traced_readonly("scrollX");
-                define_traced_readonly("scrollY");
-                define_traced_readonly("pageXOffset");
-                define_traced_readonly("pageYOffset");
-                // M11-39: this runtime has exactly one top-level browsing
-                // context. parent/top/frames alias the window itself; there is
-                // no opener and no child frame collection. parent and frames are
-                // replaceable; top is the [LegacyUnforgeable] read-only alias.
-                // Step 5i: these are traced accessors now. parent/frames/opener
-                // keep their writable+configurable behavior (the setter stores a
-                // per-generation replacement, and `delete` / top-level `let`
-                // declarations still work); top stays read-only. Descriptor reads
-                // evaluate the getter.
-                const auto define_traced_alias = [&](const char* name,
-                                                     bool writable) {
-                    v8::Local<v8::Name> key =
-                        v8::String::NewFromUtf8(isolate, name).ToLocalChecked();
-                    v8::Local<v8::Value> data =
-                        v8::External::New(isolate, this, kWindowAliasTag);
-                    if (writable) {
-                        (void)global->SetNativeDataProperty(
-                            context, key, &window_alias_getter,
-                            &window_alias_setter, data,
-                            v8::PropertyAttribute::None);
-                    } else {
-                        (void)global->SetNativeDataProperty(
-                            context, key, &window_alias_getter, nullptr, data,
-                            static_cast<v8::PropertyAttribute>(
-                                v8::ReadOnly | v8::DontDelete));
-                    }
-                };
-                define_traced_alias("parent", true);
-                define_traced_alias("top", false);
-                define_traced_alias("frames", true);
-                define_traced_alias("opener", true);
-                // M11-50: browser-chrome BarProp metadata. There is no browser
-                // UI, but the reported desktop window is complete: every bar is
-                // a fresh read-only {visible: true} object. These are plain
-                // metadata with independent per-object trace identities.
-                const auto define_bar_prop = [&](const char* name) {
-                    v8::Local<v8::Object> bar = v8::Object::New(isolate);
-                    if (!install_traced_api_data_property(isolate, context, bar,
-                        "visible", v8::True(isolate), native_api_identity(isolate, bar), "window", name,
-                        static_cast<v8::PropertyAttribute>(v8::ReadOnly |
-                                                           v8::DontDelete))) return false;
-                    return install_traced_window_data_property(isolate, context, global, name, bar,
-                        static_cast<v8::PropertyAttribute>(v8::ReadOnly |
-                                                           v8::DontDelete));
-                };
-                if (!define_bar_prop("locationbar") || !define_bar_prop("menubar") ||
-                    !define_bar_prop("personalbar") || !define_bar_prop("scrollbars") ||
-                    !define_bar_prop("statusbar") || !define_bar_prop("toolbar")) return;
-                // M11-50: legacy alias required by older feature detection.
-                v8::Local<v8::Value> navigator_value;
-                if (global->Get(context, v8_string(isolate, "navigator"))
-                        .ToLocal(&navigator_value)) {
-                    if (!install_traced_window_data_property(isolate, context, global,
-                        "clientInformation", navigator_value,
-                        static_cast<v8::PropertyAttribute>(v8::ReadOnly |
-                                                           v8::DontDelete))) return;
-                }
-            }
-            // Step 5g: temporary native factory the bootstrap captures in a
-            // closure and deletes immediately, so matchMedia stays a JS function
-            // while each result object gets a traceable HostObject backing.
-            {
-                v8::Local<v8::Function> factory =
-                    v8::FunctionTemplate::New(
-                        isolate, &make_media_query_list_callback,
-                        v8::External::New(isolate, this, kMediaQueryFactoryTag))
-                        ->GetFunction(context)
-                        .ToLocalChecked();
-                (void)global->Set(
-                    context,
-                    v8::String::NewFromUtf8Literal(
-                        isolate, "__iv8MakeMediaQueryList"),
-                    factory);
-            }
-            // M11-41..M11-45 BOM metadata/device stubs. Installed after the
-            // window dimensions and navigator so the bootstrap can derive the
-            // static visual viewport and media-query results from them.
-            {
-                if (!install_script_call_trace_hooks(isolate, context)) return;
-                v8::TryCatch try_catch(isolate);
-                v8::Local<v8::String> source = v8::String::NewFromUtf8(
-                    isolate, kBomExtrasBootstrap,
-                    v8::NewStringType::kNormal,
-                    static_cast<int>(std::strlen(kBomExtrasBootstrap)))
-                    .ToLocalChecked();
-                v8::Local<v8::Script> script;
-                if (v8::Script::Compile(context, source).ToLocal(&script)) {
-                    access_trace_.register_runtime_script(script->GetUnboundScript()->ScriptId());
-                    v8::Local<v8::Value> match_media;
-                    if (script->Run(context).ToLocal(&match_media)) {
-                        if (!match_media->IsFunction() ||
-                            !install_traced_window_data_property(isolate, context, global,
-                                "matchMedia", match_media,
-                                static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete))) return;
-                    }
-                }
-                if (!clear_script_call_trace_hooks(isolate, context)) return;
-                if (try_catch.HasCaught()) {
-                    try_catch.Reset();  // fixed bootstrap; never poison install
-                }
-            }
-            // Never leave the temporary factory visible to page scripts.
-            (void)global->Delete(
-                context,
-                v8::String::NewFromUtf8Literal(isolate,
-                                               "__iv8MakeMediaQueryList"));
-            // Step 5d: the static visual viewport is a HostObject (the bootstrap
-            // above no longer creates it), so get/set/call/probe entries are
-            // observable. Width/height still come from environment_; the global
-            // property stays read-only. Internal descriptor change: inner
-            // metadata fields are now native accessors instead of data
-            // properties; values and write behavior are unchanged.
-            {
-                auto viewport =
-                    std::make_unique<VisualViewportHost>(&environment_);
-                v8::Local<v8::Object> viewport_object =
-                    make_host_object(isolate, context, viewport.get());
-                host_objects_.push_back(std::move(viewport));
-                if (!install_traced_window_data_property(isolate, context, global,
-                    "visualViewport", viewport_object,
-                    static_cast<v8::PropertyAttribute>(v8::ReadOnly |
-                                                       v8::DontDelete))) return;
-            }
-            // M11-7 Web Storage: two independent, per-Page in-memory stores.
-            // The backings live in PageState (so they survive load()); each
-            // generation installs fresh branded Storage instances over them.
-            // Shared prototype members resolve the actual receiver's store.
-            {
-                const auto install_storage = [&](const char* name,
-                                                 StorageStore* store) -> bool {
-                    v8::Local<v8::Object> storage =
-                        make_storage_object(isolate, context, store);
-                    auto prototype = web_interface_prototype(isolate, context, "Storage");
-                    (void)storage->SetPrototype(context, prototype);
-                    const auto add_method = [&](const char* method,
-                                                v8::FunctionCallback callback) {
-                        if (prototype->HasOwnProperty(context, v8_string(isolate, method).As<v8::String>()).FromMaybe(true)) return;
-                        v8::Local<v8::Function> fn;
-                        if (!make_web_method(isolate, context, method,
-                                web_method_length("storage", method), callback)
-                                .ToLocal(&fn)) return;
-                        (void)install_traced_api_data_property(isolate, context, prototype,
-                            method, fn, native_api_identity(isolate, prototype),
-                            "host_object", "Storage.prototype");
-                    };
-                    add_method("getItem", &storage_get_item);
-                    add_method("setItem", &storage_set_item);
-                    add_method("removeItem", &storage_remove_item);
-                    add_method("clear", &storage_clear);
-                    add_method("key", &storage_key);
-                    if (!prototype->HasOwnProperty(context, v8_string(isolate, "length").As<v8::String>()).FromMaybe(true)) {
-                        v8::Local<v8::Function> getter;
-                        if (!make_web_method(isolate, context, "get length", 0,
-                                &storage_length_getter).ToLocal(&getter)) return false;
-                        v8::PropertyDescriptor descriptor(getter, v8::Undefined(isolate));
-                        descriptor.set_enumerable(true);
-                        descriptor.set_configurable(true);
-                        (void)prototype->DefineProperty(context, v8_string(isolate, "length").As<v8::String>(), descriptor);
-                    }
-                    return install_traced_window_data_property(isolate, context, global,
-                        name, storage,
-                        static_cast<v8::PropertyAttribute>(v8::ReadOnly |
-                                                           v8::DontDelete));
-                };
-                if (!install_storage("localStorage", &local_storage_) ||
-                    !install_storage("sessionStorage", &session_storage_)) return;
-            }
-            // M3-3 minimal Event constructor (global `Event`). document/element
-            // expose addEventListener/removeEventListener/dispatchEvent via their
-            // host-object methods; this is the event value they dispatch.
-            v8::Local<v8::FunctionTemplate> event_template =
-                v8::FunctionTemplate::New(isolate, &traced_event_constructor,
-                    v8::String::NewFromUtf8Literal(isolate, "Event"), {}, 1);
-            // SetClassName requires a Local<String> (v8_string yields
-            // Local<Value>), so build the name string directly.
-            event_template->SetClassName(
-                v8::String::NewFromUtf8Literal(isolate, "Event"));
-            auto ui_event_template = v8::FunctionTemplate::New(
-                isolate, &traced_event_constructor,
-                v8::String::NewFromUtf8Literal(isolate, "UIEvent"), {}, 1);
-            ui_event_template->SetClassName(v8::String::NewFromUtf8Literal(isolate, "UIEvent"));
-            ui_event_template->Inherit(event_template);
-            // Build both Event and UIEvent inheritance before instantiating
-            // any template. Each subclass reuses
-            // event_constructor for type / bubbles / target / currentTarget /
-            // stopPropagation.
-            auto make_event_subclass = [&](const char* name) {
-                v8::Local<v8::String> interface_name_value;
-                if (!v8::String::NewFromUtf8(isolate, name).ToLocal(&interface_name_value)) {
-                    return v8::Local<v8::FunctionTemplate>();
-                }
-                v8::Local<v8::FunctionTemplate> tpl =
-                    v8::FunctionTemplate::New(isolate, &traced_event_constructor,
-                        interface_name_value, {}, 1);
-                tpl->SetClassName(interface_name_value);
-                const std::string interface_name(name);
-                tpl->Inherit(interface_name == "MouseEvent" || interface_name == "KeyboardEvent" ||
-                    interface_name == "FocusEvent" ? ui_event_template : event_template);
-                return tpl;
-            };
-            const auto custom_event_template =
-                make_event_subclass("CustomEvent");
-            const auto mouse_event_template =
-                make_event_subclass("MouseEvent");
-            const auto keyboard_event_template = make_event_subclass("KeyboardEvent");
-            const auto focus_event_template =
-                make_event_subclass("FocusEvent");
-            const auto message_event_template =
-                make_event_subclass("MessageEvent");
-            if (custom_event_template.IsEmpty() || mouse_event_template.IsEmpty() ||
-                keyboard_event_template.IsEmpty() || focus_event_template.IsEmpty() ||
-                message_event_template.IsEmpty()) return;
-            v8::Local<v8::Function> event_function;
-            v8::Local<v8::Value> event_prototype;
-            if (!event_template->GetFunction(context).ToLocal(&event_function) ||
-                !event_function->Get(context, v8_string(isolate, "prototype")).ToLocal(&event_prototype) ||
-                !event_prototype->IsObject() ||
-                !global->Set(context, v8_string(isolate, "Event"), event_function).FromMaybe(false) ||
-                !install_event_prototype_members(isolate, context, event_function,
-                    event_prototype.As<v8::Object>()) ||
-                !register_existing_web_interface(isolate, context, "Event", event_function,
-                    event_prototype.As<v8::Object>())) return;
-            const auto install_event_subclass =
-                [&](const char* name,
-                    v8::Local<v8::FunctionTemplate> tpl) {
-                    v8::Local<v8::Function> function;
-                    v8::Local<v8::Value> prototype;
-                    if (!tpl->GetFunction(context).ToLocal(&function) ||
-                        !function->Get(context, v8_string(isolate, "prototype")).ToLocal(&prototype) ||
-                        !prototype->IsObject()) return false;
-                    v8::Local<v8::Value> parent;
-                    const std::string interface_name(name);
-                    const bool ui_child = interface_name == "MouseEvent" ||
-                        interface_name == "KeyboardEvent" || interface_name == "FocusEvent";
-                    if (!global->Get(context, v8_string(isolate, ui_child ? "UIEvent" : "Event"))
-                             .ToLocal(&parent) || !parent->IsObject() ||
-                        !function->SetPrototype(context, parent).FromMaybe(false) ||
-                        !global->Set(context, v8_string(isolate, name), function).FromMaybe(false) ||
-                        !register_existing_web_interface(isolate, context, name, function,
-                            prototype.As<v8::Object>())) return false;
-                    return interface_name != "UIEvent" || install_ui_event_prototype_members(
-                        isolate, context, prototype.As<v8::Object>());
-                };
-            if (!install_event_subclass("UIEvent", ui_event_template) ||
-                !install_event_subclass("CustomEvent", custom_event_template) ||
-                !install_event_subclass("MouseEvent", mouse_event_template) ||
-                !install_event_subclass("KeyboardEvent", keyboard_event_template) ||
-                !install_event_subclass("FocusEvent", focus_event_template) ||
-                !install_event_subclass("MessageEvent", message_event_template) ||
-                !install_scheduler_interfaces(isolate, context, this)) return;
-            // Window uses the shared EventTarget methods. Event handlers and
-            // postMessage delivery still carry the native listener backing.
-            v8::Local<v8::External> window_data = v8::External::New(
-                isolate, static_cast<EventTargetHost*>(window_events_.get()),
-                kWindowEventsTag);
-            auto event_target_prototype = web_interface_prototype(isolate, context, "EventTarget");
-            for (const char* name : {"addEventListener", "removeEventListener", "dispatchEvent"}) {
-                v8::Local<v8::Value> function;
-                if (!event_target_prototype->Get(context, v8_string(isolate, name)).ToLocal(&function)) return;
-                (void)global->Set(context, v8_string(isolate, name), function);
-            }
-            // M11-51: bounded Window event handler attributes. They share the
-            // same WindowEventTarget backing as addEventListener, run after the
-            // regular listeners at this target, and expose null when unset.
-            for (const std::string& handler_name : event_handler_names(EventHandlerTarget::kWindow)) {
-                auto binding = v8::Array::New(isolate, 2);
-                if (!binding->CreateDataProperty(context, 0, window_data).FromMaybe(false) ||
-                    !binding->CreateDataProperty(context, 1, v8_string(isolate, handler_name)).FromMaybe(false)) return;
-                v8::Local<v8::Function> getter;
-                v8::Local<v8::Function> setter;
-                if (!make_web_method(isolate, context, "get " + handler_name, 0,
-                        &window_event_handler_function_getter, binding).ToLocal(&getter) ||
-                    !make_web_method(isolate, context, "set " + handler_name, 1,
-                        &window_event_handler_function_setter, binding).ToLocal(&setter)) return;
-                v8::PropertyDescriptor descriptor(getter, setter);
-                descriptor.set_enumerable(true);
-                descriptor.set_configurable(true);
-                if (!global->DefineProperty(context, v8_string(isolate, handler_name).As<v8::String>(),
-                        descriptor).FromMaybe(false)) return;
-            }
-            // M11-52: hidden natives used by the postMessage bootstrap. The
-            // wrapper captures and removes them, so page scripts only see the
-            // normal window.postMessage function.
-            {
-                v8::Local<v8::Function> dispatch_fn =
-                    v8::FunctionTemplate::New(isolate,
-                                              &window_post_message_dispatch,
-                                              window_data)
-                        ->GetFunction(context)
-                        .ToLocalChecked();
-                (void)global->Set(
-                    context,
-                    v8::String::NewFromUtf8Literal(
-                        isolate, "__iv8PostMessageDispatch"),
-                    dispatch_fn);
-                if (!install_script_call_trace_hooks(isolate, context)) return;
-                v8::TryCatch try_catch(isolate);
-                v8::Local<v8::String> source = v8::String::NewFromUtf8(
-                    isolate, kWindowPostMessageBootstrap,
-                    v8::NewStringType::kNormal,
-                    static_cast<int>(sizeof(kWindowPostMessageBootstrap) - 1))
-                    .ToLocalChecked();
-                v8::Local<v8::Script> script;
-                if (v8::Script::Compile(context, source).ToLocal(&script)) {
-                    access_trace_.register_runtime_script(script->GetUnboundScript()->ScriptId());
-                    (void)script->Run(context);
-                }
-                if (!clear_script_call_trace_hooks(isolate, context)) return;
-                if (try_catch.HasCaught()) {
-                    try_catch.Reset();  // fixed bootstrap; never poison install
-                }
-                // Defensive cleanup if the bootstrap failed before its deletes.
-                (void)global->Delete(
-                    context,
-                    v8::String::NewFromUtf8Literal(
-                        isolate, "__iv8PostMessageDispatch"));
-                (void)global->Delete(
-                    context,
-                    v8::String::NewFromUtf8Literal(
-                        isolate, "__iv8PostMessageRecord"));
-            }
-
-            // M8-1 TextEncoder / TextDecoder (UTF-8 only): constructor functions with
-            // a prototype method + a read-only `encoding` prototype data property.
-            auto install_encoding_ctor =
-                [&](const char* class_name, v8::FunctionCallback ctor,
-                    const char* method_name, v8::FunctionCallback method) {
-                    v8::Local<v8::FunctionTemplate> tpl =
-                        v8::FunctionTemplate::New(isolate, ctor);
-                    tpl->SetClassName(
-                        v8::String::NewFromUtf8(isolate, class_name)
-                            .ToLocalChecked());
-                    v8::Local<v8::ObjectTemplate> proto = tpl->PrototypeTemplate();
-                    proto->Set(isolate, method_name,
-                               v8::FunctionTemplate::New(isolate, method));
-                    proto->Set(isolate, "encoding",
-                               v8::String::NewFromUtf8Literal(isolate, "utf-8"),
-                               v8::ReadOnly);
-                    (void)global->Set(
-                        context, v8_string(isolate, class_name),
-                        tpl->GetFunction(context).ToLocalChecked());
-                };
-            install_encoding_ctor("TextEncoder", &text_encoder_constructor,
-                                  "encode", &text_encoder_encode);
-            install_encoding_ctor("TextDecoder", &text_decoder_constructor,
-                                  "decode", &text_decoder_decode);
-
-            // M8-2 global URL: constructor with read-only per-instance fields (set in
-            // the constructor) + toString / toJSON prototype methods returning href.
-            {
-                v8::Local<v8::FunctionTemplate> url_tpl =
-                    v8::FunctionTemplate::New(isolate, &url_constructor);
-                url_tpl->SetClassName(
-                    v8::String::NewFromUtf8Literal(isolate, "URL"));
-                v8::Local<v8::ObjectTemplate> url_proto =
-                    url_tpl->PrototypeTemplate();
-                url_proto->Set(isolate, "toString",
-                               v8::FunctionTemplate::New(isolate, &url_to_href));
-                url_proto->Set(isolate, "toJSON",
-                               v8::FunctionTemplate::New(isolate, &url_to_json));
-                (void)global->Set(
-                    context, v8_string(isolate, "URL"),
-                    url_tpl->GetFunction(context).ToLocalChecked());
-            }
-
-            // M8-3 global URLSearchParams: constructor + the seven query-parameter
-            // methods on the prototype. Per-instance state lives in a private slot.
-            {
-                v8::Local<v8::FunctionTemplate> usp_tpl =
-                    v8::FunctionTemplate::New(isolate,
-                                              &url_search_params_constructor);
-                usp_tpl->SetClassName(
-                    v8::String::NewFromUtf8Literal(isolate, "URLSearchParams"));
-                v8::Local<v8::ObjectTemplate> usp_proto =
-                    usp_tpl->PrototypeTemplate();
-                const auto add_method = [&](const char* name,
-                                            v8::FunctionCallback cb) {
-                    usp_proto->Set(isolate, name,
-                                   v8::FunctionTemplate::New(isolate, cb));
-                };
-                add_method("get", &usp_get);
-                add_method("getAll", &usp_get_all);
-                add_method("has", &usp_has);
-                add_method("set", &usp_set);
-                add_method("append", &usp_append);
-                add_method("delete", &usp_delete);
-                add_method("toString", &usp_to_string);
-                (void)global->Set(
-                    context, v8_string(isolate, "URLSearchParams"),
-                    usp_tpl->GetFunction(context).ToLocalChecked());
-            }
-
-            // M11-8 Blob / File / FileReader. Blob/File expose immutable fields
-            // and Promise-returning readers; FileReader is a plain JS instance
-            // backed by a generation-owned state and completes on run_jobs().
-            {
-                DocumentHost* document =
-                    static_cast<DocumentHost*>(document_host_);
-                v8::Local<v8::Value> blob_data =
-                    v8::External::New(isolate, document, kBlobTag);
-                v8::Local<v8::FunctionTemplate> blob_tpl =
-                    v8::FunctionTemplate::New(isolate, &blob_constructor);
-                blob_tpl->SetClassName(
-                    v8::String::NewFromUtf8Literal(isolate, "Blob"));
-                v8::Local<v8::ObjectTemplate> blob_proto =
-                    blob_tpl->PrototypeTemplate();
-                blob_proto->Set(isolate, "slice",
-                                v8::FunctionTemplate::New(
-                                    isolate, &blob_slice, blob_data));
-                blob_proto->Set(isolate, "text",
-                                v8::FunctionTemplate::New(
-                                    isolate, &blob_text, blob_data));
-                blob_proto->Set(isolate, "arrayBuffer",
-                                v8::FunctionTemplate::New(
-                                    isolate, &blob_array_buffer, blob_data));
-                v8::Local<v8::FunctionTemplate> file_tpl =
-                    v8::FunctionTemplate::New(isolate, &file_constructor);
-                file_tpl->SetClassName(
-                    v8::String::NewFromUtf8Literal(isolate, "File"));
-                file_tpl->Inherit(blob_tpl);
-                v8::Local<v8::Function> blob_fn =
-                    blob_tpl->GetFunction(context).ToLocalChecked();
-                document->set_blob_constructor(isolate, blob_fn);
-                register_runtime_blob_constructor(isolate, context, blob_fn);
-                (void)global->Set(context, v8_string(isolate, "Blob"), blob_fn);
-                v8::Local<v8::Function> file_fn;
-                v8::Local<v8::Value> file_prototype;
-                if (!file_tpl->GetFunction(context).ToLocal(&file_fn) ||
-                    !file_fn->Get(context, v8_string(isolate, "prototype"))
-                         .ToLocal(&file_prototype) ||
-                    !file_prototype->IsObject() ||
-                    !register_runtime_file_prototype(
-                        isolate, context, file_prototype.As<v8::Object>())) return;
-                (void)global->Set(context, v8_string(isolate, "File"), file_fn);
-                v8::Local<v8::FunctionTemplate> reader_tpl =
-                    v8::FunctionTemplate::New(
-                        isolate, &file_reader_constructor, blob_data);
-                reader_tpl->SetClassName(
-                    v8::String::NewFromUtf8Literal(isolate, "FileReader"));
-                v8::Local<v8::ObjectTemplate> reader_proto =
-                    reader_tpl->PrototypeTemplate();
-                const auto add_reader_method = [&](const char* name,
-                                                   v8::FunctionCallback cb) {
-                    reader_proto->Set(
-                        isolate, name, v8::FunctionTemplate::New(isolate, cb));
-                };
-                add_reader_method("addEventListener",
-                                  &file_reader_add_event_listener);
-                add_reader_method("removeEventListener",
-                                  &file_reader_remove_event_listener);
-                add_reader_method("dispatchEvent",
-                                  &file_reader_dispatch_event);
-                add_reader_method("readAsText", &file_reader_read_as_text);
-                add_reader_method("readAsArrayBuffer",
-                                  &file_reader_read_as_array_buffer);
-                add_reader_method("abort", &file_reader_abort);
-                (void)global->Set(
-                    context, v8_string(isolate, "FileReader"),
-                    reader_tpl->GetFunction(context).ToLocalChecked());
-            }
-
-            // M11-5 global MutationObserver: constructor + prototype methods.
-            // Per-instance state lives in a private external slot; the constructor
-            // carries the owning DocumentHost as its FunctionTemplate data.
-            {
-                v8::Local<v8::FunctionTemplate> mo_tpl =
-                    v8::FunctionTemplate::New(
-                        isolate, &mutation_observer_constructor,
-                        v8::External::New(isolate, document_host_,
-                                          kMutationObserverTag));
-                mo_tpl->SetClassName(v8::String::NewFromUtf8Literal(
-                    isolate, "MutationObserver"));
-                v8::Local<v8::ObjectTemplate> mo_proto =
-                    mo_tpl->PrototypeTemplate();
-                mo_proto->Set(
-                    isolate, "observe",
-                    v8::FunctionTemplate::New(isolate, &mo_observe));
-                mo_proto->Set(
-                    isolate, "disconnect",
-                    v8::FunctionTemplate::New(isolate, &mo_disconnect));
-                mo_proto->Set(
-                    isolate, "takeRecords",
-                    v8::FunctionTemplate::New(isolate, &mo_take_records));
-                (void)global->Set(
-                    context, v8_string(isolate, "MutationObserver"),
-                    mo_tpl->GetFunction(context).ToLocalChecked());
-            }
-
-            // M8-4 global atob / btoa (minimal standard Base64).
-            install_global_function(isolate, context, global, "btoa",
-                                    &btoa_callback);
-            install_global_function(isolate, context, global, "atob",
-                                    &atob_callback);
-
-            install_browser_compatibility(isolate, context, base_url);
-            if (!install_window_presence_functions(isolate, context) ||
-                !install_window_error_support(isolate, context) ||
-                !install_window_shell_objects(isolate, context, host_objects_)) return;
-            if (!install_window_public_data_tracing(isolate, context)) return;
-
-            // M9-1: if DevTools was enabled on a prior generation, give this fresh
-            // generation its own Inspector + registered context (the WS URL stays
-            // stable Python-side). When never enabled, this is skipped entirely.
-            if (devtools_enabled_) {
-                install_inspector(isolate, context);
-            }
-            // M9-4: re-wrap Reflect.get for this fresh generation if reflect-get
-            // watching is enabled (config persists across load). install_page reset
-            // reflect_hook_installed_ to false above, so this wraps the pristine
-            // native Reflect.get exactly once.
-            if (watch_registry_.reflect_get_enabled()) {
-                install_reflect_get_hook(isolate, context);
-            }
-            // M9-5: same for Reflect.has.
-            if (watch_registry_.reflect_has_enabled()) {
-                install_reflect_has_hook(isolate, context);
-            }
-            // M10-1: same for Reflect.ownKeys.
-            if (watch_registry_.reflect_ownkeys_enabled()) {
-                install_reflect_ownkeys_hook(isolate, context);
-            }
-            // M10-2: same for Object.keys.
-            if (watch_registry_.object_keys_enabled()) {
-                install_object_keys_hook(isolate, context);
-            }
-            // Debug persists across load. Only debug generations replace the
-            // toString builtins and install explicit query monitoring.
-            if (access_trace_.enabled()) {
-                isolate->SetCaptureStackTraceForUncaughtExceptions(true, 20, v8::StackTrace::kDetailed);
-                require_to_string_monitoring(isolate, context);
-                install_access_trace_query_hooks(isolate, context);
-            }
+                install_environment(isolate, context, base_url);
             });
     }
+} catch (...) {
+    // Unwind the V8 scopes and operation lock before disposing. During failed
+    // construction the Page destructor never runs, but the teardown hook must
+    // still run while all Page-owned host objects and handles are alive.
+    if (state_) state_->teardown();
+    document_host_ = nullptr;
+    throw;
+}
+
+bool PageState::restore_diagnostics(v8::Isolate* isolate, v8::Local<v8::Context> context) {
+    // M9-1: if DevTools was enabled on a prior generation, give this fresh
+    // generation its own Inspector + registered context (the WS URL stays
+    // stable Python-side). When never enabled, this is skipped entirely.
+    if (devtools_enabled_) {
+        install_inspector(isolate, context);
+    }
+    // M9-4: re-wrap Reflect.get for this fresh generation if reflect-get
+    // watching is enabled (config persists across load). install_page reset
+    // reflect_hook_installed_ to false above, so this wraps the pristine
+    // native Reflect.get exactly once.
+    if (watch_registry_.reflect_get_enabled()) {
+        install_reflect_get_hook(isolate, context);
+        if (!reflect_hook_installed_) return false;
+    }
+    // M9-5: same for Reflect.has.
+    if (watch_registry_.reflect_has_enabled()) {
+        install_reflect_has_hook(isolate, context);
+        if (!reflect_has_hook_installed_) return false;
+    }
+    // M10-1: same for Reflect.ownKeys.
+    if (watch_registry_.reflect_ownkeys_enabled()) {
+        install_reflect_ownkeys_hook(isolate, context);
+        if (!reflect_ownkeys_hook_installed_) return false;
+    }
+    // M10-2: same for Object.keys.
+    if (watch_registry_.object_keys_enabled()) {
+        install_object_keys_hook(isolate, context);
+        if (!object_keys_hook_installed_) return false;
+    }
+    // Debug persists across load. Only debug generations replace the
+    // toString builtins and install explicit query monitoring.
+    if (access_trace_.enabled()) {
+        isolate->SetCaptureStackTraceForUncaughtExceptions(true, 20, v8::StackTrace::kDetailed);
+        require_to_string_monitoring(isolate, context);
+        return install_access_trace_query_hooks(isolate, context);
+    }
+    return true;
 }
 
 void PageState::dispatch_lifecycle_events() {

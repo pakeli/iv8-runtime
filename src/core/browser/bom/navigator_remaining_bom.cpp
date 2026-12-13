@@ -1880,7 +1880,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&rect_rw)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -1915,7 +1915,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
         isolate, context, "MediaDeviceInfo", secure_context);
     if (mdi_proto.IsEmpty()) return false;
     MediaDeviceInfoHost mdi_decl("", "", "", "");
-    install_host_interface(isolate, context, &mdi_decl);
+    if (!install_host_interface(isolate, context, &mdi_decl)) return false;
     if (!move_constructor_to_end(isolate, context, mdi_proto, "MediaDeviceInfo")) {
         return false;
     }
@@ -1923,7 +1923,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
     auto idi_proto = web_interface_prototype(isolate, context, "InputDeviceInfo", true);
     if (idi_proto.IsEmpty()) return false;
     InputDeviceInfoHost idi_decl("", "", "", "");
-    install_host_interface(isolate, context, &idi_decl);
+    if (!install_host_interface(isolate, context, &idi_decl)) return false;
     if (!move_constructor_to_end(isolate, context, idi_proto, "InputDeviceInfo")) {
         return false;
     }
@@ -1937,7 +1937,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&wco_decl)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -1964,7 +1964,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&vk_decl)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -1974,7 +1974,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
     StorageBucketHost sb_decl(owner, nullptr);
     auto sb_proto = web_interface_prototype(isolate, context, "StorageBucket");
     if (sb_proto.IsEmpty()) return false;
-    install_host_interface(isolate, context, &sb_decl);
+    if (!install_host_interface(isolate, context, &sb_decl)) return false;
     if (!reorder_prototype_keys(isolate, context, sb_proto, "StorageBucket",
             {"constructor", "persist"})) {
         return false;
@@ -1984,7 +1984,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
     ServiceWorkerDeclHost sw_decl;
     auto sw_proto = web_interface_prototype(isolate, context, "ServiceWorker");
     if (sw_proto.IsEmpty()) return false;
-    install_host_interface(isolate, context, &sw_decl);
+    if (!install_host_interface(isolate, context, &sw_decl)) return false;
     if (!reorder_prototype_keys(isolate, context, sw_proto, "ServiceWorker",
             {"constructor", "onerror"})) {
         return false;
@@ -1996,7 +1996,7 @@ bool install_navigator_bom07_interfaces(v8::Isolate* isolate,
     auto swr_proto = web_interface_prototype(
         isolate, context, "ServiceWorkerRegistration");
     if (swr_proto.IsEmpty()) return false;
-    install_host_interface(isolate, context, &swr_decl);
+    if (!install_host_interface(isolate, context, &swr_decl)) return false;
     if (!reorder_prototype_keys(isolate, context, swr_proto,
             "ServiceWorkerRegistration", {
                 "installing", "waiting", "active", "navigationPreload",

@@ -285,11 +285,11 @@ v8::Local<v8::Private> runtime_blob_ctor_key(v8::Isolate* isolate) {
         v8::String::NewFromUtf8Literal(isolate, "iv8::Blob::constructor"));
 }
 
-void register_runtime_blob_constructor(v8::Isolate* isolate,
+bool register_runtime_blob_constructor(v8::Isolate* isolate,
                                        v8::Local<v8::Context> context,
                                        v8::Local<v8::Function> constructor) {
-    (void)context->Global()->SetPrivate(
-        context, runtime_blob_ctor_key(isolate), constructor);
+    return context->Global()->SetPrivate(
+        context, runtime_blob_ctor_key(isolate), constructor).FromMaybe(false);
 }
 
 v8::MaybeLocal<v8::Object> create_runtime_blob(v8::Isolate* isolate,

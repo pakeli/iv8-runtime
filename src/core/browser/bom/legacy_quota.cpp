@@ -207,8 +207,8 @@ bool install_legacy_quota_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context, PageState* owner) {
     LegacyQuotaHost quota(owner, "about:blank");
     DOMErrorHost error(u"", u"");
-    install_host_interface(isolate, context, &quota);
-    install_host_interface(isolate, context, &error);
+    if (!install_host_interface(isolate, context, &quota)) return false;
+    if (!install_host_interface(isolate, context, &error)) return false;
     auto prototype = web_interface_prototype(isolate, context, "DOMError");
     if (prototype.IsEmpty()) return false;
     auto key = v8::String::NewFromUtf8Literal(isolate, "constructor");

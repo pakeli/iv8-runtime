@@ -7,6 +7,28 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
+## 1.2.1 — 2026-12-13 稳定版
+
+[下载与校验文件](https://github.com/pakeli/iv8-runtime/releases/tag/v1.2.1) · [发布说明](docs/release_notes_v1.2.1.md) · [12 组构建、运行编号、文件名和 SHA-256](docs/release_1_2_1.md)
+
+- 包含 1.2.0 的 Page 初始化检查、原生构造器分派、调试日志预算和独立事件循环。修复初始化失败时 Python RuntimeError 丢失具体原因的问题。原有 JavaScript 异常保留名称、消息和堆栈。
+- 调试日志每批最多保留 16,384 条同步记录，同步和异步文本载荷各限 8 MiB。超限会报告丢弃数量，进程总内存仍取决于工作负载。
+- 构建提交 `64a061ac2258da0d443558b2e855d8ca0bad5ed3`，树 `829acfd1d34ad327a78bb6885aaf789a8a05d557`。[源码清单](data/release-1.2.1-2026-12-13/1.2.1/source-manifest.json)包含 210 项构建输入。V8 仍为 15.0.245.19。
+- 12 组专项各通过 1,583 项。macOS arm64 和 Linux x86-64 全量各通过 3,958 项、跳过 2 项，Windows x64 各通过 3,956 项、跳过 4 项。原失败用例、16 组常规 CI 和 Linux V8 检查通过。
+- 在 macOS CPython 3.11–3.14 独立虚拟环境和 Linux、Windows CI 临时环境安装验证，未覆盖原有安装。见[本地验证清单](data/release-1.2.1-2026-12-13/1.2.1/verification.json)和[3.11 安装收据](data/release-1.2.1-2026-12-13/1.2.1/macos/cp311/pip-install.json)。
+
+## 1.2.0 — 2026-12-13 Page 初始化、调试日志和事件循环
+
+本地构建一次。macOS arm64 CPython 3.11.18 原有专项 1,523 项通过，全量 3,957 项通过、2 项跳过、1 项失败。新增故障用例发现私有调试初始化拒绝缺少必需方法的环境时，Python RuntimeError 丢失具体消息。保留 1.1.0 稳定版，其他平台和 ABI 未验证。
+
+- 基线提交 `b4909d6658364365ae7552a7b55bbc4e4d39fc15` 加[本地源码清单](data/local-1.2.0-2026-12-13/source-manifest.json)。`liv8-1.2.0-cp311-cp311-macosx_11_0_arm64.whl` 的 SHA-256 为 `8e4139d93061643a17b2a3987ab04934db35cd0a3ef3b3e3a97ec727d1c974df`。
+- 仅安装到 `data/local-1.2.0-2026-12-13/venv`，核对了元数据、安装版本和 RECORD。见[独立环境安装收据](data/local-1.2.0-2026-12-13/installation.json)。原有环境未替换。
+
+- 初始化按阶段检查返回值，传播 V8 异常并在失败时清理新上下文。集中维护原生构造器策略，避免未知分派回退成 DocumentFragment。
+- debug 每批最多 16,384 条同步记录，同步与异步文本载荷各有 8 MiB 预算。超限时报告丢弃数，不改脚本返回值、异常和常规输出。此限制只针对日志。
+- 将计时器、动画帧和空闲回调调度移入 Page 专用事件循环，按依赖顺序拆分环境安装。保留显式推进、重载规则和现有 Python 接口。
+- [变更范围](docs/runtime_1_2_0.md) · [本地验证记录](docs/runtime_1_2_0_report.md)
+
 ## 1.1.0 — 2026-12-12 稳定版
 
 状态：稳定版 12 组构建与验证通过。[正式发布及下载](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0) · [发布说明](docs/release_notes_v1.1.0.md) · [各平台完整文件名、SHA-256 和验证记录](docs/release_1_1_0.md)。

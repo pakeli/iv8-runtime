@@ -38,10 +38,11 @@ v8::Local<v8::Value> DOMParserHost::call_method(v8::Isolate* isolate,
     return v8::Undefined(isolate);
 }
 
-void install_dom_parser_interface(v8::Isolate* isolate,
+bool install_dom_parser_interface(v8::Isolate* isolate,
     v8::Local<v8::Context> context, PageState* page) {
     DOMParserHost parser(page);
-    install_host_interface(isolate, context, &parser);
+    if (!install_host_interface(isolate, context, &parser)) return false;
+    return true;
 }
 
 }  // namespace iv8::browser

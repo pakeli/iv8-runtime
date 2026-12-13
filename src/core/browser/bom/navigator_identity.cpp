@@ -109,14 +109,15 @@ bool read_hints(v8::Isolate* isolate, v8::Local<v8::Context> context,
 
 }  // namespace
 
-void install_navigator_identity_interfaces(v8::Isolate* isolate,
+bool install_navigator_identity_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context, const HostEnvironment* environment) {
     NavigatorUADataHost user_agent_data(environment);
     UserActivationHost user_activation;
     DOMStringListHost ancestor_origins;
-    install_host_interface(isolate, context, &user_agent_data);
-    install_host_interface(isolate, context, &user_activation);
-    install_host_interface(isolate, context, &ancestor_origins);
+    if (!install_host_interface(isolate, context, &user_agent_data)) return false;
+    if (!install_host_interface(isolate, context, &user_activation)) return false;
+    if (!install_host_interface(isolate, context, &ancestor_origins)) return false;
+    return true;
 }
 
 v8::Local<v8::Value> NavigatorUADataHost::get_property(v8::Isolate* isolate,

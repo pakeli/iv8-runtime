@@ -792,9 +792,11 @@ class Page:
         Page prints readable trace lines after this load, including failed
         scripts. This method does not accept a mode argument. Reloads preserve
         debug/prod; native setup is excluded before any user script runs.
-        Debug uses
-        ``sys.maxsize`` as the per-call capacity and drains between calls.
-        Existing native monitoring coverage limits still apply.
+        Debug drains between calls. Each batch allows 16,384 synchronous
+        operations with 8 MiB of payload and a separate 8 MiB asynchronous
+        budget. A warning reports lost observations. A native environment
+        installation failure disposes the Page. A later user-script error
+        keeps the newly installed page available for inspection.
 
         Replaces the current page state: the JS context is rebuilt (globals reset)
         and ``location`` is re-derived from ``base_url``. ``html`` is captured as

@@ -1491,7 +1491,7 @@ bool install_navigator_method_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&status_map)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -1499,7 +1499,7 @@ bool install_navigator_method_interfaces(v8::Isolate* isolate,
     // MediaKeys places getStatusForPolicy after constructor in Chrome.
     auto keys_proto = web_interface_prototype(isolate, context, "MediaKeys");
     if (keys_proto.IsEmpty()) return false;
-    install_host_interface(isolate, context, &keys);
+    if (!install_host_interface(isolate, context, &keys)) return false;
     auto policy_key = v8_string(isolate, "getStatusForPolicy").As<v8::String>();
     v8::Local<v8::Value> policy_fn;
     if (!keys_proto->Get(context, policy_key).ToLocal(&policy_fn) ||

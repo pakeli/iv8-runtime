@@ -331,7 +331,7 @@ void window_location_set(const v8::FunctionCallbackInfo<v8::Value>& info) {
     (void)location.As<v8::Object>()->Set(context, v8_string(isolate, "href"), value);
 }
 
-void install_global_function(v8::Isolate* isolate, v8::Local<v8::Context> context,
+bool install_global_function(v8::Isolate* isolate, v8::Local<v8::Context> context,
                              v8::Local<v8::Object> global, const std::string& name,
                              v8::FunctionCallback callback) {
     if (callback == &clear_timer_callback) {
@@ -340,17 +340,17 @@ void install_global_function(v8::Isolate* isolate, v8::Local<v8::Context> contex
     }
     v8::Local<v8::Function> fn;
     if (!make_web_method(isolate, context, name,
-            web_method_length("window", name), callback).ToLocal(&fn)) return;
+            web_method_length("window", name), callback).ToLocal(&fn)) return false;
     auto key = v8_string(isolate, name);
     v8::PropertyAttribute attributes = v8::None;
     const auto has_own = global->HasOwnProperty(context, key.As<v8::String>());
-    if (has_own.IsNothing()) return;
+    if (has_own.IsNothing()) return false;
     if (has_own.FromJust()) {
         const auto existing_attributes = global->GetPropertyAttributes(context, key);
-        if (existing_attributes.IsNothing()) return;
+        if (existing_attributes.IsNothing()) return false;
         attributes = existing_attributes.FromJust();
     }
-    (void)install_traced_window_data_property(isolate, context, global, name, fn, attributes);
+    return install_traced_window_data_property(isolate, context, global, name, fn, attributes);
 }
 
 }  // namespace iv8::browser

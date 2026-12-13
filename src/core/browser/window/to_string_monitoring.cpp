@@ -158,10 +158,16 @@ void capture_call_inputs(v8::Isolate* isolate, v8::Local<v8::Context> context,
         }
         completion.argument_summaries.reserve(arguments->Length());
         completion.argument_types.reserve(arguments->Length());
+        auto bytes = AccessTrace::summary_bytes(completion.receiver_summary);
         for (std::uint32_t index = 0; index < arguments->Length(); ++index) {
             v8::Local<v8::Value> argument;
             if (!arguments->Get(context, index).ToLocal(&argument)) break;
             completion.argument_summaries.push_back(access_value_summary(isolate, argument));
+            bytes += AccessTrace::summary_bytes(completion.argument_summaries.back());
+            if (bytes > AccessTrace::kPayloadLimit) {
+                completion.argument_summaries = {AccessTrace::kOversizeSummary};
+                break;
+            }
             completion.argument_types.push_back(access_host_type(argument));
         }
     } catch (...) {

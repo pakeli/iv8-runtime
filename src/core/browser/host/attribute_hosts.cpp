@@ -849,7 +849,7 @@ v8::Local<v8::Value> element_attributes(v8::Isolate* isolate, v8::Local<v8::Cont
     }
     auto& cached = registry.wrappers[host];
     if (cached.IsEmpty()) {
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return v8::Undefined(isolate);
         auto object_template = v8::ObjectTemplate::New(isolate);
         object_template->SetInternalFieldCount(1);
         object_template->SetHandler(v8::NamedPropertyHandlerConfiguration(&attribute_named_get, &attribute_named_set,
@@ -865,24 +865,25 @@ v8::Local<v8::Value> element_attributes(v8::Isolate* isolate, v8::Local<v8::Cont
     return cached.Get(isolate);
 }
 
-void install_attribute_interfaces(v8::Isolate* isolate, v8::Local<v8::Context> context) {
+bool install_attribute_interfaces(v8::Isolate* isolate, v8::Local<v8::Context> context) {
     AttrHost attribute(nullptr, std::make_shared<DomAttribute>());
     NamedNodeMapHost map(nullptr, nullptr); DatasetHost dataset(nullptr, nullptr);
-    install_host_interface(isolate, context, &attribute);
-    install_host_interface(isolate, context, &map);
-    install_host_interface(isolate, context, &dataset);
+    if (!install_host_interface(isolate, context, &attribute)) return false;
+    if (!install_host_interface(isolate, context, &map)) return false;
+    if (!install_host_interface(isolate, context, &dataset)) return false;
     auto prototype = web_interface_prototype(isolate, context, "NamedNodeMap");
-    if (prototype.IsEmpty()) return;
+    if (prototype.IsEmpty()) return false;
     for (const auto& member : map.method_names()) {
         v8::Local<v8::String> key;
         v8::Local<v8::Value> function;
         if (!v8::String::NewFromUtf8(isolate, member.c_str()).ToLocal(&key) ||
-            !prototype->Get(context, key).ToLocal(&function)) return;
+            !prototype->Get(context, key).ToLocal(&function)) return false;
         const auto attributes = prototype->GetPropertyAttributes(context, key);
         if (attributes.IsNothing() || !install_traced_api_data_property(isolate, context,
                 prototype, member, function, native_api_identity(isolate, prototype),
-                "host_object", "NamedNodeMap.prototype", attributes.FromJust())) return;
+                "host_object", "NamedNodeMap.prototype", attributes.FromJust())) return false;
     }
+    return true;
 }
 
 bool handle_document_attribute_method(v8::Isolate* isolate, v8::Local<v8::Context> context,

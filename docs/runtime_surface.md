@@ -1,6 +1,13 @@
 # iv8-runtime Runtime Surface Index
 
-**Latest verified stable build · `liv8 1.1.0` · 2026-12-12**
+**Latest verified stable build · `liv8 1.2.1` · 2026-12-13**
+
+Page host installation failures dispose the new generation and report the failing stage or original JS error. User script errors preserve the partial document. Timer, animation and idle queues belong to one Page generation. Debug batches retain up to 16,384 synchronous records with separate 8 MiB synchronous and asynchronous payload budgets. Excess records are dropped and counted. Public Python signatures and JS APIs are unchanged.
+
+Build `64a061ac2258da0d443558b2e855d8ca0bad5ed3`, tree `829acfd1d34ad327a78bb6885aaf789a8a05d557`.
+See [scope](runtime_1_2_0.md), [runs, artifacts and checksums](release_1_2_1.md) and [downloads](https://github.com/pakeli/iv8-runtime/releases/tag/v1.2.1).
+
+**Previous verified stable build · `liv8 1.1.0` · 2026-12-12**
 
 All twelve V8-linked wheels from `d1470923e5ecca4beae6d43d7459ebca89341483` (tree `7baf5da605e071c64e8a8a7b15e2db55891a17db`) passed the 1523-test gate. Each Linux x86-64 and local macOS arm64 lane passed 3898 tests with 2 skips. Each Windows x64 lane passed 3896 with 4 skips. The 16 V8-free jobs and the Linux V8 check passed. See [matrix, run IDs, artifact IDs and hashes](release_1_1_0.md), [1.0.8 freeze review](release_1_0_8_freeze.md) and [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0).
 

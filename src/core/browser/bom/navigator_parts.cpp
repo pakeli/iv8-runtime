@@ -115,7 +115,7 @@ bool install_bom_event_interfaces(v8::Isolate* isolate,
     v8::TryCatch installation(isolate);
     for (HostObject* host : {static_cast<HostObject*>(&connection),
             static_cast<HostObject*>(&orientation), static_cast<HostObject*>(&viewport)}) {
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (installation.HasCaught()) {
             installation.ReThrow();
             return false;

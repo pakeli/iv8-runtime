@@ -130,7 +130,7 @@ bool install_dom_exception_interface(v8::Isolate* isolate,
     }
     auto constructor = constructor_value.As<v8::Object>();
     DOMExceptionHost declaration(u"Error", u"");
-    install_host_interface(isolate, context, &declaration);
+    if (!install_host_interface(isolate, context, &declaration)) return false;
     const auto constant_attrs = static_cast<v8::PropertyAttribute>(
         v8::ReadOnly | v8::DontDelete);
     for (const auto& [member, value] : kLegacyConstants) {

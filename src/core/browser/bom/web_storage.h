@@ -44,7 +44,7 @@ extern void storage_key(const v8::FunctionCallbackInfo<v8::Value>& info);
 
 extern void storage_length_getter(const v8::FunctionCallbackInfo<v8::Value>& info);
 
-extern v8::Local<v8::Object> make_storage_object(v8::Isolate* isolate,
+extern v8::MaybeLocal<v8::Object> make_storage_object(v8::Isolate* isolate,
     v8::Local<v8::Context> context, StorageStore* store);
 
 }  // namespace browser

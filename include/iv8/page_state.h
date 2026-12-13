@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +18,13 @@
 namespace iv8 {
 
 namespace browser { struct FileSystemStore; }
+
+// Setup failures without a pending JavaScript exception. The Page binding
+// explicitly preserves their stage or diagnostic message as a RuntimeError.
+class PageSetupError final : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
 
 // M11-1/M11-17/M11-24..M11-27 configurable host-environment baseline. These are
 // the values the page's read-only environment surface reports: navigator
@@ -145,6 +153,8 @@ public:
     v8::Local<v8::Value> create_dom_exception(v8::Isolate* isolate,
         v8::Local<v8::Context> context, const std::u16string& name,
         const std::u16string& message, bool capture_stack);
+    v8::MaybeLocal<v8::Object> adopt_initial_host_object(v8::Isolate* isolate,
+        v8::Local<v8::Context> context, std::unique_ptr<HostObject> host);
     v8::Local<v8::Object> adopt_host_object(v8::Isolate* isolate,
         v8::Local<v8::Context> context, std::unique_ptr<HostObject> host);
     v8::Local<v8::Object> adopt_ephemeral_host_object(v8::Isolate* isolate,
@@ -342,6 +352,10 @@ private:
     // page's host objects + global roots + timers into it. Used by the ctor and
     // by load().
     void install_page(const std::string& base_url, const std::string& html);
+    struct Installation;
+    void install_environment(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                             const std::string& base_url);
+    bool restore_diagnostics(v8::Isolate* isolate, v8::Local<v8::Context> context);
 
     // M9-1: (re)create the V8 Inspector for the just-installed generation and
     // register `context`. Called from install_page (when devtools is enabled) and
@@ -365,7 +379,7 @@ private:
     // Step 6d: install the explicit has/descriptor query wrappers. This also
     // ensures the Reflect.has wrapper exists when it has not already been
     // installed by watch_reflect_has().
-    void install_access_trace_query_hooks(v8::Isolate* isolate,
+    bool install_access_trace_query_hooks(v8::Isolate* isolate,
                                           v8::Local<v8::Context> context);
 
     // M9-3: request the current Inspector session to pause (the watch-registry

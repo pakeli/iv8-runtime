@@ -9,7 +9,7 @@
 namespace iv8::browser {
 
 // Register defining-prototype members before any nested getter is evaluated.
-void install_navigator_identity_interfaces(v8::Isolate* isolate,
+[[nodiscard]] bool install_navigator_identity_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context, const HostEnvironment* environment);
 
 class NavigatorUADataHost : public HostObject {
