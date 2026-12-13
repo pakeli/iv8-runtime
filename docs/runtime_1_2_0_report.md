@@ -1,8 +1,7 @@
 # Local verification of liv8 1.2.0 · 2026-12-13
 
-**One local wheel, one failed test.** Stable remains 1.1.0. The follow-up
-for the message lost at the Python boundary is source-only under 1.2.1.
-There was no second build, shared installation, upload or remote run.
+**One local wheel, one failed test.** The 1.2.0 candidate was never released.
+Its setup message failure was fixed and verified in [1.2.1](release_1_2_1.md).
 
 ## Build and evidence
 
@@ -57,9 +56,8 @@ processes for this workload only. The capture budgets do not cap process memory.
 
 ## Follow-up
 
-The 1.2.1 source uses a dedicated PageSetupError and a module-local binding
-translator for failures without a V8 exception. The three affected translation
-units passed Clang syntax checks. Its native runtime behavior still needs a
-separate build and a rerun of the failing test, focused tests and full suite.
-No fault was injected into every internal V8 allocation or bootstrap stage.
-Other ABIs, Linux and Windows have not run for either version.
+The 1.2.1 build uses a dedicated PageSetupError and a module-local binding
+translator for failures without a V8 exception. The unchanged regression
+passed on the first CPython 3.11 macOS wheel and in all twelve release lanes.
+The 1.2.0 wheel remains available locally. No other 1.2.0 wheel was built.
+See the [1.2.1 release verification](release_1_2_1.md) for evidence and limits.

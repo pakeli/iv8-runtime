@@ -7,9 +7,15 @@
 2026-12-11 起将提交基线升级为 `1.0.0`，后续主线 A 改动从 `1.0.1` 起递增）。构建前标明待验证，测试和安装后补齐实际结果。
 包版本与 V8 引擎版本独立。详细执行规则见 [AGENTS.md](AGENTS.md#package-versions-and-changelog)。
 
-## 1.2.1 — 2026-12-13 Page 初始化、调试日志和事件循环
+## 1.2.1 — 2026-12-13 稳定版
 
-发布验证待完成。包含 1.2.0 的全部变更，并修复其唯一的测试失败所涉及的异常转换。没有 V8 异常时，Page 初始化失败通过专用异常映射到 Python RuntimeError，保留失败阶段和原因。保留原测试，先在隔离环境复测，再验证各平台的安装包。日志预算仅控制调试记录，不能限制整个进程的内存。见[变更范围](docs/runtime_1_2_0.md)和[问题记录](docs/runtime_1_2_0_report.md#follow-up)。
+[下载与校验文件](https://github.com/pakeli/iv8-runtime/releases/tag/v1.2.1) · [发布说明](docs/release_notes_v1.2.1.md) · [12 组构建、运行编号、文件名和 SHA-256](docs/release_1_2_1.md)
+
+- 包含 1.2.0 的 Page 初始化检查、原生构造器分派、调试日志预算和独立事件循环。修复初始化失败时 Python RuntimeError 丢失具体原因的问题。原有 JavaScript 异常保留名称、消息和堆栈。
+- 调试日志每批最多保留 16,384 条同步记录，同步和异步文本载荷各限 8 MiB。超限会报告丢弃数量，进程总内存仍取决于工作负载。
+- 构建提交 `64a061ac2258da0d443558b2e855d8ca0bad5ed3`，树 `829acfd1d34ad327a78bb6885aaf789a8a05d557`。[源码清单](data/release-1.2.1-2026-12-13/1.2.1/source-manifest.json)包含 210 项构建输入。V8 仍为 15.0.245.19。
+- 12 组专项各通过 1,583 项。macOS arm64 和 Linux x86-64 全量各通过 3,958 项、跳过 2 项，Windows x64 各通过 3,956 项、跳过 4 项。原失败用例、16 组常规 CI 和 Linux V8 检查通过。
+- 在 macOS CPython 3.11–3.14 独立虚拟环境和 Linux、Windows CI 临时环境安装验证，未覆盖原有安装。见[本地验证清单](data/release-1.2.1-2026-12-13/1.2.1/verification.json)和[3.11 安装收据](data/release-1.2.1-2026-12-13/1.2.1/macos/cp311/pip-install.json)。
 
 ## 1.2.0 — 2026-12-13 Page 初始化、调试日志和事件循环
 
