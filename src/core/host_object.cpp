@@ -1100,35 +1100,39 @@ bool define_idl_attribute(v8::Isolate* isolate, v8::Local<v8::Context> context,
 
 }  // namespace
 
-void set_window_host(v8::Isolate* isolate, v8::Local<v8::Context> context, HostObject* host) {
-    (void)context->Global()->SetPrivate(context, v8::Private::ForApi(isolate,
-        v8str(isolate, "iv8.webidl.window.host")), v8::External::New(isolate, host, v8::kExternalPointerTypeTagDefault));
+bool set_window_host(v8::Isolate* isolate, v8::Local<v8::Context> context, HostObject* host) {
+    return context->Global()->SetPrivate(context, v8::Private::ForApi(isolate,
+        v8str(isolate, "iv8.webidl.window.host")), v8::External::New(isolate, host, v8::kExternalPointerTypeTagDefault)).FromMaybe(false);
 }
 
-void install_host_interface(v8::Isolate* isolate, v8::Local<v8::Context> context,
+bool install_host_interface(v8::Isolate* isolate, v8::Local<v8::Context> context,
                              HostObject* host) {
     const auto name = host->prototype_key();
-    if (name.empty()) return;
+    if (name.empty()) return true;
     const auto writable = host->writable_property_names();
     if (name != "Location") {
         for (const auto& member : host->property_names()) {
             if (member == "location" && web_interface_inherits(name, "Document")) continue;
             const auto interface = web_member_interface(name, member, false);
             auto prototype = web_interface_prototype(isolate, context, interface);
-            if (prototype.IsEmpty()) return;
+            if (prototype.IsEmpty()) return false;
             auto registered = v8::Private::ForApi(isolate, v8str(isolate, "iv8.webidl.attribute." + member));
-            if (prototype->HasPrivate(context, registered).FromMaybe(true)) continue;
+            const auto installed = prototype->HasPrivate(context, registered);
+            if (installed.IsNothing()) return false;
+            if (installed.FromJust()) continue;
             if (!define_idl_attribute(isolate, context, prototype, member, interface,
-                    std::find(writable.begin(), writable.end(), member) != writable.end(), true)) return;
-            (void)prototype->SetPrivate(context, registered, v8::True(isolate));
+                    std::find(writable.begin(), writable.end(), member) != writable.end(), true)) return false;
+            if (!prototype->SetPrivate(context, registered, v8::True(isolate)).FromMaybe(false)) return false;
         }
     }
     for (const auto& member : host->method_names()) {
         const auto interface = web_member_interface(name, member, true);
         auto prototype = web_interface_prototype(isolate, context, interface);
-        if (prototype.IsEmpty()) return;
+        if (prototype.IsEmpty()) return false;
         auto registered = v8::Private::ForApi(isolate, v8str(isolate, "iv8.webidl.method." + member));
-        if (prototype->HasPrivate(context, registered).FromMaybe(true)) continue;
+        const auto installed = prototype->HasPrivate(context, registered);
+        if (installed.IsNothing()) return false;
+        if (installed.FromJust()) continue;
         // Location exposes own methods. Its owner is diagnostic only; the
         // shared callback still validates the actual invocation receiver.
         v8::Local<v8::Value> owner = name == "Location"
@@ -1139,19 +1143,20 @@ void install_host_interface(v8::Isolate* isolate, v8::Local<v8::Context> context
         if (data.IsEmpty() || !make_web_method(isolate, context, member,
                 web_method_length(!interface.empty() ? interface : host->trace_object_type(), member),
                 &method_callback, data)
-                .ToLocal(&function)) return;
-        (void)prototype->SetPrivate(context, registered, function);
+                .ToLocal(&function)) return false;
+        if (!prototype->SetPrivate(context, registered, function).FromMaybe(false)) return false;
         if (name != "Location") {
-            (void)browser::install_traced_api_data_property(isolate, context, prototype,
+            if (!browser::install_traced_api_data_property(isolate, context, prototype,
                 member, function, browser::native_api_identity(isolate, prototype),
-                "host_object", interface + ".prototype");
+                "host_object", interface + ".prototype")) return false;
         }
     }
+    return true;
 }
 
-v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
-                                       v8::Local<v8::Context> context,
-                                       HostObject* host) {
+namespace {
+
+v8::Local<v8::ObjectTemplate> host_template(v8::Isolate* isolate, HostObject* host) {
     v8::Local<v8::ObjectTemplate> tmpl = v8::ObjectTemplate::New(isolate);
     tmpl->SetInternalFieldCount(1);  // slot 0 = HostObject* (aligned pointer)
 
@@ -1209,42 +1214,71 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
         }
     }
 
-    v8::Local<v8::Object> object = tmpl->NewInstance(context).ToLocalChecked();
+    return tmpl;
+}
+
+bool bind_host_object(v8::Isolate* isolate, v8::Local<v8::Context> context, HostObject* host,
+                      v8::Local<v8::Object> object) {
     object->SetAlignedPointerInInternalField(0, host, kHostObjectTag);
-    if (idl) {
-        install_host_interface(isolate, context, host);
+    if (!host->prototype_key().empty()) {
+        if (!install_host_interface(isolate, context, host)) return false;
         auto prototype = web_interface_prototype(isolate, context, host->prototype_key());
-        if (prototype.IsEmpty()) return object;
-        (void)object->SetPrototype(context, prototype);
+        if (prototype.IsEmpty() || !object->SetPrototype(context, prototype).FromMaybe(false)) return false;
         if (web_interface_inherits(host->prototype_key(), "Document")) {
-            (void)define_idl_attribute(isolate, context, object, "location", "Document", true, false);
+            if (!define_idl_attribute(isolate, context, object, "location", "Document", true, false)) return false;
         }
         if (host->prototype_key() == "Location") {
+            const auto writable = host->writable_property_names();
             for (const auto& member : host->property_names()) {
                 const bool writable_member = std::find(writable.begin(), writable.end(), member) != writable.end();
-                (void)define_idl_attribute(isolate, context, object, member, "Location", writable_member, false);
+                if (!define_idl_attribute(isolate, context, object, member, "Location", writable_member, false)) return false;
             }
             for (const auto& member : host->method_names()) {
                 v8::Local<v8::Value> function;
                 if (!prototype->GetPrivate(context, v8::Private::ForApi(isolate,
-                        v8str(isolate, "iv8.webidl.method." + member))).ToLocal(&function)) return object;
-                (void)object->DefineOwnProperty(context, v8str(isolate, member), function,
-                    static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
+                        v8str(isolate, "iv8.webidl.method." + member))).ToLocal(&function) ||
+                    !function->IsFunction()) return false;
+                if (!object->DefineOwnProperty(context, v8str(isolate, member), function,
+                    static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete)).FromMaybe(false)) return false;
             }
-            (void)browser::install_traced_api_named_data_property(isolate, context, object,
+            if (!browser::install_traced_api_named_data_property(isolate, context, object,
                 v8::Symbol::GetToPrimitive(isolate), v8::Undefined(isolate), host,
                 host->trace_object_type(), host->trace_label(),
-                static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));
+                static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete))) return false;
         }
+    }
+    return true;
+}
+
+}  // namespace
+
+v8::MaybeLocal<v8::Object> make_initial_host_object(
+    v8::Isolate* isolate, v8::Local<v8::Context> context, HostObject* host) {
+    v8::Local<v8::Object> object;
+    if (!host_template(isolate, host)->NewInstance(context).ToLocal(&object) ||
+        !bind_host_object(isolate, context, host, object)) return {};
+    return object;
+}
+
+v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
+                                       v8::Local<v8::Context> context,
+                                       HostObject* host) {
+    // Runtime callbacks retain their existing Local contract. Any V8 exception
+    // from a user-modified prototype must propagate to the caller unchanged.
+    auto tmpl = host_template(isolate, host);
+    v8::Local<v8::Object> object = tmpl->NewInstance(context).ToLocalChecked();
+    if (!bind_host_object(isolate, context, host, object) && !isolate->HasPendingException()) {
+        isolate->ThrowException(v8::Exception::TypeError(
+            v8::String::NewFromUtf8Literal(isolate, "Could not bind host object")));
     }
     return object;
 }
 
-void install_host_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
+bool install_host_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
                          HostObject* host) {
-    v8::Local<v8::Object> object = make_host_object(isolate, context, host);
-    (void)context->Global()->Set(context, v8str(isolate, host->global_name()),
-                                 object);
+    v8::Local<v8::Object> object;
+    return make_initial_host_object(isolate, context, host).ToLocal(&object) &&
+        context->Global()->Set(context, v8str(isolate, host->global_name()), object).FromMaybe(false);
 }
 
 HostObject* host_object_backing(v8::Local<v8::Value> value) {

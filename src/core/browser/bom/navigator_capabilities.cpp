@@ -27,7 +27,7 @@ void resolve_related_applications(const v8::FunctionCallbackInfo<v8::Value>& inf
 bool install_navigator_capability_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context) {
     SchedulingHost scheduling;
-    install_host_interface(isolate, context, &scheduling);
+    if (!install_host_interface(isolate, context, &scheduling)) return false;
     auto prototype = web_interface_prototype(isolate, context, "Scheduling");
     if (prototype.IsEmpty() || !prototype->HasOwnProperty(context,
             v8_string(isolate, "isInputPending").As<v8::String>()).FromMaybe(false)) return false;

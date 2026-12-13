@@ -1,5 +1,12 @@
 # iv8-runtime Runtime Surface Index
 
+**2026-12-13 · 1.2.1 source only, native verification pending.** The single
+1.2.0 macOS arm64 CPython 3.11 wheel includes checked Page setup, constructor
+dispatch, bounded debug logging and separate Page event queues. The prior gate
+passed 1,523 tests. Full results were 3,957 passed, 2 skipped and one new
+failure involving a lost setup message. The 1.2.1 translator change passed syntax
+checks only. Preserve 1.1.0 as stable. [Scope, evidence and remaining checks](runtime_1_2_0_report.md).
+
 **Latest verified stable build · `liv8 1.1.0` · 2026-12-12**
 
 All twelve V8-linked wheels from `d1470923e5ecca4beae6d43d7459ebca89341483` (tree `7baf5da605e071c64e8a8a7b15e2db55891a17db`) passed the 1523-test gate. Each Linux x86-64 and local macOS arm64 lane passed 3898 tests with 2 skips. Each Windows x64 lane passed 3896 with 4 skips. The 16 V8-free jobs and the Linux V8 check passed. See [matrix, run IDs, artifact IDs and hashes](release_1_1_0.md), [1.0.8 freeze review](release_1_0_8_freeze.md) and [GitHub Releases](https://github.com/pakeli/iv8-runtime/releases/tag/v1.1.0).

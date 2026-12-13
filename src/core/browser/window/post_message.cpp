@@ -168,12 +168,16 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
             v8::Local<v8::Value> length;
             if (!arguments->Get(context, v8::String::NewFromUtf8Literal(isolate, "length")).ToLocal(&length)) return;
             if (length->IsUint32()) count = length.As<v8::Uint32>()->Value();
+            std::size_t bytes = 0;
             for (std::uint32_t index = 0; index < count; ++index) {
                 v8::Local<v8::Value> argument;
                 v8::Local<v8::String> summary;
                 v8::Local<v8::String> argument_type;
                 if (!arguments->Get(context, index).ToLocal(&argument)) return;
-                const auto text = access_value_summary(isolate, argument);
+                auto text = access_value_summary(isolate, argument);
+                bytes += AccessTrace::summary_bytes(text);
+                // Complete the token so script_call_end still restores origin.
+                if (bytes > AccessTrace::kPayloadLimit) text = AccessTrace::kOversizeSummary;
                 const auto native_type = access_host_type(argument);
                 if (text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) return;
                 if (!v8::String::NewFromUtf8(isolate, text.data(), v8::NewStringType::kNormal,
@@ -183,6 +187,7 @@ void script_call_begin(const v8::FunctionCallbackInfo<v8::Value>& info) {
                 if (!v8::String::NewFromUtf8(isolate, native_type.data(), v8::NewStringType::kNormal,
                         static_cast<int>(native_type.size())).ToLocal(&argument_type) ||
                     !argument_types->CreateDataProperty(context, index, argument_type).FromMaybe(false)) return;
+                if (bytes > AccessTrace::kPayloadLimit) break;
             }
         }
         auto token = v8::Array::New(isolate, 9);

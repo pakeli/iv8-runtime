@@ -25,7 +25,7 @@ private:
     PageState* page_;
 };
 
-void install_dom_parser_interface(v8::Isolate* isolate,
+[[nodiscard]] bool install_dom_parser_interface(v8::Isolate* isolate,
     v8::Local<v8::Context> context, PageState* page);
 
 }  // namespace browser

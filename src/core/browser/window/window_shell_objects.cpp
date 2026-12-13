@@ -262,7 +262,8 @@ bool install_shell(v8::Isolate* isolate, v8::Local<v8::Context> context,
         prototype = web_interface_prototype(isolate, context, spec.interface_name, false);
         if (prototype.IsEmpty()) return false;
     }
-    auto object = make_host_object(isolate, context, host);
+    v8::Local<v8::Object> object;
+    if (!make_initial_host_object(isolate, context, host).ToLocal(&object)) return false;
     if (spec.namespace_object) {
         // ObjectTemplate may supply an intermediate template prototype. Web IDL
         // namespaces and the Chrome namespace directly inherit Object.prototype.

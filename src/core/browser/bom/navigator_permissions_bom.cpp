@@ -2204,7 +2204,7 @@ bool install_navigator_bom05_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&media_caps)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -2223,7 +2223,7 @@ bool install_navigator_bom05_interfaces(v8::Isolate* isolate,
     }
     auto geo_err_ctor = geo_err_ctor_val.As<v8::Object>();
     GeolocationPositionErrorHost geo_err_decl(1, "");
-    install_host_interface(isolate, context, &geo_err_decl);
+    if (!install_host_interface(isolate, context, &geo_err_decl)) return false;
     const auto const_attrs = static_cast<v8::PropertyAttribute>(
         v8::ReadOnly | v8::DontDelete);
     for (const auto& [member, val] : std::initializer_list<std::pair<const char*, int>>{
@@ -2270,7 +2270,7 @@ bool install_navigator_bom05_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&kb_map)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }

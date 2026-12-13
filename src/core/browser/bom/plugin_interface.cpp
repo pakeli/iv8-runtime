@@ -454,7 +454,7 @@ bool install_interface(v8::Isolate* isolate, v8::Local<v8::Context> context, Plu
             v8::String::NewFromUtf8Literal(isolate, "iv8.webidl.constructor")))
             .ToLocal(&constructor) || !constructor->IsFunction()) return false;
     if (!prototype->Delete(context, v8::String::NewFromUtf8Literal(isolate, "constructor")).FromMaybe(false)) return false;
-    install_host_interface(isolate, context, &seed);
+    if (!install_host_interface(isolate, context, &seed)) return false;
     for (const auto& member : seed.property_names()) {
         if (!prototype->HasOwnProperty(context, v8_string(isolate, member).As<v8::String>()).FromMaybe(false)) return false;
     }

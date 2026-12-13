@@ -31,9 +31,9 @@ std::string web_member_interface(const std::string& interface_name,
 
 // The factory is a hidden native callback for interfaces with native state.
 // Its arguments are the interface name and the constructor argument array.
-void install_web_interfaces(v8::Isolate* isolate,
-                             v8::Local<v8::Context> context,
-                             v8::FunctionCallback factory,
-                             v8::Local<v8::Value> data);
+// A false result leaves this generation incomplete and must abort page setup.
+[[nodiscard]] bool install_web_interfaces(
+    v8::Isolate* isolate, v8::Local<v8::Context> context,
+    v8::FunctionCallback factory, v8::Local<v8::Value> data);
 
 }  // namespace iv8

@@ -428,28 +428,29 @@ void resolve_beacon_url(const v8::FunctionCallbackInfo<v8::Value>& info) {
 
 }  // namespace
 
-void install_browser_compatibility(v8::Isolate* isolate, v8::Local<v8::Context> context, const std::string& base_url) {
+bool install_browser_compatibility(v8::Isolate* isolate, v8::Local<v8::Context> context, const std::string& base_url) {
     pybind11::gil_scoped_release release;
     v8::Local<v8::String> source;
     v8::Local<v8::Script> script;
     v8::Local<v8::Value> result;
     if (!v8::String::NewFromUtf8(isolate, kBootstrap).ToLocal(&source) ||
-        !v8::Script::Compile(context, source).ToLocal(&script)) return;
+        !v8::Script::Compile(context, source).ToLocal(&script)) return false;
     if (auto* trace = access_trace_from_isolate(isolate)) {
         trace->register_runtime_script(script->GetUnboundScript()->ScriptId());
     }
-    if (!script->Run(context).ToLocal(&result)) return;
+    if (!script->Run(context).ToLocal(&result)) return false;
     v8::Local<v8::String> base;
     v8::Local<v8::Function> resolver;
     if (!result->IsFunction() ||
         !v8::String::NewFromUtf8(isolate, base_url.c_str()).ToLocal(&base) ||
-        !v8::Function::New(context, &resolve_beacon_url, base).ToLocal(&resolver)) return;
+        !v8::Function::New(context, &resolve_beacon_url, base).ToLocal(&resolver)) return false;
     v8::Local<v8::Function> begin, end, data_property, user_operation;
-    if (!browser::make_script_call_trace_hooks(isolate, context, begin, end, data_property, user_operation)) return;
+    if (!browser::make_script_call_trace_hooks(isolate, context, begin, end, data_property, user_operation)) return false;
     v8::Local<v8::Value> arguments[] = {resolver, begin, end, data_property, user_operation};
     v8::Local<v8::Value> factory;
-    if (!result.As<v8::Function>()->Call(context, v8::Undefined(isolate), 5, arguments).ToLocal(&factory)) return;
-    (void)context->Global()->SetPrivate(context, style_slot(isolate), factory);
+    if (!result.As<v8::Function>()->Call(context, v8::Undefined(isolate), 5, arguments).ToLocal(&factory)) return false;
+    return factory->IsFunction() &&
+        context->Global()->SetPrivate(context, style_slot(isolate), factory).FromMaybe(false);
 }
 
 v8::Local<v8::Value> make_inline_style(v8::Isolate* isolate,

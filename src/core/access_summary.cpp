@@ -17,6 +17,10 @@ constexpr int kMaxExceptionBytes = 4096;
 std::string summarize_string(v8::Isolate* isolate,
                              v8::Local<v8::String> value) {
     const int utf8_length = value->Utf8Length(isolate);
+    // Do not materialize a value that cannot fit even by itself.
+    if (static_cast<std::size_t>(utf8_length) > AccessTrace::kPayloadLimit) {
+        return AccessTrace::kOversizeSummary;
+    }
     std::string summary = "string:" + std::to_string(utf8_length) + ":";
     v8::String::Utf8Value utf8(isolate, value);
     if (*utf8 == nullptr) {
@@ -50,6 +54,7 @@ std::string summarize_string(v8::Isolate* isolate,
                 }
                 break;
         }
+        if (summary.size() > AccessTrace::kPayloadLimit) return AccessTrace::kOversizeSummary;
     }
     return summary;
 }
@@ -304,8 +309,13 @@ std::vector<std::string> access_argument_summaries(
     const int count = info.Length();
     std::vector<std::string> summaries;
     summaries.reserve(static_cast<std::size_t>(count));
+    std::size_t bytes = 0;
     for (int i = 0; i < count; ++i) {
         summaries.push_back(access_value_summary(isolate, info[i]));
+        bytes += AccessTrace::summary_bytes(summaries.back());
+        if (bytes > AccessTrace::kPayloadLimit) {
+            return {AccessTrace::kOversizeSummary};
+        }
     }
     return summaries;
 }

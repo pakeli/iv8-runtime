@@ -1,3 +1,4 @@
+#include <exception>
 #include <memory>
 #include <string>
 #include <utility>
@@ -15,6 +16,14 @@ namespace py = pybind11;
 // translators registered by register_context (JSContextDisposedError /
 // JSContextBusyError) since PageState delegates to the M1 ContextState.
 void register_page(py::module_& module) {
+    py::register_local_exception_translator([](std::exception_ptr error) {
+        try {
+            if (error) std::rethrow_exception(error);
+        } catch (const iv8::PageSetupError& failure) {
+            PyErr_SetString(PyExc_RuntimeError, failure.what());
+        }
+    });
+
     py::class_<iv8::PageState>(module, "Page")
         // M11-1: the host-environment baseline arrives as a dict that the Python
         // facade has ALREADY validated and fully resolved (every key present, every

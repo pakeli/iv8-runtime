@@ -156,6 +156,15 @@ public:
     AccessTrace(const AccessTrace&) = delete;
     AccessTrace& operator=(const AccessTrace&) = delete;
 
+    // Per-drain metadata limits, independent of V8 heap/allocator overhead.
+    // A summary is either complete or causes the entire event to be omitted.
+    static constexpr std::size_t kPayloadLimit = 8 * 1024 * 1024;
+    // Internal tag, distinct from all typed summaries (including JS strings).
+    static constexpr char kOversizeSummary[] = "oversize";
+    static std::size_t summary_bytes(std::string_view text) noexcept {
+        return text == kOversizeSummary ? kPayloadLimit + 1 : text.size();
+    }
+
     // Internal mode logging lifecycle: fixed per-call capacity, no user filters.
     void enable_debug();
     void disable_debug() noexcept;
@@ -263,7 +272,20 @@ private:
     std::atomic<bool> enabled_{false};
     std::vector<AccessEvent> events_;
     std::size_t max_events_ = 0;
+    std::size_t payload_bytes_ = 0;
+    static std::size_t source_bytes(const AccessSource& source) noexcept;
+    static bool charge_payload(std::size_t& used, std::size_t bytes) noexcept {
+        if (bytes > kPayloadLimit - used) {
+            used = kPayloadLimit;
+            return false;
+        }
+        used += bytes;
+        return true;
+    }
     std::uint64_t dropped_events_ = 0;
+    // Keep the same adjacent method-read/call folding in the omission count.
+    const void* dropped_method_owner_ = nullptr;
+    std::string dropped_method_name_;
     std::uint64_t seq_ = 0;
     std::uint64_t generation_ = 0;
     std::uint64_t next_object_id_ = 0;
@@ -285,6 +307,7 @@ private:
     int user_stack_depth() noexcept;
     // Per-drain, bounded cache keyed by V8 script id and UTF-16 source offset.
     std::unordered_map<std::uint64_t, FrameRef> frame_cache_;
+    std::size_t frame_cache_bytes_ = 0;
     FrameRef copy_frame(v8::Local<v8::StackFrame> frame);
     AccessSource capture_source(bool detailed, v8::Local<v8::StackTrace> stack = {}) noexcept;
 
@@ -297,6 +320,9 @@ private:
     std::vector<ObservedPromise> rejection_candidates_;
     std::vector<AsyncAccessEvent> callback_errors_;
     std::uint64_t dropped_async_events_ = 0;
+    std::size_t async_bytes_ = 0;
+    static std::size_t async_origin_bytes(const AsyncAccessEvent& event) noexcept;
+    bool retain_async_result(const AsyncAccessEvent& event) noexcept;
     void observe_return(std::uint64_t seq, v8::Local<v8::Promise> promise) noexcept;
     void drain_async(AccessSnapshot& snapshot) noexcept;
 };

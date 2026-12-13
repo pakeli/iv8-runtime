@@ -349,9 +349,9 @@ bool install_xml_http_request_interfaces(v8::Isolate* isolate,
     XMLHttpRequestEventTargetHost event_target;
     XMLHttpRequestUploadHost upload;
     XMLHttpRequestHost request(isolate, {}, secure_context);
-    install_host_interface(isolate, context, &event_target);
-    install_host_interface(isolate, context, &upload);
-    install_host_interface(isolate, context, &request);
+    if (!install_host_interface(isolate, context, &event_target)) return false;
+    if (!install_host_interface(isolate, context, &upload)) return false;
+    if (!install_host_interface(isolate, context, &request)) return false;
     auto event_target_prototype = web_interface_prototype(isolate, context, "XMLHttpRequestEventTarget");
     auto upload_prototype = web_interface_prototype(isolate, context, "XMLHttpRequestUpload");
     if (event_target_prototype.IsEmpty() || upload_prototype.IsEmpty()) return false;

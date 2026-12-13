@@ -1115,7 +1115,7 @@ bool install_navigator_bom06_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&pres_recv)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -1132,7 +1132,7 @@ bool install_navigator_bom06_interfaces(v8::Isolate* isolate,
             {&usb, "requestDevice"}}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_method_after_constructor(
                 isolate, context, proto, host->prototype_key(), trailing)) {
             return false;

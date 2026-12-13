@@ -2226,7 +2226,7 @@ bool install_observable_and_abort_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&as_decl)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
         if (!move_constructor_to_end(isolate, context, proto, host->prototype_key())) {
             return false;
         }
@@ -2282,7 +2282,7 @@ bool install_observable_and_abort_interfaces(v8::Isolate* isolate,
     auto et_proto = web_interface_prototype(isolate, context, "EventTarget");
     if (et_proto.IsEmpty()) return false;
     StandaloneEventTarget et_decl;
-    install_host_interface(isolate, context, &et_decl);
+    if (!install_host_interface(isolate, context, &et_decl)) return false;
     return reorder_event_target_prototype(isolate, context, et_proto);
 }
 

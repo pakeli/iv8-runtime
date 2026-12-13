@@ -100,9 +100,9 @@ public:
 
 // Populate an interface's members without constructing a wrapper. Bootstrap
 // calls this for tag-specific interfaces before any target script executes.
-void install_host_interface(v8::Isolate* isolate, v8::Local<v8::Context> context,
+[[nodiscard]] bool install_host_interface(v8::Isolate* isolate, v8::Local<v8::Context> context,
                              HostObject* host);
-void set_window_host(v8::Isolate* isolate, v8::Local<v8::Context> context,
+[[nodiscard]] bool set_window_host(v8::Isolate* isolate, v8::Local<v8::Context> context,
                       HostObject* host);
 
 // Build (WITHOUT installing) a JS object backed by `host`: an ObjectTemplate with
@@ -114,9 +114,14 @@ v8::Local<v8::Object> make_host_object(v8::Isolate* isolate,
                                        v8::Local<v8::Context> context,
                                        HostObject* host);
 
-// Build the JS object for `host` (via make_host_object) and install it as a
+// A fresh generation must reject a failed instance or IDL binding before
+// publishing the object. Existing JS callbacks use make_host_object above.
+v8::MaybeLocal<v8::Object> make_initial_host_object(
+    v8::Isolate* isolate, v8::Local<v8::Context> context, HostObject* host);
+
+// Build the JS object for `host` and install it as a
 // global property named host->global_name() on `context`.
-void install_host_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
+[[nodiscard]] bool install_host_object(v8::Isolate* isolate, v8::Local<v8::Context> context,
                          HostObject* host);
 
 // Recover the native HostObject* backing a host-object-backed JS value (one built

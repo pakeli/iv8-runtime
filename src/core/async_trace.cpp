@@ -20,12 +20,31 @@ const char* promise_state(v8::Promise::PromiseState state) {
 
 }  // namespace
 
+std::size_t AccessTrace::async_origin_bytes(const AsyncAccessEvent& event) noexcept {
+    return event.object_type.size() + event.label.size() + event.member.size() +
+        event.member_kind.size() + event.source_kind.size() + event.resource_name.size() +
+        event.kind.size() + source_bytes(event.source);
+}
+
+bool AccessTrace::retain_async_result(const AsyncAccessEvent& event) noexcept {
+    // An error can replace both the resource and stack saved at the issuing site.
+    const auto bytes = event.outcome.size() + summary_bytes(event.value_summary) +
+        event.value_type.size() + event.exception_name.size() + event.exception_message.size() +
+        event.exception_location.size() + event.exception_stack.size() + source_bytes(event.source) +
+        (event.origin_seq ? 0 : event.resource_name.size());
+    if (charge_payload(async_bytes_, bytes)) return true;
+    ++dropped_async_events_;
+    return false;
+}
+
 void AccessTrace::reset_async() noexcept {
     frame_cache_.clear();
+    frame_cache_bytes_ = 0;
     pending_promises_.clear();
     rejection_candidates_.clear();
     callback_errors_.clear();
     dropped_async_events_ = 0;
+    async_bytes_ = 0;
 }
 
 void AccessTrace::observe_return(std::uint64_t seq, v8::Local<v8::Promise> promise) noexcept {
@@ -55,7 +74,7 @@ void AccessTrace::observe_return(std::uint64_t seq, v8::Local<v8::Promise> promi
             }
         }
         if (!origin.origin_seq) return;
-        if (pending_promises_.size() >= kAsyncLimit) {
+        if (pending_promises_.size() >= kAsyncLimit || async_bytes_ == kPayloadLimit) {
             ++dropped_async_events_;
             return;
         }
@@ -63,6 +82,10 @@ void AccessTrace::observe_return(std::uint64_t seq, v8::Local<v8::Promise> promi
         // stack as a fallback for reasons without an engine error stack.
         if (promise->State() != v8::Promise::kFulfilled) {
             origin.source.frames = capture_source(true).frames;
+        }
+        if (!charge_payload(async_bytes_, async_origin_bytes(origin))) {
+            ++dropped_async_events_;
+            return;
         }
         pending_promises_.push_back({v8::Global<v8::Promise>(origin_isolate_, promise),
                                      std::move(origin)});
@@ -76,7 +99,7 @@ void AccessTrace::observe_rejection(v8::Local<v8::Promise> promise) noexcept {
     try {
         // The rejection callback can precede the native call's return. Wait
         // for the batch boundary to check handlers and correlate host returns.
-        if (rejection_candidates_.size() >= kAsyncLimit) {
+        if (rejection_candidates_.size() >= kAsyncLimit || async_bytes_ == kPayloadLimit) {
             ++dropped_async_events_;
             return;
         }
@@ -86,6 +109,10 @@ void AccessTrace::observe_rejection(v8::Local<v8::Promise> promise) noexcept {
         event.resource_name = current_resource_;
         event.kind = "unhandled_rejection";
         event.source = capture_source(true);
+        if (!charge_payload(async_bytes_, async_origin_bytes(event))) {
+            ++dropped_async_events_;
+            return;
+        }
         rejection_candidates_.push_back({v8::Global<v8::Promise>(origin_isolate_, promise),
                                          std::move(event)});
     } catch (...) {
@@ -97,7 +124,7 @@ void AccessTrace::record_callback_error(std::string_view kind, v8::Local<v8::Val
                                         v8::Local<v8::Message> message) noexcept {
     if (!enabled() || !origin_isolate_ || error.IsEmpty()) return;
     try {
-        if (callback_errors_.size() >= kAsyncLimit) {
+        if (callback_errors_.size() >= kAsyncLimit || async_bytes_ == kPayloadLimit) {
             ++dropped_async_events_;
             return;
         }
@@ -110,8 +137,12 @@ void AccessTrace::record_callback_error(std::string_view kind, v8::Local<v8::Val
         event.outcome = "threw";
         event.source_kind = current_source_kind_;
         event.resource_name = current_resource_;
+        if (!charge_payload(async_bytes_, async_origin_bytes(event))) {
+            ++dropped_async_events_;
+            return;
+        }
         access_async_error_details(origin_isolate_, error, message, event);
-        callback_errors_.push_back(std::move(event));
+        if (retain_async_result(event)) callback_errors_.push_back(std::move(event));
     } catch (...) {
         ++dropped_async_events_;
     }
@@ -150,13 +181,17 @@ void AccessTrace::drain_async(AccessSnapshot& snapshot) noexcept {
                         if (reported.IsEmpty()) reported = v8::Set::New(isolate);
                         if (reported->Add(context, promise).IsEmpty()) ++dropped_async_events_;
                     }
-                    access_async_error_details(isolate, result, {}, item.event);
-                } else {
+                    if (async_bytes_ < kPayloadLimit) {
+                        access_async_error_details(isolate, result, {}, item.event);
+                    }
+                } else if (async_bytes_ < kPayloadLimit) {
                     item.event.source.frames.clear();
                     item.event.value_summary = access_value_summary(isolate, result);
                     item.event.value_type = access_host_type(result);
                 }
-                snapshot.async_events.push_back(std::move(item.event));
+                if (retain_async_result(item.event)) {
+                    snapshot.async_events.push_back(std::move(item.event));
+                }
                 item.handle.Reset();
             }
             std::erase_if(pending_promises_, [](const ObservedPromise& item) {
@@ -166,10 +201,16 @@ void AccessTrace::drain_async(AccessSnapshot& snapshot) noexcept {
                 auto promise = item.handle.Get(isolate);
                 if (promise->HasHandler() || promise->State() != v8::Promise::kRejected) continue;
                 if (!reported.IsEmpty() && reported->Has(context, promise).FromMaybe(false)) continue;
+                if (async_bytes_ == kPayloadLimit) {
+                    ++dropped_async_events_;
+                    continue;
+                }
                 item.event.outcome = "rejected";
                 item.event.unhandled = true;
                 access_async_error_details(isolate, promise->Result(), {}, item.event);
-                snapshot.async_events.push_back(std::move(item.event));
+                if (retain_async_result(item.event)) {
+                    snapshot.async_events.push_back(std::move(item.event));
+                }
             }
         } catch (...) {
             // On a metadata failure release any remaining strong handles.
@@ -180,6 +221,12 @@ void AccessTrace::drain_async(AccessSnapshot& snapshot) noexcept {
     }
     snapshot.pending_promises = pending_promises_.size();
     snapshot.dropped_async_events = std::exchange(dropped_async_events_, 0);
+    // Only still-pending observations survive a drain. Their issuing metadata
+    // occupies space in the next batch, even if nothing settles for many turns.
+    async_bytes_ = 0;
+    for (const auto& item : pending_promises_) {
+        charge_payload(async_bytes_, async_origin_bytes(item.event));
+    }
 }
 
 }  // namespace iv8

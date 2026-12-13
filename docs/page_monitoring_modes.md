@@ -38,8 +38,9 @@ page.load(html, base_url, scripts=None, resources=None)
 
 Automatic output consumes the internal event buffer at each Python execution
 boundary. There is no public read/peek/report API or manual filtering/capacity
-configuration. Debug keeps a fixed `sys.maxsize` per-call ceiling and drains
-between calls. Events are buffered while native
+configuration. From 1.2.0 each batch accepts up to 16,384 synchronous
+events and 8 MiB of text metadata, with a separate 8 MiB asynchronous budget.
+Overflow is reported using the dropped-event counts. Events are buffered while native
 JavaScript is running; printing does not call Python from JavaScript or start a
 background thread. Very long individual calls can use substantial memory.
 

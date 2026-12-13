@@ -549,7 +549,7 @@ bool install_file_system_interfaces(v8::Isolate* isolate,
     FileSystemHandleHost file(owner, {}, {}, false);
     for (HostObject* declaration : {static_cast<HostObject*>(&storage), static_cast<HostObject*>(&base),
                                     static_cast<HostObject*>(&directory), static_cast<HostObject*>(&file)})
-        install_host_interface(isolate, context, declaration);
+        if (!install_host_interface(isolate, context, declaration)) return false;
     if (!reorder_members(isolate, context, "StorageManager", {"estimate", "persisted", "constructor", "getDirectory", "persist"}) ||
         !reorder_members(isolate, context, "FileSystemHandle", {"isSameEntry", "queryPermission", "remove", "requestPermission", "constructor"}) ||
         !reorder_members(isolate, context, "FileSystemDirectoryHandle", {"getDirectoryHandle", "getFileHandle", "removeEntry", "resolve", "entries", "keys", "values", "constructor"}) ||

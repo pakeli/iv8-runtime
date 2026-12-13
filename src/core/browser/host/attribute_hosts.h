@@ -31,7 +31,7 @@ struct DOMNamespaceName {
 bool validate_namespace_name(v8::Isolate* isolate,
     const std::string& namespace_uri, const std::string& qualified_name,
     DOMNamespaceName* output);
-void install_attribute_interfaces(v8::Isolate* isolate,
+[[nodiscard]] bool install_attribute_interfaces(v8::Isolate* isolate,
     v8::Local<v8::Context> context);
 void copy_attribute_metadata(const DomNode* source, DomNode* clone);
 void transfer_attribute_wrappers(DocumentHost* source, DocumentHost* target,

@@ -1,6 +1,7 @@
 #include "iv8/access_trace.h"
 
 #include <algorithm>
+#include <iterator>
 #include <limits>
 #include <utility>
 
@@ -10,6 +11,8 @@
 namespace iv8 {
 
 namespace {
+
+constexpr std::size_t kEventLimit = 16384;
 
 const char* operation_name(AccessOperation operation) {
     switch (operation) {
@@ -41,11 +44,23 @@ const char* operation_name(AccessOperation operation) {
 
 }  // namespace
 
+std::size_t AccessTrace::source_bytes(const AccessSource& source) noexcept {
+    // Charge each use even for a shared frame. It can be printed many times.
+    const auto frame_bytes = [](const FrameRef& frame) -> std::size_t {
+        return frame ? frame->script_name.size() + frame->function_name.size() : 0;
+    };
+    auto bytes = frame_bytes(source.location);
+    for (const auto& frame : source.frames) bytes += frame_bytes(frame);
+    return bytes;
+}
+
 void AccessTrace::enable_debug() {
     reset_async();
     std::lock_guard<std::mutex> lock(mutex_);
-    max_events_ = static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max());
+    max_events_ = kEventLimit;
+    payload_bytes_ = 0;
     dropped_events_ = 0;
+    dropped_method_owner_ = nullptr;
     seq_ = 0;
     events_.clear();
     current_resource_.clear();
@@ -60,7 +75,9 @@ void AccessTrace::disable_debug() noexcept {
     try {
         std::lock_guard<std::mutex> lock(mutex_);
         events_.clear();
+        payload_bytes_ = 0;
         dropped_events_ = 0;
+        dropped_method_owner_ = nullptr;
         pending_setter_ = {};
     } catch (...) {
     }
@@ -71,11 +88,13 @@ void AccessTrace::begin_generation(std::uint64_t generation) noexcept {
         std::lock_guard<std::mutex> lock(mutex_);
         generation_ = generation;
         object_ids_.clear();
+        dropped_method_owner_ = nullptr;
         current_resource_.clear();
         current_source_kind_ = "unknown";
         origin_isolate_ = nullptr;
         runtime_script_ids_.clear();
         frame_cache_.clear();
+        frame_cache_bytes_ = 0;
         origin_ = {};
         pending_setter_ = {};
     } catch (...) {
@@ -90,6 +109,7 @@ void AccessTrace::forget_identity(const void* identity) noexcept {
     try {
         std::lock_guard<std::mutex> lock(mutex_);
         object_ids_.erase(identity);
+        if (dropped_method_owner_ == identity) dropped_method_owner_ = nullptr;
     } catch (...) {
     }
 }
@@ -232,10 +252,26 @@ std::uint64_t AccessTrace::record(
         if (!enabled_.load(std::memory_order_relaxed)) {
             return 0;
         }
-        if (events_.size() >= max_events_) {
+        const std::string_view operation_text = operation_name(operation);
+        const auto bytes = object_type.size() + label.size() + member.size() +
+            member_kind.size() + operation_text.size() + sizeof("enter") - 1 +
+            resolution.size() + current_resource_.size() + current_source_kind_.size() +
+            source_bytes(source);
+        if (events_.size() >= max_events_ || !charge_payload(payload_bytes_, bytes)) {
+            // A HostObject method read normally turns into the adjacent call.
+            // Once full, there is no retained entry to promote, so count those
+            // two callbacks as one omitted event as well.
+            const auto* previous = std::exchange(dropped_method_owner_, nullptr);
+            if (operation == AccessOperation::kCall && identity == previous &&
+                dropped_method_name_ == member) return 0;
+            if (operation == AccessOperation::kGetMethod) {
+                dropped_method_name_ = member;
+                dropped_method_owner_ = identity;
+            }
             ++dropped_events_;
             return 0;
         }
+        dropped_method_owner_ = nullptr;
 
         std::uint64_t object_id = 0;
         const auto found = object_ids_.find(identity);
@@ -255,7 +291,7 @@ std::uint64_t AccessTrace::record(
         event.label = std::string(label);
         event.member = std::string(member);
         event.member_kind = std::string(member_kind);
-        event.operation = operation_name(operation);
+        event.operation = operation_text;
         event.phase = "enter";
         event.resolution = resolution;
         event.resource_name = current_resource_;
@@ -284,7 +320,7 @@ std::uint64_t AccessTrace::promote_last_method_read(
     auto source = capture_source(false);
     try {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (events_.empty()) {
+        if (events_.empty() || dropped_events_ != 0) {
             return 0;
         }
         AccessEvent& last = events_.back();
@@ -295,6 +331,12 @@ std::uint64_t AccessTrace::promote_last_method_read(
         if (found == object_ids_.end() || last.object_id != found->second) {
             return 0;
         }
+        const auto old_bytes = source_bytes(last.source) + last.resource_name.size() +
+            last.source_kind.size();
+        const auto new_bytes = source_bytes(source) + current_resource_.size() +
+            current_source_kind_.size();
+        if (new_bytes > old_bytes &&
+            !charge_payload(payload_bytes_, new_bytes - old_bytes)) return 0;
         last.operation = "call";
         last.source = std::move(source);
         last.resource_name = current_resource_;
@@ -310,9 +352,8 @@ void AccessTrace::complete(std::uint64_t seq, AccessCompletion completion,
     if (seq == 0 || completion.outcome.empty()) {
         return;
     }
-    if (completion.outcome == "returned" && !result.IsEmpty() && result->IsPromise()) {
-        observe_return(seq, result.As<v8::Promise>());
-    }
+    const bool promise = completion.outcome == "returned" && !result.IsEmpty() &&
+        result->IsPromise();
     // A failed operation is only known at completion. Snapshot while the
     // original caller is still on the stack, before taking the event lock.
     AccessSource failure;
@@ -320,7 +361,7 @@ void AccessTrace::complete(std::uint64_t seq, AccessCompletion completion,
         failure = capture_source(true);
     }
     try {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
         // Completion normally follows the enter event immediately, but nested
         // host accesses can append events in between; search backwards by seq.
         for (auto it = events_.rbegin(); it != events_.rend(); ++it) {
@@ -329,6 +370,29 @@ void AccessTrace::complete(std::uint64_t seq, AccessCompletion completion,
             }
             if (it->seq != seq) {
                 continue;
+            }
+            // A nested host call can finish first. Check the remaining budget
+            // at completion and remove only this entry, never another event.
+            auto bytes = source_bytes(failure) + completion.outcome.size() +
+                summary_bytes(completion.value_summary) + completion.value_type.size() +
+                summary_bytes(completion.return_summary) + completion.return_type.size() +
+                summary_bytes(completion.receiver_summary) + completion.receiver_type.size() +
+                completion.receiver_label.size() + completion.exception_name.size() +
+                completion.exception_message.size() + completion.exception_stack.size() +
+                completion.exception_location.size();
+            // Charge positional storage too, including empty type slots.
+            bytes += sizeof(std::string) * (completion.argument_types.size() +
+                                            completion.argument_summaries.size());
+            for (const auto& type : completion.argument_types) bytes += type.size();
+            for (const auto& text : completion.argument_summaries) bytes += summary_bytes(text);
+            if (promise) bytes += sizeof("fulfilled") - 1;
+            if (it->operation == "set" && completion.outcome == "rejected") {
+                bytes += sizeof("set_attempt") + sizeof("rejected");
+            }
+            if (!charge_payload(payload_bytes_, bytes)) {
+                events_.erase(std::next(it).base());
+                ++dropped_events_;
+                return;
             }
             if (!failure.frames.empty()) {
                 it->source.frames = std::move(failure.frames);
@@ -355,6 +419,9 @@ void AccessTrace::complete(std::uint64_t seq, AccessCompletion completion,
             it->exception_message = std::move(completion.exception_message);
             it->exception_stack = std::move(completion.exception_stack);
             it->exception_location = std::move(completion.exception_location);
+            // Never publish a settlement for a dropped synchronous call.
+            lock.unlock();
+            if (promise) observe_return(seq, result.As<v8::Promise>());
             return;
         }
     } catch (...) {
@@ -366,6 +433,7 @@ AccessSnapshot AccessTrace::drain() {
     AccessSnapshot snapshot;
     if (enabled()) drain_async(snapshot);
     frame_cache_.clear();
+    frame_cache_bytes_ = 0;
     std::lock_guard<std::mutex> lock(mutex_);
     snapshot.enabled = enabled_.load(std::memory_order_acquire);
     snapshot.generation = generation_;
@@ -373,7 +441,9 @@ AccessSnapshot AccessTrace::drain() {
     snapshot.dropped_events = dropped_events_;
     snapshot.events = std::move(events_);
     events_.clear();
+    payload_bytes_ = 0;
     dropped_events_ = 0;
+    dropped_method_owner_ = nullptr;
     return snapshot;
 }
 

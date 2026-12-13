@@ -28,7 +28,7 @@ public:
         v8::Local<v8::Context> context, const std::string& name,
         const v8::FunctionCallbackInfo<v8::Value>& args) override;
     void release_v8_handles() noexcept override;
-    void install(v8::Isolate* isolate, v8::Local<v8::Context> context);
+    [[nodiscard]] bool install(v8::Isolate* isolate, v8::Local<v8::Context> context);
     v8::Local<v8::Object> wrapper(v8::Isolate* isolate) const;
 
 private:

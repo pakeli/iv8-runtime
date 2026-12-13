@@ -71,6 +71,47 @@ v8::Local<v8::Private> registry_key(v8::Isolate* isolate, std::string_view name)
     return v8::Private::ForApi(isolate, string(isolate, std::string("iv8.webidl.") + std::string(name)));
 }
 
+enum class PrototypeSource { kNewTarget, kReceiver };
+
+struct ConstructorProfile {
+    std::string_view name;
+    int length;
+    PrototypeSource prototype_source;
+    bool ignore_arguments = false;
+};
+
+// Only interfaces in this table can call the Page's private factory. Keep the
+// existing prototype lookup behavior of each interface when publishing it.
+const ConstructorProfile* constructor_profile(std::string_view name) {
+    static constexpr ConstructorProfile profiles[] = {
+        {"Document", 0, PrototypeSource::kNewTarget},
+        {"EventTarget", 0, PrototypeSource::kNewTarget},
+        {"Text", 0, PrototypeSource::kNewTarget},
+        {"Comment", 0, PrototypeSource::kNewTarget},
+        {"DocumentFragment", 0, PrototypeSource::kNewTarget},
+        {"Worker", 1, PrototypeSource::kNewTarget},
+        {"DOMParser", 0, PrototypeSource::kNewTarget},
+        {"XMLHttpRequest", 0, PrototypeSource::kReceiver, /*ignore_arguments=*/true},
+        {"DOMError", 1, PrototypeSource::kReceiver},
+        {"DOMException", 0, PrototypeSource::kReceiver},
+        {"ClipboardItem", 1, PrototypeSource::kReceiver},
+        {"MediaMetadata", 0, PrototypeSource::kReceiver},
+        {"PresentationRequest", 1, PrototypeSource::kReceiver},
+        {"DOMRect", 0, PrototypeSource::kReceiver},
+        {"DOMRectReadOnly", 0, PrototypeSource::kReceiver},
+        {"Observable", 1, PrototypeSource::kReceiver},
+        {"AbortController", 0, PrototypeSource::kReceiver},
+        {"PerformanceMark", 1, PrototypeSource::kReceiver},
+        {"PerformanceObserver", 1, PrototypeSource::kReceiver},
+        {"TaskController", 0, PrototypeSource::kReceiver},
+        {"TaskPriorityChangeEvent", 2, PrototypeSource::kReceiver},
+    };
+    for (const auto& profile : profiles) {
+        if (profile.name == name) return &profile;
+    }
+    return nullptr;
+}
+
 void interface_constructor(const v8::FunctionCallbackInfo<v8::Value>& info) {
     auto isolate = info.GetIsolate();
     auto context = isolate->GetCurrentContext();
@@ -79,31 +120,28 @@ void interface_constructor(const v8::FunctionCallbackInfo<v8::Value>& info) {
     const auto sequence = browser::window_trace_record(isolate, name.c_str(), AccessOperation::kCall);
     AccessCallCompletion completion(isolate, sequence, info);
     browser::watch_record(isolate, "window", name);
-    const bool constructible = name == "Document" || name == "EventTarget" ||
-        name == "Text" || name == "Comment" || name == "DocumentFragment" ||
-        name == "XMLHttpRequest" || name == "Worker" || name == "DOMParser" ||
-        name == "DOMError" || name == "DOMException" ||
-        name == "ClipboardItem" || name == "MediaMetadata" ||
-        name == "PresentationRequest" || name == "DOMRect" ||
-        name == "DOMRectReadOnly" || name == "Observable" ||
-        name == "AbortController" || name == "PerformanceMark" || name == "PerformanceObserver" ||
-        name == "TaskController" || name == "TaskPriorityChangeEvent";
+    const auto* profile = constructor_profile(name);
     if (!info.IsConstructCall()) {
-        const auto message = constructible
+        const auto message = profile != nullptr
             ? "Failed to construct '" + name + "': Please use the 'new' operator, this DOM object constructor cannot be called as a function."
             : "Illegal constructor";
         isolate->ThrowException(v8::Exception::TypeError(string(isolate, message)));
         return;
     }
-    if (!constructible) {
+    if (profile == nullptr) {
         isolate->ThrowException(v8::Exception::TypeError(string(isolate,
             "Failed to construct '" + name + "': Illegal constructor")));
         return;
     }
     v8::Local<v8::Value> factory;
     if (!context->Global()->GetPrivate(context, registry_key(isolate, "factory"))
-            .ToLocal(&factory) || !factory->IsFunction()) return;
-    const int argument_count = name == "XMLHttpRequest" ? 0 : info.Length();
+            .ToLocal(&factory)) return;
+    if (!factory->IsFunction()) {
+        isolate->ThrowException(v8::Exception::TypeError(string(isolate,
+            "Failed to construct '" + name + "': Missing native factory")));
+        return;
+    }
+    const int argument_count = profile->ignore_arguments ? 0 : info.Length();
     auto arguments = v8::Array::New(isolate, argument_count);
     for (int index = 0; index < argument_count; ++index) {
         if (!arguments->CreateDataProperty(context, index, info[index]).FromMaybe(false)) return;
@@ -112,25 +150,31 @@ void interface_constructor(const v8::FunctionCallbackInfo<v8::Value>& info) {
     v8::Local<v8::Value> result;
     if (!factory.As<v8::Function>()->Call(context, info.This(), 2, factory_arguments)
             .ToLocal(&result)) return;
-    if (name == "XMLHttpRequest" || name == "DOMError" || name == "DOMException" ||
-        name == "ClipboardItem" || name == "MediaMetadata" ||
-        name == "PresentationRequest" || name == "DOMRect" ||
-        name == "DOMRectReadOnly" || name == "Observable" ||
-        name == "AbortController" || name == "PerformanceMark" || name == "PerformanceObserver" ||
-        name == "TaskController" || name == "TaskPriorityChangeEvent") {
-        // V8 has already obtained NewTarget.prototype when allocating This.
-        // Reuse it without executing a Proxy's prototype getter a second time.
-        if (result->IsObject() && !result.As<v8::Object>()->SetPrototype(
-                context, info.This()->GetPrototype()).FromMaybe(false)) return;
-        info.GetReturnValue().Set(result);
+    // Returning a primitive here would let V8 silently substitute info.This(),
+    // which lacks the native receiver state required by the interface.
+    if (!result->IsObject()) {
+        isolate->ThrowException(v8::Exception::TypeError(string(isolate,
+            "Failed to construct '" + name + "': Invalid native factory result")));
         return;
     }
-    // Respect a subclass's prototype while retaining the native receiver brand.
     v8::Local<v8::Value> prototype;
-    if (result->IsObject() && info.NewTarget().As<v8::Object>()
-            ->Get(context, string(isolate, "prototype")).ToLocal(&prototype) &&
-        prototype->IsObject()) {
-        if (!result.As<v8::Object>()->SetPrototype(context, prototype).FromMaybe(false)) return;
+    const bool reuse_receiver = profile->prototype_source == PrototypeSource::kReceiver;
+    if (reuse_receiver) {
+        // V8 has already obtained NewTarget.prototype when allocating This.
+        // Reuse it without executing a Proxy's prototype getter a second time.
+        prototype = info.This()->GetPrototype();
+    } else if (!info.NewTarget().As<v8::Object>()
+            ->Get(context, string(isolate, "prototype")).ToLocal(&prototype)) {
+        return;
+    }
+    if (reuse_receiver || prototype->IsObject()) {
+        bool applied = false;
+        if (!result.As<v8::Object>()->SetPrototype(context, prototype).To(&applied)) return;
+        if (!applied) {
+            isolate->ThrowException(v8::Exception::TypeError(string(isolate,
+                "Failed to construct '" + name + "': Cannot set native prototype")));
+            return;
+        }
     }
     info.GetReturnValue().Set(result);
 }
@@ -305,17 +349,16 @@ v8::Local<v8::Object> web_interface_prototype(
     if (name == "WindowProperties" || name == "StyleMedia" ||
         name == "DeprecatedStorageQuota") return prototype;
     v8::Local<v8::Function> constructor;
-    const int length = name == "TaskPriorityChangeEvent" ? 2 :
-        (name == "Worker" || name == "DOMError" ||
-         name == "ClipboardItem" || name == "PresentationRequest" ||
-         name == "Observable" || name == "PerformanceMark" || name == "PerformanceObserver" ? 1 : 0);
+    const auto* profile = constructor_profile(name);
+    const int length = profile != nullptr ? profile->length : 0;
     if (!v8::Function::New(context, &interface_constructor, string(isolate, name), length)
             .ToLocal(&constructor)) return {};
     constructor->SetName(string(isolate, name));
     if (!browser::register_native_api_object(isolate, context, constructor,
             "host_object", name)) return {};
-    (void)prototype->SetPrivate(context, registry_key(isolate, "constructor"), constructor);
-    if (!constructor->DefineOwnProperty(context, string(isolate, "prototype"), prototype,
+    if (!prototype->SetPrivate(context, registry_key(isolate, "constructor"), constructor)
+            .FromMaybe(false) ||
+        !constructor->DefineOwnProperty(context, string(isolate, "prototype"), prototype,
             static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontEnum | v8::DontDelete))
             .FromMaybe(false) ||
         !browser::install_traced_api_data_property(isolate, context, prototype, "constructor", constructor,
@@ -388,12 +431,12 @@ bool register_existing_web_interface(v8::Isolate* isolate,
                .FromMaybe(false);
 }
 
-void install_web_interfaces(v8::Isolate* isolate, v8::Local<v8::Context> context,
-                             v8::FunctionCallback factory, v8::Local<v8::Value> data) {
+bool install_web_interfaces(v8::Isolate* isolate, v8::Local<v8::Context> context,
+                            v8::FunctionCallback factory, v8::Local<v8::Value> data) {
     v8::Local<v8::Function> function;
-    if (!make_web_method(isolate, context, "", 2, factory, data).ToLocal(&function)) return;
+    if (!make_web_method(isolate, context, "", 2, factory, data).ToLocal(&function)) return false;
     if (!context->Global()->SetPrivate(context, registry_key(isolate, "factory"), function)
-            .FromMaybe(false)) return;
+            .FromMaybe(false)) return false;
     for (const char* name : {"Window", "Document", "HTMLDocument", "XMLDocument",
             "Navigator", "Screen", "Location", "EventTarget", "Node", "Element",
             "HTMLElement", "HTMLDivElement", "HTMLFormElement", "HTMLScriptElement",
@@ -402,12 +445,12 @@ void install_web_interfaces(v8::Isolate* isolate, v8::Local<v8::Context> context
             "Attr", "NamedNodeMap", "DOMStringMap", "DOMParser", "Scheduling",
             "NetworkInformation", "ScreenOrientation", "VisualViewport",
             "DOMError", "DOMException"}) {
-        if (web_interface_prototype(isolate, context, name).IsEmpty()) return;
+        if (web_interface_prototype(isolate, context, name).IsEmpty()) return false;
     }
     for (const auto& [tag, name] : html_interfaces()) {
-        if (web_interface_prototype(isolate, context, std::string(name)).IsEmpty()) return;
+        if (web_interface_prototype(isolate, context, std::string(name)).IsEmpty()) return false;
     }
-    (void)web_interface_prototype(isolate, context, "HTMLUnknownElement");
+    return !web_interface_prototype(isolate, context, "HTMLUnknownElement").IsEmpty();
 }
 
 }  // namespace iv8

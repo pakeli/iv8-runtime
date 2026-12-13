@@ -379,7 +379,7 @@ v8::Intercepted storage_property_definer(v8::Local<v8::Name> property,
 
 }  // namespace
 
-v8::Local<v8::Object> make_storage_object(v8::Isolate* isolate,
+v8::MaybeLocal<v8::Object> make_storage_object(v8::Isolate* isolate,
                                           v8::Local<v8::Context> context,
                                           StorageStore* store) {
     auto tmpl = v8::ObjectTemplate::New(isolate);
@@ -387,9 +387,10 @@ v8::Local<v8::Object> make_storage_object(v8::Isolate* isolate,
         &storage_symbol_get, &storage_noop_setter, &storage_property_query,
         &storage_property_deleter, &storage_property_enumerator,
         &storage_property_definer, &storage_noop_descriptor));
-    v8::Local<v8::Object> storage = tmpl->NewInstance(context).ToLocalChecked();
+    v8::Local<v8::Object> storage;
+    if (!tmpl->NewInstance(context).ToLocal(&storage)) return {};
     v8::Local<v8::Value> data = v8::External::New(isolate, store, kStorageTag);
-    (void)storage->SetPrivate(context, storage_brand(isolate), data);
+    if (!storage->SetPrivate(context, storage_brand(isolate), data).FromMaybe(false)) return {};
     return storage;
 }
 

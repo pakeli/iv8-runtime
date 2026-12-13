@@ -1,5 +1,6 @@
 """Human-readable access tracing, using captured metadata only."""
 
+from io import StringIO
 import json
 import re
 
@@ -28,25 +29,27 @@ def _inline(text):
 
 def _unescape_preview(text):
     """Decode only native summary escapes; never evaluate log contents."""
-    output = []
+    if "\\" not in text:
+        return text
+    output = StringIO()
     index = 0
     simple = {"\\": "\\", "n": "\n", "r": "\r", "t": "\t"}
     while index < len(text):
         if text[index] == "\\" and index + 1 < len(text):
             following = text[index + 1]
             if following in simple:
-                output.append(simple[following])
+                output.write(simple[following])
                 index += 2
                 continue
             if following == "x" and index + 3 < len(text):
                 digits = text[index + 2:index + 4]
                 if all(character in "0123456789abcdefABCDEF" for character in digits):
-                    output.append(chr(int(digits, 16)))
+                    output.write(chr(int(digits, 16)))
                     index += 4
                     continue
-        output.append(text[index])
+        output.write(text[index])
         index += 1
-    return "".join(output)
+    return output.getvalue()
 
 
 def _summary(value, missing, complete_strings=False, native_type=None):
@@ -255,6 +258,8 @@ def format_access_trace(report):
         lines.append(f"WARNING: {dropped_async} async observation(s) dropped.")
     dropped = report.get("dropped_events", 0)
     if dropped:
-        lines.append(f"WARNING: {dropped} trace event(s) dropped "
-                     f"(capacity {report['max_events']}).")
+        capacity = str(report["max_events"])
+        if "max_payload_bytes" in report:
+            capacity += f" events, {report['max_payload_bytes']} metadata bytes"
+        lines.append(f"WARNING: {dropped} trace event(s) dropped (capacity {capacity}).")
     return "\n".join(lines)

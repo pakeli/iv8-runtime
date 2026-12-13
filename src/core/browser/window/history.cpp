@@ -69,23 +69,24 @@ v8::Local<v8::Object> HistoryHost::wrapper(v8::Isolate* isolate) const {
     return wrapper_.Get(isolate);
 }
 
-void HistoryHost::install(v8::Isolate* isolate, v8::Local<v8::Context> context) {
-    auto object = make_host_object(isolate, context, this);
+bool HistoryHost::install(v8::Isolate* isolate, v8::Local<v8::Context> context) {
+    v8::Local<v8::Object> object;
+    if (!make_initial_host_object(isolate, context, this).ToLocal(&object)) return false;
     wrapper_.Reset(isolate, object);
     auto prototype = web_interface_prototype(isolate, context, "History");
     v8::Local<v8::Value> constructor;
-    if (!prototype->Get(context, v8_string(isolate, "constructor")).ToLocal(&constructor)) return;
+    if (prototype.IsEmpty() || !prototype->Get(context, v8_string(isolate, "constructor")).ToLocal(&constructor)) return false;
     // The generic registry creates constructor first; Chrome places it after members.
-    if (!prototype->Delete(context, v8_string(isolate, "constructor")).FromMaybe(false)) return;
+    if (!prototype->Delete(context, v8_string(isolate, "constructor")).FromMaybe(false)) return false;
     if (!prototype->DefineOwnProperty(context, v8_string(isolate, "constructor").As<v8::String>(),
-            constructor, v8::DontEnum).FromMaybe(false)) return;
+            constructor, v8::DontEnum).FromMaybe(false)) return false;
     auto data = v8::External::New(isolate, this, v8::kExternalPointerTypeTagDefault);
     v8::Local<v8::Function> getter;
-    if (!make_web_method(isolate, context, "get history", 0, history_getter, data).ToLocal(&getter)) return;
+    if (!make_web_method(isolate, context, "get history", 0, history_getter, data).ToLocal(&getter)) return false;
     v8::PropertyDescriptor descriptor(getter, v8::Local<v8::Value>(v8::Undefined(isolate)));
     descriptor.set_enumerable(true);
     descriptor.set_configurable(true);
-    (void)context->Global()->DefineProperty(context, v8_string(isolate, "history").As<v8::String>(), descriptor);
+    return context->Global()->DefineProperty(context, v8_string(isolate, "history").As<v8::String>(), descriptor).FromMaybe(false);
 }
 
 v8::Local<v8::Value> HistoryHost::get_property(v8::Isolate* isolate,

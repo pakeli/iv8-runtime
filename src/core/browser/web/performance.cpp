@@ -1389,7 +1389,7 @@ bool install_performance_interfaces(v8::Isolate* isolate,
                              static_cast<HostObject*>(&perf_decl)}) {
         auto proto = web_interface_prototype(isolate, context, host->prototype_key());
         if (proto.IsEmpty()) return false;
-        install_host_interface(isolate, context, host);
+        if (!install_host_interface(isolate, context, host)) return false;
     }
     if (!install_perf_detail_accessor(isolate, context, "PerformanceMark") ||
         !install_perf_detail_accessor(isolate, context, "PerformanceMeasure")) {
@@ -1490,7 +1490,8 @@ bool install_performance_interfaces(v8::Isolate* isolate,
 
     // Install window.performance (ReadOnly | DontDelete).
     auto perf_host = std::make_unique<PerformanceHost>(owner, store, https_scheme);
-    auto perf_obj = owner->adopt_host_object(isolate, context, std::move(perf_host));
+    v8::Local<v8::Object> perf_obj;
+    if (!owner->adopt_initial_host_object(isolate, context, std::move(perf_host)).ToLocal(&perf_obj)) return false;
     return install_traced_window_data_property(isolate, context, context->Global(),
         "performance", perf_obj,
         static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete));

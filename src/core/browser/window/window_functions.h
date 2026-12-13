@@ -56,6 +56,6 @@ extern void window_location_get(const v8::FunctionCallbackInfo<v8::Value>& info)
 
 extern void window_location_set(const v8::FunctionCallbackInfo<v8::Value>& info);
 
-extern void install_global_function(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Object> global, const std::string& name, v8::FunctionCallback callback);
+extern bool install_global_function(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Object> global, const std::string& name, v8::FunctionCallback callback);
 
 }  // namespace iv8::browser
